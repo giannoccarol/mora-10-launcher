@@ -1,0 +1,19 @@
+// Compile-only declarations of the few non-SDK framework classes used by the privileged mode.
+// Nothing from this module is packaged into the APK: at run time the real framework classes are used.
+plugins {
+    id "java-library"
+}
+
+def localProps = new Properties()
+def localFile = rootProject.file("local.properties")
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def sdkDir = localProps.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+dependencies {
+    compileOnly files("${sdkDir}/platforms/android-30/android.jar")
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.giannoccarol.ten.testapp">
+
+    <application android:label="Hub Test">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!--
+          adb shell am broadcast -n io.github.giannoccarol.ten.testapp/.Poster \
+              -a io.github.giannoccarol.ten.testapp.POST -e chat anna -e from Anna -e text "Hi"
+        -->
+        <receiver android:name=".Poster" android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.giannoccarol.ten.testapp.POST" />
+                <action android:name="io.github.giannoccarol.ten.testapp.REPLY" />
+                <action android:name="io.github.giannoccarol.ten.testapp.READ" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

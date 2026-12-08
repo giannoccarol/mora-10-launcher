@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original artwork for this project: four tiles, one lit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#0C9FE0" android:pathData="M33,33h19v19h-19z" />
+    <path android:fillColor="#F4F4F4" android:pathData="M56,33h19v19h-19z" />
+    <path android:fillColor="#F4F4F4" android:pathData="M33,56h19v19h-19z" />
+    <path android:fillColor="#F4F4F4" android:pathData="M56,56h19v19h-19z" />
+</vector>

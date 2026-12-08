@@ -1,0 +1,27 @@
+// A helper for development only: posts chat-style notifications with a reply action, so the Hub
+// can be exercised on an emulator without real messaging apps. It is not part of the ROM build.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "io.github.giannoccarol.ten.testapp"
+    compileSdk 30
+
+    defaultConfig {
+        applicationId "io.github.giannoccarol.ten.testapp"
+        minSdk 30
+        targetSdk 30
+        versionCode 1
+        versionName "1"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+    }
+}

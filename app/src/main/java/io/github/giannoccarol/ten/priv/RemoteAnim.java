@@ -44,8 +44,8 @@ public final class RemoteAnim {
     private static final int MODE_CLOSING = 1;
     /** Layer offset that lifts the moving window above everything else in the transition. */
     private static final int Z_BOOST = 800570000;
-    private static final long HOME_MS = 340;
-    private static final long LAUNCH_MS = 300;
+    private static final long HOME_MS = 420;
+    private static final long LAUNCH_MS = 380;
 
     /** The launcher side of the "go home" animation. */
     public interface HomeTarget {
@@ -238,7 +238,7 @@ public final class RemoteAnim {
             final Rect crop = new Rect();
             ValueAnimator va = ValueAnimator.ofFloat(0f, 1f);
             va.setDuration(toHome ? HOME_MS : LAUNCH_MS);
-            va.setInterpolator(new PathInterpolator(0.2f, 0f, 0.1f, 1f));
+            va.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
             va.addUpdateListener(a -> {
                 float f = (float) a.getAnimatedValue();
                 float p = toHome ? 1f - f : f;
@@ -248,7 +248,7 @@ public final class RemoteAnim {
                         if (!t.leash.isValid()) continue;
                         if (t.mode == moving) {
                             place(tx, t, small, p, m, v, crop);
-                            tx.setAlpha(t.leash, toHome ? 1f : Math.min(1f, f * 4f));
+                            tx.setAlpha(t.leash, toHome ? 1f : Math.min(1f, f * 6f));
                             tx.setLayer(t.leash, Z_BOOST + t.order);
                         } else {
                             tx.setAlpha(t.leash, 1f);

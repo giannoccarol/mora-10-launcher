@@ -6,6 +6,7 @@ package io.github.giannoccarol.ten.hub;
 
 import android.app.Notification;
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.service.notification.StatusBarNotification;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -46,6 +47,7 @@ public final class ConversationView extends LinearLayout {
 
     private final HubStore store;
     private final Host host;
+    private final HubTheme theme;
     private final TextView title;
     private final TextView subtitle;
     private final ListView list;
@@ -57,40 +59,45 @@ public final class ConversationView extends LinearLayout {
     private final Bubbles adapter = new Bubbles();
     private HubItem item;
 
-    public ConversationView(Context c, Host host) {
+    public ConversationView(Context c, Host host, HubTheme theme) {
         super(c);
         this.host = host;
+        this.theme = theme;
         store = App.get().hub();
         setOrientation(VERTICAL);
-        setBackgroundColor(Ui.BG);
+        setBackgroundColor(theme.bg);
         setClickable(true);
 
         LinearLayout header = new LinearLayout(c);
         header.setOrientation(HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(Ui.PANEL);
-        Dock.Button back = new Dock.Button(c, Glyph.BACK);
+        header.setBackgroundColor(theme.header);
+        Dock.Button back = new Dock.Button(c, Glyph.BACK).colors(theme.headerText, Ui.ACCENT).size(40);
         back.setContentDescription(c.getString(R.string.back));
         back.setOnClickListener(v -> host.closeConversation());
-        header.addView(back, new LayoutParams(Ui.u(84), LayoutParams.MATCH_PARENT));
+        header.addView(back, new LayoutParams(Ui.u(80), LayoutParams.MATCH_PARENT));
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(VERTICAL);
-        title = Ui.line(c, 29, Ui.TEXT, Ui.semibold);
-        subtitle = Ui.line(c, 21, Ui.TEXT_DIM, Ui.regular);
+        title = Ui.line(c, 29, theme.headerText, Ui.semibold);
+        subtitle = Ui.line(c, 20, theme.textDim, Ui.regular);
         names.addView(title);
         names.addView(subtitle);
         header.addView(names, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        Dock.Button open = new Dock.Button(c, Glyph.OPEN);
+        Dock.Button open = new Dock.Button(c, Glyph.OPEN).colors(theme.headerText, Ui.ACCENT).size(38);
         open.setContentDescription(c.getString(R.string.open_in_app));
         open.setOnClickListener(v -> host.openInApp(item));
         header.addView(open, new LayoutParams(Ui.u(84), LayoutParams.MATCH_PARENT));
-        addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(86)));
+        addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(80)));
+        View accent = new View(c);
+        accent.setBackgroundColor(Ui.ACCENT);
+        addView(accent, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(3)));
 
         list = new ListView(c);
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
         list.setStackFromBottom(true);
         list.setTranscriptMode(ListView.TRANSCRIPT_MODE_ALWAYS_SCROLL);
+        list.setCacheColorHint(0);
         list.setAdapter(adapter);
         list.setFocusable(false);
         list.setPadding(0, Ui.u(10), 0, Ui.u(10));
@@ -102,21 +109,26 @@ public final class ConversationView extends LinearLayout {
         Ui.pad(actions, 12, 8, 12, 8);
         actionScroll = new HorizontalScrollView(c);
         actionScroll.setHorizontalScrollBarEnabled(false);
-        actionScroll.setBackgroundColor(Ui.PANEL);
+        actionScroll.setBackgroundColor(theme.bar);
         actionScroll.addView(actions);
         addView(actionScroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
+        View barLine = new View(c);
+        barLine.setBackgroundColor(theme.line);
+        addView(barLine, new LayoutParams(LayoutParams.MATCH_PARENT, Math.max(1, Ui.u(1.5f))));
         replyBar = new LinearLayout(c);
         replyBar.setOrientation(HORIZONTAL);
         replyBar.setGravity(Gravity.CENTER_VERTICAL);
-        replyBar.setBackgroundColor(Ui.PANEL_HI);
+        replyBar.setBackgroundColor(theme.bar);
         input = new EditText(c);
         input.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(27));
         input.setTypeface(Ui.regular);
-        input.setTextColor(Ui.TEXT);
-        input.setHintTextColor(Ui.TEXT_FAINT);
+        input.setTextColor(theme.text);
+        input.setHintTextColor(theme.textFaint);
         input.setHint(R.string.hub_reply_hint);
-        input.setBackground(Ui.rect(0xFF101010, 4));
+        GradientDrawable field = Ui.rect(theme.input, 4);
+        field.setStroke(Math.max(1, Ui.u(1.5f)), theme.line);
+        input.setBackground(field);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         input.setMaxLines(3);
@@ -141,15 +153,15 @@ public final class ConversationView extends LinearLayout {
         LayoutParams ilp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
         ilp.setMargins(Ui.u(12), Ui.u(10), 0, Ui.u(10));
         replyBar.addView(input, ilp);
-        Dock.Button send = new Dock.Button(c, Glyph.SEND);
+        Dock.Button send = new Dock.Button(c, Glyph.SEND).colors(theme.barIcon, Ui.ACCENT).disc().size(34);
         send.setContentDescription(c.getString(R.string.send));
         send.setOnClickListener(v -> send());
         replyBar.addView(send, new LayoutParams(Ui.u(92), Ui.u(76)));
         addView(replyBar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        noReply = Ui.label(c, 22, Ui.TEXT_DIM, Ui.regular);
+        noReply = Ui.label(c, 22, theme.textDim, Ui.regular);
         noReply.setText(R.string.hub_no_reply);
-        noReply.setBackgroundColor(Ui.PANEL_HI);
+        noReply.setBackgroundColor(theme.bar);
         Ui.pad(noReply, 20, 16, 20, 16);
         addView(noReply, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
@@ -168,14 +180,8 @@ public final class ConversationView extends LinearLayout {
         subtitle.setText(Accounts.label(getContext(), it.pkg));
         input.setText("");
         reload();
-        bindActions();
-        if (replyBar.getVisibility() == VISIBLE && focusReply) input.requestFocus();
-        else if (replyBar.getVisibility() == VISIBLE) input.requestFocus();
-        else requestFocusFirstAction();
-    }
-
-    private void requestFocusFirstAction() {
-        if (actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
+        if (replyBar.getVisibility() == VISIBLE) input.requestFocus();
+        else if (actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
     }
 
     /** Re-reads the conversation after the Hub changed. */
@@ -185,8 +191,7 @@ public final class ConversationView extends LinearLayout {
         if (it.conv != null) {
             store.loadMessages(it.conv, messages -> {
                 if (item != it) return;
-                if (messages.isEmpty()) messages = single(it);
-                adapter.set(messages);
+                adapter.set(messages.isEmpty() ? single(it) : messages);
             });
         } else {
             adapter.set(single(it));
@@ -205,6 +210,7 @@ public final class ConversationView extends LinearLayout {
     }
 
     private void bindActions() {
+        boolean focusedAction = actions.hasFocus();
         actions.removeAllViews();
         final Context c = getContext();
         StatusBarNotification sbn = store.liveFor(item);
@@ -213,11 +219,11 @@ public final class ConversationView extends LinearLayout {
             for (final Notification.Action a : sbn.getNotification().actions) {
                 if (a == null || a.actionIntent == null || a.title == null) continue;
                 if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
-                TextView b = Ui.line(c, 23, Ui.TEXT, Ui.semibold);
+                TextView b = Ui.line(c, 23, 0xFFFFFFFF, Ui.semibold);
                 b.setText(a.title.toString());
                 b.setFocusable(true);
                 b.setClickable(true);
-                b.setBackground(Ui.selector(Ui.PANEL_HI, Ui.ACCENT));
+                b.setBackground(Ui.selector(0xFF4A4A4A, Ui.ACCENT));
                 Ui.pad(b, 20, 14, 20, 14);
                 b.setOnClickListener(v -> {
                     if (!Replies.fire(c, a.actionIntent)) {
@@ -234,6 +240,7 @@ public final class ConversationView extends LinearLayout {
         boolean chat = item.kind == HubItem.KIND_MESSAGE || item.kind == HubItem.KIND_EMAIL
                 || item.kind == HubItem.KIND_SOCIAL;
         noReply.setVisibility(reply == null && chat ? VISIBLE : GONE);
+        if (focusedAction && actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
     }
 
     private void send() {
@@ -286,12 +293,11 @@ public final class ConversationView extends LinearLayout {
                 row = new LinearLayout(c);
                 row.setOrientation(VERTICAL);
                 Ui.pad(row, 16, 6, 16, 6);
-                body = Ui.label(c, 26, Ui.TEXT, Ui.regular);
+                body = Ui.label(c, 26, theme.bubbleInText, Ui.regular);
                 body.setLineSpacing(Ui.uf(3), 1f);
                 Ui.pad(body, 18, 12, 18, 12);
                 body.setMaxWidth(Math.round(Ui.screenW * 0.78f));
-                body.setTextIsSelectable(false);
-                meta = Ui.line(c, 19, Ui.TEXT_FAINT, Ui.regular);
+                meta = Ui.line(c, 19, theme.textFaint, Ui.regular);
                 Ui.pad(meta, 4, 4, 4, 0);
                 row.addView(body, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
                 row.addView(meta, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
@@ -302,7 +308,8 @@ public final class ConversationView extends LinearLayout {
             HubItem.Msg m = msgs.get(position);
             row.setGravity(m.outgoing ? Gravity.END : Gravity.START);
             body.setText(m.text);
-            body.setBackground(Ui.rect(m.outgoing ? Ui.ACCENT_DARK : Ui.PANEL_HI, 6));
+            body.setTextColor(m.outgoing ? 0xFFFFFFFF : theme.bubbleInText);
+            body.setBackground(Ui.rect(m.outgoing ? theme.bubbleOut : theme.bubbleIn, 6));
             String when = m.time > 0 ? DateUtils.formatDateTime(c, m.time,
                     DateUtils.FORMAT_SHOW_TIME | (DateUtils.isToday(m.time) ? 0 : DateUtils.FORMAT_SHOW_DATE
                             | DateUtils.FORMAT_ABBREV_MONTH)) : "";

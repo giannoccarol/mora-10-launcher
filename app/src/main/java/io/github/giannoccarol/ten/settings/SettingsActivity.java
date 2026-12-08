@@ -25,9 +25,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.ten.App;
+import io.github.giannoccarol.ten.Dock;
 import io.github.giannoccarol.ten.Prefs;
 import io.github.giannoccarol.ten.R;
 import io.github.giannoccarol.ten.Ui;
+import io.github.giannoccarol.ten.Wallpapers;
 import io.github.giannoccarol.ten.apps.AppInfo;
 import io.github.giannoccarol.ten.hub.Accounts;
 import io.github.giannoccarol.ten.hub.HubService;
@@ -174,16 +176,14 @@ public final class SettingsActivity extends Activity {
         header(R.string.set_sec_home);
         final int cols = Prefs.cols(c);
         final int rows = Prefs.rows(c);
-        row(getString(R.string.set_grid), getString(R.string.set_grid_sum), cols + " × " + rows, () -> {
-            final int[][] sizes = {{4, 3}, {4, 4}, {5, 4}, {4, 5}, {5, 5}, {3, 3}};
-            String[] names = new String[sizes.length];
-            for (int i = 0; i < sizes.length; i++) names[i] = sizes[i][0] + " × " + sizes[i][1];
-            new AlertDialog.Builder(c).setTitle(R.string.set_grid).setItems(names, (d, which) -> {
-                Prefs.put(c, Prefs.COLS, sizes[which][0]);
-                Prefs.put(c, Prefs.ROWS, sizes[which][1]);
-                build();
-            }).show();
-        });
+        row(getString(R.string.set_grid_cols), getString(R.string.set_grid_sum), String.valueOf(cols),
+                () -> chooseNumber(R.string.set_grid_cols, 3, 7, Prefs.COLS));
+        row(getString(R.string.set_grid_rows), getString(R.string.set_grid_sum), String.valueOf(rows),
+                () -> chooseNumber(R.string.set_grid_rows, 2, 7, Prefs.ROWS));
+        row(getString(R.string.set_dock_left), getString(R.string.set_dock_sum),
+                Shortcuts.describe(c, Dock.action(c, Dock.LEFT)), () -> chooseDock(Dock.LEFT));
+        row(getString(R.string.set_dock_right), getString(R.string.set_dock_sum),
+                Shortcuts.describe(c, Dock.action(c, Dock.RIGHT)), () -> chooseDock(Dock.RIGHT));
         toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
         final boolean qs = Prefs.bool(c, Prefs.SWIPE_DOWN_PANEL, false);
@@ -194,6 +194,8 @@ public final class SettingsActivity extends Activity {
                 });
         row(getString(R.string.set_wallpaper), null, null,
                 () -> open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null)));
+        row(getString(R.string.set_wallpaper_own), getString(R.string.set_wallpaper_own_sum), null,
+                () -> Wallpapers.apply(c));
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
@@ -229,6 +231,13 @@ public final class SettingsActivity extends Activity {
         header(R.string.hub_title);
         row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum), yesNo(HubService.granted(c)),
                 () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        final int hubTheme = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
+        final int[] themeNames = {R.string.set_theme_system, R.string.set_theme_light, R.string.set_theme_dark};
+        row(getString(R.string.set_hub_theme), getString(R.string.set_hub_theme_sum), getString(themeNames[hubTheme]),
+                () -> {
+                    Prefs.put(c, Prefs.HUB_THEME, (hubTheme + 1) % 3);
+                    build();
+                });
         toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
         toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
         final int days = Prefs.get(c).getInt(Prefs.HUB_KEEP_DAYS, 30);
@@ -267,6 +276,15 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.about_source), "github.com/giannoccarol/ten-launcher", null,
                 () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/giannoccarol/ten-launcher"))));
         row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);
+    }
+
+    private void chooseNumber(int title, final int min, int max, final String key) {
+        String[] names = new String[max - min + 1];
+        for (int i = 0; i < names.length; i++) names[i] = String.valueOf(min + i);
+        new AlertDialog.Builder(this).setTitle(title).setItems(names, (d, which) -> {
+            Prefs.put(this, key, min + which);
+            build();
+        }).show();
     }
 
     private String privDetails() {
@@ -333,43 +351,17 @@ public final class SettingsActivity extends Activity {
     }
 
     private void chooseShortcut(final char letter) {
-        final Context c = this;
-        final ArrayList<String> values = new ArrayList<>();
-        final ArrayList<String> names = new ArrayList<>();
-        values.add(null);
-        names.add(getString(R.string.shortcut_none));
-        values.add("app");
-        names.add(getString(R.string.shortcut_app));
-        values.add("tel");
-        names.add(getString(R.string.shortcut_dial));
-        for (String a : Shortcuts.ACTIONS) {
-            values.add(a);
-            names.add(Shortcuts.describe(c, a));
-        }
-        new AlertDialog.Builder(c).setTitle(String.valueOf(Character.toUpperCase(letter)))
-                .setItems(names.toArray(new String[0]), (d, which) -> {
-                    String v = values.get(which);
-                    if ("app".equals(v)) {
-                        final List<AppInfo> all = App.get().apps().all();
-                        String[] labels = new String[all.size()];
-                        for (int i = 0; i < all.size(); i++) labels[i] = all.get(i).label;
-                        new AlertDialog.Builder(c).setTitle(R.string.shortcut_app).setItems(labels, (d2, w2) -> {
-                            Shortcuts.set(c, letter, "app:" + all.get(w2).key);
-                            build();
-                        }).show();
-                    } else if ("tel".equals(v)) {
-                        final EditText input = new EditText(c);
-                        input.setInputType(InputType.TYPE_CLASS_PHONE);
-                        new AlertDialog.Builder(c).setTitle(R.string.shortcut_dial).setView(input)
-                                .setPositiveButton(android.R.string.ok, (d2, w2) -> {
-                                    String number = input.getText().toString().trim();
-                                    if (!number.isEmpty()) Shortcuts.set(c, letter, "tel:" + number);
-                                    build();
-                                }).setNegativeButton(android.R.string.cancel, null).show();
-                    } else {
-                        Shortcuts.set(c, letter, v);
-                        build();
-                    }
-                }).show();
+        Shortcuts.choose(this, String.valueOf(Character.toUpperCase(letter)), true, action -> {
+            Shortcuts.set(this, letter, action);
+            build();
+        });
+    }
+
+    private void chooseDock(final int which) {
+        Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
+                action -> {
+                    Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
+                    build();
+                });
     }
 }

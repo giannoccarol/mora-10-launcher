@@ -23,6 +23,8 @@ public final class Prefs {
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
+    /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
+    public static final String HUB_THEME = "hub_theme";
 
     private static SharedPreferences sp;
 
@@ -34,7 +36,7 @@ public final class Prefs {
     }
 
     public static int cols(Context c) {
-        return get(c).getInt(COLS, 4);
+        return get(c).getInt(COLS, 5);
     }
 
     public static int rows(Context c) {

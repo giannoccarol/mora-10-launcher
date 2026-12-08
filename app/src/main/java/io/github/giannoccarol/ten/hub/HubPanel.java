@@ -10,7 +10,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -58,8 +57,13 @@ import java.util.Locale;
  * field. It sits to the left of the home and slides in with the content.
  */
 public final class HubPanel extends FrameLayout implements ConversationView.Host {
+    private static final int ROW_H = 96;
+    private static final int BAND_H = 40;
+    private static final int ACTION_W = 86;
+
     private final HomeActivity home;
     private final HubStore store;
+    private final HubTheme theme;
     private final TextView title;
     private final TextView counter;
     private final EditText search;
@@ -72,45 +76,59 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final LinearLayout drawer;
     private final LinearLayout drawerRows;
     private final ConversationView conversation;
+    private final Dock.Button unreadButton;
     private final ArrayList<HubItem> visible = new ArrayList<>();
     private final ArrayList<String> headers = new ArrayList<>();
     private Accounts.Account account;
     private String filter = "";
     private boolean conversationOpen;
     private boolean drawerOpen;
+    private float lastTouchX = -1;
     private final Runnable onStoreChanged = this::refresh;
 
     public HubPanel(Context c) {
         super(c);
         home = (HomeActivity) c;
         store = App.get().hub();
+        theme = HubTheme.get(c);
         account = Accounts.all(c);
-        setBackgroundColor(Ui.BG);
+        setBackgroundColor(theme.bg);
         setClickable(true);
 
         LinearLayout column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
         addView(column, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
+        // Header: the current account with a small arrow; touching it shows the accounts.
         LinearLayout header = new LinearLayout(c);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(Ui.PANEL);
+        header.setBackgroundColor(theme.header);
         Ui.pad(header, 22, 0, 22, 0);
-        title = Ui.line(c, 32, Ui.TEXT, Ui.semibold);
-        header.addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        counter = Ui.line(c, 24, Ui.ACCENT, Ui.semibold);
+        title = Ui.line(c, 32, theme.headerText, Ui.semibold);
+        header.addView(title, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        View arrow = new View(c);
+        arrow.setBackground(new Glyph(Glyph.DOWN, theme.headerText).stroke(2.2f));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.u(26), Ui.u(26));
+        alp.setMargins(Ui.u(12), Ui.u(4), 0, 0);
+        header.addView(arrow, alp);
+        header.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        counter = Ui.line(c, 24, theme.dark ? Ui.ACCENT : Ui.ACCENT_DARK, Ui.semibold);
         header.addView(counter);
-        column.addView(header, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
+        header.setOnClickListener(v -> setDrawer(!drawerOpen));
+        column.addView(header, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(74)));
+        View accent = new View(c);
+        accent.setBackgroundColor(Ui.ACCENT);
+        column.addView(accent, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(3)));
 
         search = new EditText(c);
         search.setSingleLine(true);
         search.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(27));
         search.setTypeface(Ui.regular);
-        search.setTextColor(Ui.TEXT);
-        search.setHintTextColor(Ui.TEXT_FAINT);
+        search.setTextColor(theme.text);
+        search.setHintTextColor(theme.textFaint);
         search.setHint(R.string.hub_search_hint);
-        search.setBackgroundColor(0xFF000000);
+        search.setBackgroundColor(theme.bar);
         Ui.pad(search, 22, 14, 22, 14);
         search.setVisibility(GONE);
         search.addTextChangedListener(new TextWatcher() {
@@ -138,15 +156,22 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         FrameLayout body = new FrameLayout(c);
         list = new ListView(c);
-        list.setDivider(new ColorDrawable(Ui.LINE));
-        list.setDividerHeight(Math.max(1, Ui.u(1)));
-        list.setSelector(new ColorDrawable(Ui.withAlpha(Ui.ACCENT, 0.45f)));
-        list.setDrawSelectorOnTop(false);
+        list.setDivider(null);
+        list.setSelector(new ColorDrawable(theme.selection));
+        list.setDrawSelectorOnTop(true);
         list.setVerticalScrollBarEnabled(false);
         list.setOverScrollMode(OVER_SCROLL_NEVER);
+        list.setCacheColorHint(0);
         list.setAdapter(adapter);
+        list.setOnTouchListener((v, e) -> {
+            lastTouchX = e.getX();
+            return false;
+        });
         list.setOnItemClickListener((parent, view, position, id) -> {
-            openItem(visible.get(position), false);
+            HubItem it = visible.get(position);
+            // The mark at the right end of a row is its instant action: delete without opening.
+            if (list.isInTouchMode() && lastTouchX > list.getWidth() - Ui.u(ACTION_W)) store.delete(it);
+            else openItem(it, false);
         });
         list.setOnItemLongClickListener((parent, view, position, id) -> {
             showItemMenu(visible.get(position));
@@ -158,10 +183,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         emptyBox.setOrientation(LinearLayout.VERTICAL);
         emptyBox.setGravity(Gravity.CENTER);
         Ui.pad(emptyBox, 60, 0, 60, 0);
-        emptyText = Ui.label(c, 26, Ui.TEXT_DIM, Ui.light);
+        emptyText = Ui.label(c, 26, theme.textDim, Ui.light);
         emptyText.setGravity(Gravity.CENTER);
         emptyBox.addView(emptyText);
-        emptyButton = Ui.line(c, 25, Ui.TEXT, Ui.semibold);
+        emptyButton = Ui.line(c, 25, 0xFFFFFFFF, Ui.semibold);
         emptyButton.setText(R.string.hub_allow_access);
         emptyButton.setFocusable(true);
         emptyButton.setClickable(true);
@@ -174,19 +199,24 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         body.addView(emptyBox, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         column.addView(body, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // Action bar: accounts on the left, the main action (compose) in the middle, more on the right.
+        View barLine = new View(c);
+        barLine.setBackgroundColor(theme.line);
+        column.addView(barLine, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.max(1, Ui.u(1.5f))));
         LinearLayout bar = new LinearLayout(c);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackgroundColor(0xFF000000);
-        String[] glyphs = {Glyph.LIST, Glyph.SEARCH, Glyph.COMPOSE, Glyph.MORE};
-        int[] names = {R.string.hub_accounts, R.string.hub_search, R.string.hub_compose, R.string.more};
-        for (int i = 0; i < glyphs.length; i++) {
-            final int which = i;
-            Dock.Button b = new Dock.Button(c, glyphs[i]);
-            b.setContentDescription(c.getString(names[i]));
-            b.setOnClickListener(v -> onBar(which));
-            bar.addView(b, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-        }
-        column.addView(bar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(88)));
+        bar.setBackgroundColor(theme.bar);
+        Dock.Button accounts = barButton(Glyph.LIST, R.string.hub_accounts, false, 0);
+        unreadButton = barButton(Glyph.UNREAD, R.string.hub_unread, true, 1);
+        Dock.Button compose = barButton(Glyph.COMPOSE, R.string.hub_compose, true, 2).disc();
+        Dock.Button find = barButton(Glyph.SEARCH, R.string.dock_search, true, 3);
+        Dock.Button more = barButton(Glyph.MORE, R.string.more, false, 4);
+        bar.addView(accounts, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+        bar.addView(unreadButton, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.25f));
+        bar.addView(compose, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.35f));
+        bar.addView(find, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.25f));
+        bar.addView(more, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+        column.addView(bar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(96)));
 
         drawerLayer = new FrameLayout(c);
         drawerLayer.setBackgroundColor(0x99000000);
@@ -194,9 +224,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         drawerLayer.setVisibility(GONE);
         drawer = new LinearLayout(c);
         drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setBackgroundColor(Ui.PANEL);
+        drawer.setBackgroundColor(theme.drawer);
         drawer.setClickable(true);
-        TextView drawerTitle = Ui.line(c, 23, Ui.TEXT_DIM, Ui.regular);
+        TextView drawerTitle = Ui.line(c, 23, theme.textDim, Ui.regular);
         drawerTitle.setText(R.string.hub_accounts);
         Ui.pad(drawerTitle, 22, 20, 22, 14);
         drawer.addView(drawerTitle);
@@ -210,12 +240,30 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         drawerLayer.addView(drawer, new LayoutParams(Ui.u(470), LayoutParams.MATCH_PARENT, Gravity.START));
         addView(drawerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        conversation = new ConversationView(c, this);
+        conversation = new ConversationView(c, this, theme);
         conversation.setVisibility(GONE);
         addView(conversation, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         store.addListener(onStoreChanged);
         refresh();
+    }
+
+    private Dock.Button barButton(String glyph, int name, boolean labelled, final int which) {
+        Dock.Button b = new Dock.Button(getContext(), glyph).colors(theme.barIcon, Ui.ACCENT).size(labelled ? 36 : 40);
+        String text = getContext().getString(name);
+        b.setContentDescription(text);
+        if (labelled) b.label(text);
+        b.setOnClickListener(v -> onBar(which));
+        return b;
+    }
+
+    public boolean dark() {
+        return theme.dark;
+    }
+
+    /** Detaches from the store; call before throwing the panel away. */
+    public void destroy() {
+        store.removeListener(onStoreChanged);
     }
 
     // ---- content -------------------------------------------------------------------------
@@ -243,6 +291,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         for (HubItem it : visible) if (it.unread) unread++;
         title.setText(account.label);
         counter.setText(unread > 0 ? String.valueOf(unread) : "");
+        unreadButton.setSelected(account.type == Accounts.UNREAD);
 
         boolean granted = HubService.granted(getContext());
         if (!granted) {
@@ -268,11 +317,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     }
 
     private String dayLabel(long time) {
-        if (DateUtils.isToday(time)) return getContext().getString(R.string.today);
-        if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return getContext().getString(R.string.yesterday);
         String s = DateUtils.formatDateTime(getContext(), time, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
-                | DateUtils.FORMAT_ABBREV_MONTH);
-        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.getDefault()) + s.substring(1);
+                | DateUtils.FORMAT_SHOW_YEAR);
+        if (!s.isEmpty()) s = s.substring(0, 1).toUpperCase(Locale.getDefault()) + s.substring(1);
+        return s;
     }
 
     /** Called when the Hub becomes fully visible. */
@@ -322,8 +370,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         boolean longText = it.text != null && it.text.length() > 90;
         if (!chat && !hasActions && !longText) {
             // Nothing to read or answer here: go straight to the app, as tapping the notification would.
-            openInApp(it);
-            return;
+            home.noteExternalLaunch(it.pkg);
+            if (store.open(home, it)) return;
+            // Nothing to open either (a notification without a target): show it in full instead.
         }
         conversationOpen = true;
         conversation.show(it, focusReply);
@@ -331,6 +380,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         conversation.setTranslationX(getWidth());
         conversation.animate().translationX(0).setDuration(220).setInterpolator(new DecelerateInterpolator(2f)).start();
         store.setRead(it, true);
+    }
+
+    /** Opens a given entry, for instance from the search results. */
+    public void show(HubItem it) {
+        account = Accounts.all(getContext());
+        refresh();
+        if (store.items().contains(it)) openItem(it, false);
     }
 
     @Override
@@ -381,15 +437,26 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 setDrawer(!drawerOpen);
                 break;
             case 1:
-                toggleSearch(search.getVisibility() != VISIBLE);
+                account = account.type == Accounts.UNREAD ? Accounts.all(getContext()) : unreadAccount();
+                refresh();
                 break;
             case 2:
                 showCompose();
+                break;
+            case 3:
+                toggleSearch(search.getVisibility() != VISIBLE);
                 break;
             default:
                 showMore();
                 break;
         }
+    }
+
+    private Accounts.Account unreadAccount() {
+        for (Accounts.Account a : Accounts.build(getContext(), store)) {
+            if (a.type == Accounts.UNREAD) return a;
+        }
+        return Accounts.all(getContext());
     }
 
     private void toggleSearch(boolean on) {
@@ -430,7 +497,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 () -> store.deleteAll(visible)).danger());
         a.add(new SideMenu.Action(Glyph.BELL, c.getString(R.string.hub_access), this::openAccessSettings));
         a.add(new SideMenu.Action(Glyph.GEAR, c.getString(R.string.hub_settings),
-                () -> c.startActivity(new Intent(c, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "hub"))));
+                () -> c.startActivity(new Intent(c, SettingsActivity.class))));
         SideMenu.show(home.root(), account.label, a);
     }
 
@@ -473,7 +540,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
         drawerRows.removeAllViews();
         for (final Accounts.Account acc : Accounts.build(c, store)) {
-            AccountRow r = new AccountRow(c, acc, acc.same(account));
+            AccountRow r = new AccountRow(c, acc, acc.same(account), theme);
             r.setOnClickListener(v -> {
                 account = acc;
                 setDrawer(false);
@@ -604,6 +671,16 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
     }
 
+    /** Unread counts for the strip shown while the Hub is being peeked at. */
+    public List<Accounts.Account> peekAccounts() {
+        ArrayList<Accounts.Account> out = new ArrayList<>();
+        for (Accounts.Account a : Accounts.build(getContext(), store)) {
+            if (a.type == Accounts.ALL || a.type == Accounts.UNREAD) continue;
+            if (a.unread > 0) out.add(a);
+        }
+        return out;
+    }
+
     // ---- rows ----------------------------------------------------------------------------
 
     private final class Rows extends BaseAdapter {
@@ -630,11 +707,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
     }
 
-    /** A Hub row drawn directly: icon, sender, first line of the message, time. */
+    /**
+     * A Hub row drawn directly: source icon, sender, first line of the message and the time; at
+     * the right end, behind a thin rule, the row's instant action.
+     */
     private final class ItemRow extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private final Rect src = new Rect();
         private final RectF dst = new RectF();
         private final Path scratch = new Path();
         private HubItem item;
@@ -644,13 +723,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         ItemRow(Context c) {
             super(c);
-            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(104)));
+            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
         }
 
         void bind(HubItem it, String dayHeader) {
             item = it;
             header = dayHeader;
-            int height = Ui.u(104) + (header != null ? Ui.u(42) : 0);
+            int height = Ui.u(ROW_H) + (header != null ? Ui.u(BAND_H) : 0);
             if (getLayoutParams().height != height) {
                 getLayoutParams().height = height;
                 requestLayout();
@@ -667,68 +746,77 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         protected void onDraw(Canvas c) {
             if (item == null) return;
             int w = getWidth();
-            int band = header != null ? Ui.u(42) : 0;
+            int band = header != null ? Ui.u(BAND_H) : 0;
+            paint.setStyle(Paint.Style.FILL);
             if (header != null) {
                 // The day sits on top of its first entry, so selecting the entry keeps it in view.
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFF000000);
+                paint.setColor(theme.band);
                 c.drawRect(0, 0, w, band, paint);
                 tp.setTypeface(Ui.semibold);
-                tp.setTextSize(Ui.uf(21));
-                tp.setColor(Ui.TEXT_DIM);
-                c.drawText(header, Ui.uf(22), Ui.uf(28), tp);
+                tp.setTextSize(Ui.uf(20));
+                tp.setColor(theme.bandText);
+                c.drawText(header, Ui.uf(20), Ui.uf(27), tp);
+                paint.setColor(theme.line);
+                c.drawRect(0, band - Math.max(1, Ui.u(1)), w, band, paint);
             }
             c.save();
             c.translate(0, band);
             int h = getHeight() - band;
-            paint.setStyle(Paint.Style.FILL);
-            if (item.unread) {
-                paint.setColor(Ui.ACCENT);
-                c.drawRect(0, 0, Ui.u(7), h, paint);
-            }
-            float is = Ui.uf(58);
-            float il = Ui.uf(24);
+            float actionW = Ui.uf(ACTION_W);
+
+            float is = Ui.uf(52);
+            float il = Ui.uf(18);
             float it = (h - is) / 2f;
             if (icon != null) {
-                src.set(0, 0, icon.getWidth(), icon.getHeight());
                 dst.set(il, it, il + is, it + is);
                 paint.setColor(0xFFFFFFFF);
-                paint.setAlpha(item.unread ? 255 : 170);
-                c.drawBitmap(icon, src, dst, paint);
+                paint.setAlpha(item.unread ? 255 : 185);
+                c.drawBitmap(icon, null, dst, paint);
                 paint.setAlpha(255);
+            } else {
+                paint.setColor(theme.textDim);
+                Glyph.draw(c, Accounts.glyphFor(item.kind), il + is * 0.1f, it + is * 0.1f, is * 0.8f, paint, 1.8f, scratch);
+                paint.setStyle(Paint.Style.FILL);
             }
-            // The kind of entry, as a small mark on the icon's corner.
-            float ks = Ui.uf(26);
-            float kx = il + is - ks * 0.62f;
-            float ky = it + is - ks * 0.62f;
-            paint.setColor(0xFF000000);
-            c.drawCircle(kx + ks / 2, ky + ks / 2, ks / 2 + Ui.uf(2), paint);
-            paint.setColor(item.unread ? Ui.ACCENT : Ui.TEXT_DIM);
-            String glyph = Accounts.glyphFor(item.kind);
-            float gin = ks * 0.2f;
-            Glyph.draw(c, glyph, kx + gin, ky + gin, ks - 2 * gin, paint, 2.6f, scratch);
 
-            float left = il + is + Ui.uf(22);
-            float right = w - Ui.uf(20);
-            tp.setTextSize(Ui.uf(21));
-            tp.setTypeface(Ui.regular);
-            tp.setColor(item.unread ? Ui.ACCENT : Ui.TEXT_FAINT);
-            float tw = tp.measureText(when);
-            c.drawText(when, right - tw, Ui.uf(42), tp);
-
-            tp.setTextSize(Ui.uf(29));
+            float left = il + is + Ui.uf(18);
+            float right = w - actionW - Ui.uf(14);
+            tp.setTextSize(Ui.uf(19));
             tp.setTypeface(item.unread ? Ui.semibold : Ui.regular);
-            tp.setColor(item.unread ? Ui.TEXT : 0xFFCFCFCF);
-            String t = TextUtils.isEmpty(item.title) ? Accounts.label(getContext(), item.pkg) : item.title;
-            c.drawText(TextUtils.ellipsize(t, tp, right - tw - Ui.uf(16) - left, TextUtils.TruncateAt.END).toString(),
-                    left, Ui.uf(44), tp);
+            tp.setColor(!item.unread ? theme.textFaint : theme.dark ? Ui.ACCENT : Ui.ACCENT_DARK);
+            float tw = tp.measureText(when);
+            c.drawText(when, right - tw, Ui.uf(36), tp);
 
-            tp.setTextSize(Ui.uf(24));
+            tp.setTextSize(Ui.uf(28));
+            tp.setTypeface(item.unread ? Ui.semibold : Ui.regular);
+            tp.setColor(item.unread ? theme.text : theme.textRead);
+            String t = TextUtils.isEmpty(item.title) ? Accounts.label(getContext(), item.pkg) : item.title;
+            c.drawText(TextUtils.ellipsize(t, tp, right - tw - Ui.uf(14) - left, TextUtils.TruncateAt.END).toString(),
+                    left, Ui.uf(40), tp);
+
+            float bodyLeft = left;
+            if (item.unread) {
+                // A small dot marks what has not been read yet.
+                paint.setColor(Ui.ACCENT);
+                c.drawCircle(left + Ui.uf(7), Ui.uf(66), Ui.uf(6), paint);
+                bodyLeft += Ui.uf(22);
+            }
+            tp.setTextSize(Ui.uf(23));
             tp.setTypeface(Ui.regular);
-            tp.setColor(item.unread ? 0xFFD8D8D8 : Ui.TEXT_DIM);
+            tp.setColor(theme.textDim);
             String body = item.text == null ? "" : item.text.replace('\n', ' ');
-            c.drawText(TextUtils.ellipsize(body, tp, right - left, TextUtils.TruncateAt.END).toString(), left,
-                    Ui.uf(80), tp);
+            c.drawText(TextUtils.ellipsize(body, tp, right - bodyLeft, TextUtils.TruncateAt.END).toString(), bodyLeft,
+                    Ui.uf(74), tp);
+
+            // Instant action.
+            paint.setColor(theme.line);
+            c.drawRect(w - actionW, Ui.uf(12), w - actionW + Math.max(1, Ui.u(1.5f)), h - Ui.uf(12), paint);
+            float g = Ui.uf(36);
+            paint.setColor(theme.barIcon);
+            Glyph.draw(c, Glyph.TRASH, w - actionW / 2f - g / 2, (h - g) / 2f, g, paint, 1.7f, scratch);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(theme.line);
+            c.drawRect(0, h - Math.max(1, Ui.u(1)), w, h, paint);
             c.restore();
         }
     }
@@ -736,13 +824,15 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private static final class AccountRow extends View {
         final Accounts.Account account;
         private final boolean current;
+        private final HubTheme theme;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Path scratch = new Path();
 
-        AccountRow(Context c, Accounts.Account a, boolean current) {
+        AccountRow(Context c, Accounts.Account a, boolean current, HubTheme theme) {
             super(c);
             account = a;
             this.current = current;
+            this.theme = theme;
             setFocusable(true);
             setClickable(true);
             setContentDescription(a.label);
@@ -764,14 +854,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 paint.setColor(Ui.ACCENT);
                 c.drawRect(0, 0, w, h, paint);
             } else if (current) {
-                paint.setColor(Ui.PANEL_HI);
+                paint.setColor(theme.drawerCurrent);
                 c.drawRect(0, 0, w, h, paint);
                 paint.setColor(Ui.ACCENT);
                 c.drawRect(0, 0, Ui.u(7), h, paint);
             }
             float s = Ui.uf(40);
             float left = Ui.uf(26);
-            paint.setColor(active ? 0xFFFFFFFF : Ui.TEXT);
+            paint.setColor(active ? 0xFFFFFFFF : theme.text);
             if (account.icon != null) {
                 c.drawBitmap(account.icon, null, new RectF(left, (h - s) / 2f, left + s, (h + s) / 2f), paint);
             } else if (account.glyph != null) {
@@ -788,10 +878,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                     .toString(), left + s + Ui.uf(20), h / 2f + Ui.uf(9), paint);
             if (cw > 0) {
                 paint.setTypeface(Ui.semibold);
-                paint.setColor(active ? 0xFFFFFFFF : Ui.ACCENT);
+                paint.setColor(active ? 0xFFFFFFFF : theme.dark ? Ui.ACCENT : Ui.ACCENT_DARK);
                 c.drawText(count, w - Ui.uf(24) - cw, h / 2f + Ui.uf(9), paint);
             }
-            paint.setColor(Ui.LINE);
+            paint.setColor(theme.line);
             c.drawRect(0, h - 1, w, h, paint);
         }
 
@@ -804,22 +894,4 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             return super.onKeyUp(keyCode, event);
         }
     }
-
-    /** Opens a given entry, for instance from the search results. */
-    public void show(HubItem it) {
-        account = Accounts.all(getContext());
-        refresh();
-        if (store.items().contains(it)) openItem(it, false);
-    }
-
-    /** Unread counts for the strip shown while the Hub is being peeked at. */
-    public List<Accounts.Account> peekAccounts() {
-        ArrayList<Accounts.Account> out = new ArrayList<>();
-        for (Accounts.Account a : Accounts.build(getContext(), store)) {
-            if (a.type == Accounts.ALL || a.type == Accounts.UNREAD) continue;
-            if (a.unread > 0) out.add(a);
-        }
-        return out;
-    }
-
 }

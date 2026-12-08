@@ -24,7 +24,9 @@ import io.github.giannoccarol.ten.HomeActivity;
 import io.github.giannoccarol.ten.Ui;
 
 /**
- * An Active Frame: the minimised app as a large tile, with its name and a close button.
+ * An Active Frame: the minimised app as a large tile. Under the picture a light strip carries the
+ * app's icon and name and, at its right end, the cross that closes the app. The strip turns to
+ * the accent colour on the frame that has the focus.
  *
  * With a task screenshot (privileged mode) the tile shows the app as it was left. Without one it
  * shows the app's icon on a colour taken from it, and the newest Hub item of that app.
@@ -51,10 +53,14 @@ public final class FrameView extends View {
         setClickable(true);
         text.setTypeface(Ui.regular);
         text.setTextSize(Ui.uf(24));
-        text.setColor(Ui.TEXT);
         small.setTypeface(Ui.regular);
         small.setTextSize(Ui.uf(21));
         small.setColor(0xE6FFFFFF);
+    }
+
+    /** Height of the strip under the picture. */
+    public static int footer() {
+        return Ui.u(46);
     }
 
     public void bind(FrameInfo f) {
@@ -78,10 +84,6 @@ public final class FrameView extends View {
         }
     }
 
-    private int footer() {
-        return Ui.u(50);
-    }
-
     @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
@@ -92,8 +94,10 @@ public final class FrameView extends View {
     protected void onDraw(Canvas c) {
         int w = getWidth();
         int h = getHeight();
-        int body = h - footer();
+        int foot = footer();
+        int body = h - foot;
         if (info == null) return;
+        boolean active = isFocused() || isPressed();
 
         paint.setStyle(Paint.Style.FILL);
         if (info.thumb != null) {
@@ -110,8 +114,8 @@ public final class FrameView extends View {
             paint.setColor(info.app != null ? info.app.tint : 0xFF202020);
             c.drawRect(0, 0, w, body, paint);
             boolean hasText = snippet != null && snippet.length() > 0;
-            int s = Ui.u(hasText ? 76 : 104);
-            float top = hasText ? Ui.uf(22) : (body - s) / 2f;
+            int s = Ui.u(hasText ? 72 : 100);
+            float top = hasText ? Ui.uf(20) : (body - s) / 2f;
             if (info.app != null && info.app.icon != null) {
                 Bitmap icon = info.app.icon;
                 src.set(0, 0, icon.getWidth(), icon.getHeight());
@@ -120,61 +124,73 @@ public final class FrameView extends View {
                 c.drawBitmap(icon, src, dst, paint);
             }
             if (hasText) {
-                int pad = Ui.u(18);
+                int pad = Ui.u(16);
                 if (snippetLayout == null || snippetLayout.getWidth() != w - 2 * pad) {
                     snippetLayout = StaticLayout.Builder.obtain(snippet, 0, snippet.length(), small, w - 2 * pad)
                             .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(2)
                             .setEllipsize(TextUtils.TruncateAt.END).build();
                 }
                 c.save();
-                c.translate(pad, top + s + Ui.uf(12));
+                c.translate(pad, top + s + Ui.uf(10));
                 snippetLayout.draw(c);
                 c.restore();
             }
         }
 
-        // Footer: name on the left, close on the right.
-        paint.setColor(0xF20C0C0C);
+        // The strip: icon and name on the left, close on the right.
+        paint.setColor(active ? Ui.ACCENT : 0xFFEFEFEF);
         c.drawRect(0, body, w, h, paint);
-        float cs = Ui.uf(26);
-        float cx = w - footer() / 2f - Ui.uf(4);
-        String label = TextUtils.ellipsize(info.label == null ? "" : info.label, text,
-                w - footer() - Ui.u(28), TextUtils.TruncateAt.END).toString();
-        c.drawText(label, Ui.uf(14), body + footer() / 2f + Ui.uf(8), text);
-        if (closeArmed) {
-            paint.setColor(Ui.withAlpha(Ui.DANGER, 0.9f));
-            c.drawRect(w - footer() - Ui.uf(8), body, w, h, paint);
+        int ink = active ? 0xFFFFFFFF : 0xFF262626;
+        float x = Ui.uf(8);
+        if (info.app != null && info.app.icon != null && info.thumb != null) {
+            float is = foot - Ui.uf(12);
+            dst.set(x, body + Ui.uf(6), x + is, body + Ui.uf(6) + is);
+            paint.setColor(0xFFFFFFFF);
+            c.drawBitmap(info.app.icon, null, dst, paint);
+            x += is + Ui.uf(8);
+        } else {
+            x += Ui.uf(4);
         }
-        paint.setColor(Ui.TEXT);
-        Glyph.draw(c, Glyph.CLOSE, cx - cs / 2, body + (footer() - cs) / 2f, cs, paint, 2.2f, scratch);
+        float cs = Ui.uf(24);
+        float closeW = foot + Ui.uf(6);
+        text.setColor(ink);
+        String label = TextUtils.ellipsize(info.label == null ? "" : info.label, text,
+                w - x - closeW, TextUtils.TruncateAt.END).toString();
+        c.drawText(label, x, body + foot / 2f + Ui.uf(8), text);
+        if (closeArmed) {
+            paint.setColor(Ui.DANGER);
+            c.drawRect(w - closeW, body, w, h, paint);
+            ink = 0xFFFFFFFF;
+        }
+        paint.setColor(ink);
+        Glyph.draw(c, Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs, paint, 2.0f, scratch);
 
         if (badge > 0) {
             float r = Ui.uf(18);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.DANGER);
             c.drawCircle(w - r - Ui.uf(8), r + Ui.uf(8), r, paint);
-            Paint.Align old = text.getTextAlign();
             text.setTextAlign(Paint.Align.CENTER);
             text.setTypeface(Ui.semibold);
+            text.setColor(0xFFFFFFFF);
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(21));
             c.drawText(badge > 99 ? "99+" : String.valueOf(badge), w - r - Ui.uf(8), r + Ui.uf(15), text);
             text.setTextSize(size);
             text.setTypeface(Ui.regular);
-            text.setTextAlign(old);
+            text.setTextAlign(Paint.Align.LEFT);
         }
 
-        boolean active = isFocused() || isPressed();
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.uf(active ? 5 : 1.5f));
-        paint.setColor(active ? Ui.ACCENT : 0x40FFFFFF);
+        paint.setStrokeWidth(Ui.uf(active ? 4 : 2));
+        paint.setColor(active ? Ui.ACCENT : 0xFF121212);
         float in = paint.getStrokeWidth() / 2f;
         c.drawRect(in, in, w - in, h - in, paint);
         paint.setStyle(Paint.Style.FILL);
     }
 
     private boolean onClose(float x, float y) {
-        return y > getHeight() - footer() - Ui.u(14) && x > getWidth() - footer() - Ui.u(30);
+        return y > getHeight() - footer() - Ui.u(16) && x > getWidth() - footer() - Ui.u(34);
     }
 
     @Override

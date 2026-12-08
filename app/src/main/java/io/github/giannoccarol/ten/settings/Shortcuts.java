@@ -4,18 +4,25 @@
  */
 package io.github.giannoccarol.ten.settings;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.AlarmClock;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import android.text.InputType;
+import android.widget.EditText;
 
 import io.github.giannoccarol.ten.App;
+import io.github.giannoccarol.ten.Glyph;
 import io.github.giannoccarol.ten.HomeActivity;
 import io.github.giannoccarol.ten.Prefs;
 import io.github.giannoccarol.ten.R;
 import io.github.giannoccarol.ten.apps.AppInfo;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One-key shortcuts on the home screen, in the manner of the BB10 keyboard phones: every letter
@@ -118,6 +125,84 @@ public final class Shortcuts {
             default:
                 return action;
         }
+    }
+
+    /** The line icon that stands for an action, for the dock and for lists. */
+    public static String glyph(String action) {
+        if (action == null) return Glyph.CLOSE;
+        if (action.startsWith("tel:")) return Glyph.PHONE;
+        if (action.startsWith("app:")) return Glyph.FRAMES;
+        switch (action) {
+            case "act:hub":
+                return Glyph.MAIL;
+            case "act:search":
+                return Glyph.SEARCH;
+            case "act:frames":
+                return Glyph.FRAMES;
+            case "act:phone":
+                return Glyph.PHONE;
+            case "act:sms":
+                return Glyph.SMS;
+            case "act:compose":
+                return Glyph.COMPOSE;
+            case "act:contacts":
+                return Glyph.PERSON;
+            case "act:browser":
+                return Glyph.GLOBE;
+            case "act:calendar":
+                return Glyph.CALENDAR;
+            case "act:calculator":
+                return Glyph.CALCULATOR;
+            case "act:clock":
+                return Glyph.CLOCK;
+            case "act:camera":
+                return Glyph.CAMERA;
+            default:
+                return Glyph.GEAR;
+        }
+    }
+
+    public interface Chosen {
+        /** @param action the chosen action, or null for "none" */
+        void onChosen(String action);
+    }
+
+    /** Asks the user for an action: none, an app, a number to dial, or a built-in one. */
+    public static void choose(final Context c, CharSequence title, boolean allowNone, final Chosen done) {
+        final ArrayList<String> values = new ArrayList<>();
+        final ArrayList<String> names = new ArrayList<>();
+        if (allowNone) {
+            values.add(null);
+            names.add(c.getString(R.string.shortcut_none));
+        }
+        values.add("app");
+        names.add(c.getString(R.string.shortcut_app));
+        values.add("tel");
+        names.add(c.getString(R.string.shortcut_dial));
+        for (String a : ACTIONS) {
+            values.add(a);
+            names.add(describe(c, a));
+        }
+        new AlertDialog.Builder(c).setTitle(title).setItems(names.toArray(new String[0]), (d, which) -> {
+            String v = values.get(which);
+            if ("app".equals(v)) {
+                final List<AppInfo> all = App.get().apps().all();
+                String[] labels = new String[all.size()];
+                for (int i = 0; i < all.size(); i++) labels[i] = all.get(i).label;
+                new AlertDialog.Builder(c).setTitle(R.string.shortcut_app)
+                        .setItems(labels, (d2, w2) -> done.onChosen("app:" + all.get(w2).key)).show();
+            } else if ("tel".equals(v)) {
+                final EditText input = new EditText(c);
+                input.setInputType(InputType.TYPE_CLASS_PHONE);
+                new AlertDialog.Builder(c).setTitle(R.string.shortcut_dial).setView(input)
+                        .setPositiveButton(android.R.string.ok, (d2, w2) -> {
+                            String number = input.getText().toString().trim();
+                            if (!number.isEmpty()) done.onChosen("tel:" + number);
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+            } else {
+                done.onChosen(v);
+            }
+        }).show();
     }
 
     public static void run(HomeActivity home, String action) {

@@ -17,7 +17,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -122,18 +121,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         framesPage = new FramesPage(this);
         pager.addView(framesPage);
         content.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        indicator = new PageIndicator(this);
-        indicator.setListener(this);
-        content.addView(indicator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(40)));
         dock = new Dock(this, this);
-        content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(100)));
+        indicator = dock.indicator();
+        indicator.setListener(this);
+        content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(104)));
         root.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        hub = new HubPanel(this);
-        hub.setVisibility(View.GONE);
-        root.addView(hub, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        buildHub();
         setContentView(root);
         applyLook();
 
@@ -149,7 +144,19 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     private void applyLook() {
-        root.setBackgroundColor(Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x52000000 : 0x00000000);
+        root.setBackgroundColor(Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x40000000 : 0x00000000);
+    }
+
+    /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
+    private void buildHub() {
+        if (hub != null) {
+            hub.destroy();
+            root.removeView(hub);
+        }
+        hub = new HubPanel(this);
+        root.addView(hub, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        setHubProgress(hubOpen ? 1f : 0f);
     }
 
     @Override
@@ -169,6 +176,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             syncPages(false);
         }
         applyLook();
+        dock.refresh();
+        if (hub.dark() != io.github.giannoccarol.ten.hub.HubTheme.get(this).dark) buildHub();
         tasks.refresh();
         if (!HubService.connected() && HubService.granted(this)) {
             // The listener is enabled but the system has not bound it (after an update, for instance).
@@ -216,10 +225,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (!wasFront) {
             // Coming back from an app: land on its frame, as minimising does on BB10.
             if (hubProgress > 0) settleHub(false, false);
-            if (!remoteHome) {
-                animateReturn = lastLaunched != null;
-                showFramesNow();
-            }
+            // With window animations the frame is prepared in prepareHome(); showing the page
+            // here as well covers returns that the system does not animate through the launcher.
+            animateReturn = !remoteHome && lastLaunched != null;
+            showFramesNow();
             return;
         }
         if (hubOpen || hubProgress > 0) {
@@ -348,8 +357,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onAppsChanged() {
         if (drag.active()) drag.cancel();
-        if (layout.pages.isEmpty() || layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
+        if (layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
         syncPages(false);
+        dock.refresh();
         if (folder != null) {
             if (layout.pageOf(folder.folder()) < 0) closeFolder();
             else folder.bind(folder.folder(), apps, editMode, false);
@@ -546,6 +556,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void showHomeMenu() {
         ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.SEARCH, getString(R.string.dock_search), () -> openSearch("")));
         a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_edit_home), () -> setEditMode(true)));
         a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.set_wallpaper),
                 () -> startSafely(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null), null)));
@@ -689,7 +700,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             ((IconView) source).iconBounds(r);
             r.offset(loc[0], loc[1]);
         } else if (source instanceof FrameView) {
-            r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight() - Ui.u(50));
+            r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight() - FrameView.footer());
         } else {
             r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight());
         }
@@ -817,7 +828,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         tasks.refresh();
         Rect r = new Rect();
         framesPage.slotOnScreen(0, r);
-        r.bottom -= Ui.u(50);
+        r.bottom -= FrameView.footer();
         return r;
     }
 
@@ -944,18 +955,17 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     // ---- dock, indicator, pager ----------------------------------------------------------
 
     @Override
-    public void onDockAction(int which, View source) {
-        switch (which) {
-            case Dock.PHONE:
-                startSafely(new Intent(Intent.ACTION_DIAL), source);
-                break;
-            case Dock.SEARCH:
-                openSearch("");
-                break;
-            default:
-                startSafely(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), source);
-                break;
-        }
+    public void onDockAction(String action, View source) {
+        Shortcuts.run(this, action);
+    }
+
+    @Override
+    public void onDockConfigure(final int which) {
+        Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
+                action -> {
+                    Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
+                    dock.refresh();
+                });
     }
 
     @Override
@@ -999,7 +1009,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         View target = null;
         if (page == framesPage) target = framesPage.firstFrame();
         else if (page instanceof GridPage) target = ((GridPage) page).viewAt(0);
-        if (target == null) target = dock.button(Dock.SEARCH);
+        if (target == null) target = dock.button(Dock.LEFT);
         target.requestFocus();
     }
 
@@ -1035,8 +1045,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public View focusDock(int col, int ofCols, View focused) {
-        int which = Math.min(2, col * 3 / Math.max(1, ofCols));
-        return dock.button(which);
+        return dock.button(col * 2 < ofCols ? Dock.LEFT : Dock.RIGHT);
     }
 
     /** Trackpad moved up from a dock key. */
@@ -1051,7 +1060,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             int n = g.getChildCount();
             if (n == 0) return focused;
             int lastRow = ((n - 1) / g.cols()) * g.cols();
-            int col = which * (g.cols() - 1) / 2;
+            int col = which == Dock.LEFT ? 0 : g.cols() - 1;
             return g.getChildAt(Math.min(n - 1, lastRow + col));
         }
         return focused;

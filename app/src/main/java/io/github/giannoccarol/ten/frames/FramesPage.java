@@ -176,6 +176,14 @@ public final class FramesPage extends FrameLayout {
         }
 
         private int gap() {
+            return Ui.u(18);
+        }
+
+        private int side() {
+            return Ui.u(40);
+        }
+
+        private int top() {
             return Ui.u(10);
         }
 
@@ -184,15 +192,15 @@ public final class FramesPage extends FrameLayout {
         }
 
         private int tileW(int w) {
-            return (w - 3 * gap()) / 2;
+            return (w - 2 * side() - gap()) / 2;
         }
 
         private int tileH() {
             int viewport = FramesPage.this.getHeight();
             if (viewport <= 0) viewport = Ui.u(540);
             // Two rows fill the page; on tall screens tiles stay close to the square device's shape.
-            int h = (viewport - 3 * gap()) / 2;
-            int max = Math.round(tileW(getWidthOrScreen()) * 0.80f);
+            int h = (viewport - 2 * top() - gap()) / 2;
+            int max = Math.round(tileW(getWidthOrScreen()) * 0.83f);
             return Math.min(h, max);
         }
 
@@ -206,8 +214,8 @@ public final class FramesPage extends FrameLayout {
             int th = tileH();
             int col = index % 2;
             int row = index / 2;
-            int left = gap() + col * (tw + gap());
-            int top = gap() + row * (th + gap());
+            int left = side() + col * (tw + gap());
+            int top = top() + row * (th + gap());
             out.set(left, top, left + tw, top + th);
         }
 
@@ -221,7 +229,7 @@ public final class FramesPage extends FrameLayout {
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(tw, MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(th, MeasureSpec.EXACTLY));
             }
-            setMeasuredDimension(w, rows == 0 ? 0 : gap() + rows * (th + gap()));
+            setMeasuredDimension(w, rows == 0 ? 0 : 2 * top() + rows * th + (rows - 1) * gap());
         }
 
         @Override

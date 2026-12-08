@@ -12,7 +12,8 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * The strip above the dock: a mark for the Hub, one for Active Frames and a dot per page of apps.
+ * Shows where the user is: a mark for the Hub, one for Active Frames, then the pages of apps. The
+ * current page of apps is a disc with its number; the others are dots.
  */
 public final class PageIndicator extends View {
     public interface Listener {
@@ -57,7 +58,9 @@ public final class PageIndicator extends View {
     }
 
     private float step() {
-        return Ui.uf(pages > 9 ? 26 : 34);
+        float want = Ui.uf(50);
+        float max = getWidth() / (float) (pages + 1);
+        return Math.min(want, max);
     }
 
     private float startX() {
@@ -69,28 +72,41 @@ public final class PageIndicator extends View {
         float step = step();
         float cy = getHeight() / 2f;
         float x0 = startX();
+        paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
         // Slots: 0 = Hub, 1 = Active Frames, 2.. = app pages.
         for (int slot = 0; slot <= pages; slot++) {
             float cx = x0 + slot * step;
-            float dist = Math.abs((position + 1f) - slot);
-            float on = Math.max(0f, 1f - dist);
-            paint.setColor(Ui.blend(0x99FFFFFF, Ui.ACCENT, on));
+            float on = Math.max(0f, 1f - Math.abs((position + 1f) - slot));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(0xFFFFFFFF, 0.78f + 0.22f * on));
             if (slot == 0) {
-                float s = Ui.uf(22);
-                Glyph.draw(c, Glyph.HUB, cx - s / 2, cy - s / 2, s, paint, 2.6f, scratch);
+                float s = Ui.uf(24) + Ui.uf(8) * on;
+                Glyph.draw(c, Glyph.MAIL_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
                 if (unread > 0) {
-                    paint.setStyle(Paint.Style.FILL);
+                    paint.clearShadowLayer();
                     paint.setColor(Ui.DANGER);
-                    c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(2), Ui.uf(5), paint);
+                    c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6), paint);
+                    paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
                 }
             } else if (slot == 1) {
-                float s = Ui.uf(20);
-                Glyph.draw(c, Glyph.FRAMES, cx - s / 2, cy - s / 2, s, paint, 2.8f, scratch);
+                float s = Ui.uf(24) + Ui.uf(12) * on;
+                Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
             } else {
-                paint.setStyle(Paint.Style.FILL);
-                c.drawCircle(cx, cy, Ui.uf(4.5f) + Ui.uf(1.5f) * on, paint);
+                float r = Ui.uf(6) + Ui.uf(9) * on;
+                c.drawCircle(cx, cy, r, paint);
+                if (on > 0.5f) {
+                    paint.clearShadowLayer();
+                    paint.setColor(Ui.withAlpha(0xFF101010, (on - 0.5f) * 2f));
+                    paint.setTypeface(Ui.semibold);
+                    paint.setTextSize(Ui.uf(21));
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    c.drawText(String.valueOf(slot - 1), cx, cy + Ui.uf(7.5f), paint);
+                    paint.setTextAlign(Paint.Align.LEFT);
+                    paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
+                }
             }
         }
+        paint.clearShadowLayer();
     }
 
     @Override

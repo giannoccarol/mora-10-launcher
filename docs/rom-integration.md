@@ -92,10 +92,19 @@ No SELinux change is expected: a platform-signed app runs in the stock `platform
 
 ## 4. Make it the default home
 
-The `HOME` intent filter in the manifest has `android:priority="2"`. The package manager keeps a
-priority above zero only for privileged apps on the system image, and the system picks the home
-app with the highest priority when the user has not chosen one. With Trebuchet still installed
-(priority 0) Mora 10 Launcher should therefore be the home from the first boot. **To verify**:
+The `HOME` intent filter in the manifest has `android:priority="2"`. Two rules of Android 11 make
+that enough:
+
+- the package manager keeps a priority above zero only for privileged apps on the system image
+  (it is reset to zero for everything else);
+- when the user has not chosen a home app, the home role falls back to the one `HOME` activity
+  with the highest priority (`HomeRoleBehavior.getFallbackHolder` in
+  `packages/apps/PermissionController`, read in the LineageOS 18.1 source).
+
+Trebuchet declares no priority, so on a fresh install Mora 10 Launcher is the home and Trebuchet
+stays available under Settings → Apps → Default apps. A device that already has a home chosen
+keeps it until the user picks Mora 10 there. The rule was checked in the source; that a first
+boot behaves this way is **to verify** on the device:
 
 ```bash
 adb shell cmd role holders android.app.role.HOME
@@ -105,16 +114,11 @@ adb shell cmd role holders android.app.role.HOME
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
 ```
 
-If the device still asks, or picks Trebuchet, the certain way is to leave Trebuchet out of the
-build by adding this to the `android_app` module in `Android.bp`:
-
-```
-overrides: ["Launcher3", "Launcher3QuickStep", "Trebuchet", "TrebuchetQuickStep"],
-```
-
-Removing the QuickStep launcher also removes the system's Overview screen, which Active Frames
-replace on this device. Gesture navigation depends on it; the Classic uses its hardware keys, so
-that is not a loss there.
+**Keep Trebuchet on the image.** It is possible to leave it out with
+`overrides: ["Launcher3", "Launcher3QuickStep", "Trebuchet", "TrebuchetQuickStep"]` in the
+`android_app` module, but then Mora 10 would be the only home, and the system's Overview screen
+(part of the QuickStep launcher) would go with it. Do that only once the launcher has proved
+itself on the device; until then a second home is the way back if something goes wrong.
 
 ## 5. Give the Hub notification access from the first boot
 

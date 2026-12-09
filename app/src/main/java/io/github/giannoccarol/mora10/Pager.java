@@ -68,6 +68,10 @@ public final class Pager extends ViewGroup {
     }
 
     public void setCurrent(int page, boolean animate) {
+        setCurrent(page, animate, 320);
+    }
+
+    public void setCurrent(int page, boolean animate, int millis) {
         page = Math.max(0, Math.min(getChildCount() - 1, page));
         boolean changed = page != current;
         current = page;
@@ -78,7 +82,7 @@ public final class Pager extends ViewGroup {
             if (listener != null) listener.onPagerScroll(page);
         } else {
             int dx = target - getScrollX();
-            scroller.startScroll(getScrollX(), 0, dx, 0, 320);
+            scroller.startScroll(getScrollX(), 0, dx, 0, millis);
             postInvalidateOnAnimation();
         }
         if (changed && listener != null) listener.onPageSelected(page);

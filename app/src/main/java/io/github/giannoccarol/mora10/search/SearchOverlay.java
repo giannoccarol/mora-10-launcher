@@ -5,10 +5,12 @@
 package io.github.giannoccarol.mora10.search;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.text.Editable;
@@ -21,6 +23,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -49,6 +53,7 @@ public final class SearchOverlay extends LinearLayout {
     private final HomeActivity home;
     private final Look look;
     private final EditText field;
+    private final LinearLayout bar;
     private final ListView list;
     private final Rows adapter = new Rows();
     private final ArrayList<SearchEngine.Result> rows = new ArrayList<>();
@@ -65,6 +70,7 @@ public final class SearchOverlay extends LinearLayout {
 
         // The field is one long key: search mark, text, close.
         LinearLayout top = new LinearLayout(c);
+        bar = top;
         top.setOrientation(HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setBackground(look.keycap(look.key, 38));
@@ -155,6 +161,50 @@ public final class SearchOverlay extends LinearLayout {
         field.setSelection(field.length());
         field.requestFocus();
         if (initial.isEmpty()) search("");
+    }
+
+    /**
+     * Opens out of a search field drawn elsewhere on the screen, the one the page indicator turns
+     * into: the bar starts over it, as wide as it is, and flies up to its own place.
+     *
+     * @param wait milliseconds before it sets off, while that field is still growing
+     */
+    public void flyFrom(final Rect from, final long wait) {
+        final LayoutParams lp = (LayoutParams) bar.getLayoutParams();
+        final int restLeft = lp.leftMargin;
+        final int restRight = lp.rightMargin;
+        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                if (getWidth() == 0) return true;
+                int[] at = new int[2];
+                getLocationOnScreen(at);
+                final int startLeft = Math.max(0, from.left - at[0]);
+                final int startRight = Math.max(0, at[0] + getWidth() - from.right);
+                final float startY = from.centerY() - (at[1] + bar.getTop() + bar.getHeight() / 2f);
+                ValueAnimator fly = ValueAnimator.ofFloat(0f, 1f);
+                fly.setStartDelay(wait);
+                fly.setDuration(360);
+                fly.setInterpolator(new DecelerateInterpolator(2.2f));
+                fly.addUpdateListener(a -> {
+                    float t = (float) a.getAnimatedValue();
+                    lp.leftMargin = Math.round(startLeft + (restLeft - startLeft) * t);
+                    lp.rightMargin = Math.round(startRight + (restRight - startRight) * t);
+                    bar.setLayoutParams(lp);
+                    bar.setTranslationY(startY * (1f - t));
+                });
+                lp.leftMargin = startLeft;
+                lp.rightMargin = startRight;
+                bar.setLayoutParams(lp);
+                bar.setTranslationY(startY);
+                fly.start();
+                list.setAlpha(0f);
+                list.animate().alpha(1f).setStartDelay(wait + 170).setDuration(200).start();
+                // Not this frame: the bar is drawn once it has been laid out where it starts.
+                return false;
+            }
+        });
     }
 
     /** Sends a key typed while the result list has the focus back to the text field. */

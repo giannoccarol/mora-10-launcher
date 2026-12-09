@@ -44,6 +44,8 @@ public final class Dock extends LinearLayout {
         super(context);
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
+        // The page indicator draws above the bar while a finger slides along it.
+        setClipChildren(false);
         indicator = new PageIndicator(context);
         for (int i = 0; i < 2; i++) {
             final int which = i;

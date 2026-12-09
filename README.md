@@ -57,10 +57,19 @@ From left to right: the Hub, the Active Frames, then pages of apps.
 - **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
   indicator between them. The corners are the phone and the camera out of the box; hold one to
   make it any app, action or number.
+- **A page indicator that is alive.** The marks swell while pages move. Lay a finger on them and
+  they work as a lens: the mark under the finger grows, rises above it and shows its number, its
+  neighbours make room, and sliding along the row flicks through the pages. Hold the finger still
+  and the marks gather into a search field.
 - **Unread counts** on icons, taken from the Hub.
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
+
+<p align="center">
+  <img src="docs/screenshots/indicator.png" width="640" alt="The page indicator under a finger, and turned into a search field">
+</p>
+<p align="center"><sub>The page indicator under a sliding finger, and after a held one.</sub></p>
 
 ### Active Frames
 
@@ -103,8 +112,10 @@ fill the screen (a setting turns this off).
   <img src="docs/screenshots/folder.png" width="270" alt="An open folder">
 </p>
 
-Typing on the home starts a search over apps, contacts, system settings and Hub entries. Some
-lines become instant actions:
+Typing on the home starts a search over apps, contacts, system settings and Hub entries. On a
+phone without a keyboard, hold a finger on the page indicator: the marks turn into the search
+field, which flies up to the top while the on-screen keyboard opens. Some lines become instant
+actions:
 
 | Type | Does |
 |---|---|
@@ -175,6 +186,9 @@ Version 0.1.0. Verified on the Android 11 emulator (AOSP image `RSR1.210722.013.
 - the Hub with accounts, peek and instant delete; a reply reaching a test chat app
 - search and instant actions; D-pad focus and the Menu key
 
+The layout is also checked on a tall phone screen (1080×2400, at 420 and 457 dpi), and the Home
+gesture on an Android 13 image with gesture navigation. [AGENTS.md](AGENTS.md) says how.
+
 Not done or not verified yet:
 
 - **Not tried on the phone.** Trackpad feel, the four toolbar keys and speed on the real hardware
@@ -189,7 +203,13 @@ Not done or not verified yet:
 - Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
   "Remove from folder" in the menu). No widgets, no app shortcuts, no work-profile apps.
 - The settings screen is always dark; only the Hub follows the system theme.
-- Only Android 11 (API 30) is supported for now.
+- **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with
+  Android 17 a swipe home from an app landed on the first page of apps instead of Active Frames:
+  the system had already brought the launcher in front when the Home intent arrived. That order
+  of events is handled now and was replayed on the Android 13 emulator, but the Android 17
+  emulator image does not run with the software renderer used here, so the phone itself is the
+  check that is missing.
+- Built for Android 11 (API 30), the ROM's version; newer versions run it as an ordinary app.
 
 ## Build and try
 
@@ -237,7 +257,7 @@ Install the APK, then:
 
 Phones with gesture navigation keep the screen edges for "back": the Hub can be pulled in from
 the middle of the left edge, by swiping right on Active Frames, or with the mark in the page
-indicator. Only Android 11 has been tested; later versions and vendor skins have not.
+indicator. Android 11 and 13 emulator images have been tested; vendor skins have not.
 
 **If Google Play Protect refuses the install** ("App blocked to protect your device"): on some
 phones Play Protect blocks any app opened from a browser, a chat or a file manager that is able

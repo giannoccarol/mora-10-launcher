@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,6 +19,9 @@ import java.util.List;
 
 /** One page of the home grid. Icons fill the cells row by row, as on BB10. */
 public final class GridPage extends ViewGroup {
+    /** Units left free at each side of the grid. */
+    private static final int SIDE = 12;
+
     private final HomeActivity home;
     private int cols;
     private int rows;
@@ -79,13 +83,25 @@ public final class GridPage extends ViewGroup {
         invalidate();
     }
 
+    /**
+     * Width of a column. A strip at the two sides is left free, so that the outer icons and their
+     * names keep clear of the screen edge on narrow, dense screens too.
+     */
+    private int cellW(int w) {
+        return Math.max(1, (w - 2 * Ui.u(SIDE)) / cols);
+    }
+
+    private int originX(int w) {
+        return (w - cellW(w) * cols) / 2;
+    }
+
     private void place(View v, int index, int w, int h) {
-        int cw = w / cols;
+        int cw = cellW(w);
         int ch = h / rows;
-        int col = index % cols;
+        int x = originX(w) + (index % cols) * cw;
         int row = index / cols;
         v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
-        v.layout(col * cw, row * ch, col * cw + cw, row * ch + ch);
+        v.layout(x, row * ch, x + cw, row * ch + ch);
     }
 
     @Override
@@ -112,19 +128,19 @@ public final class GridPage extends ViewGroup {
 
     /** Cell index under a point given in this page's coordinates. */
     public int cellAt(float x, float y) {
-        int cw = Math.max(1, getWidth() / cols);
+        int cw = cellW(getWidth());
         int ch = Math.max(1, getHeight() / rows);
-        int col = Math.max(0, Math.min(cols - 1, (int) (x / cw)));
+        int col = Math.max(0, Math.min(cols - 1, (int) Math.floor((x - originX(getWidth())) / cw)));
         int row = Math.max(0, Math.min(rows - 1, (int) (y / ch)));
         return row * cols + col;
     }
 
     public void cellRect(int index, Rect out) {
-        int cw = getWidth() / cols;
+        int cw = cellW(getWidth());
         int ch = getHeight() / rows;
-        int col = index % cols;
+        int x = originX(getWidth()) + (index % cols) * cw;
         int row = index / cols;
-        out.set(col * cw, row * ch, col * cw + cw, row * ch + ch);
+        out.set(x, row * ch, x + cw, row * ch + ch);
     }
 
     public int cols() {

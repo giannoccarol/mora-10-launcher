@@ -2,7 +2,8 @@
 # Copyright 2026 Lorenzo Giannoccaro
 # SPDX-License-Identifier: Apache-2.0
 #
-# Runs the launcher on a 720x720 Android 11 emulator without touching any phone.
+# Runs the launcher on an emulator without touching any phone: by default a 720x720 Android 11
+# screen like the Classic's; other profiles are a tall phone and a newer Android (see below).
 #
 # A private adb server is used (port 5038, USB and mDNS scanning off) and the emulator listens on
 # ports the default adb server never scans, so a phone attached to the normal adb server on 5037
@@ -22,12 +23,26 @@ export ANDROID_ADB_SERVER_PORT=5038
 export ADB_USB=0 ADB_MDNS=0 ADB_MDNS_AUTO_CONNECT=0
 # The default is the Classic's screen. Another screen is another profile, for instance a phone:
 #   MORA_AVD=moraphone MORA_W=1080 MORA_H=2400 MORA_DPI=420 MORA_PORT=5678 tools/emu.sh create
-# (give the same MORA_AVD and MORA_PORT to the other commands).
+# (give the same MORA_AVD and MORA_PORT to the other commands). The emulator always reports a
+# keyboard; to see the on-screen one as on a real phone:
+#   tools/emu.sh adb shell settings put secure show_ime_with_hard_keyboard 1
+#
+# A phone with gesture navigation on a newer Android has no hardware keys and another system image:
+#   MORA_AVD=mora13 MORA_W=1080 MORA_H=2400 MORA_DPI=420 MORA_PORT=5674 MORA_KEYS=no \
+#     MORA_IMAGE="system-images;android-33;default;x86_64" tools/emu.sh create
+# and gestures are switched on, once it has booted, with
+#   tools/emu.sh adb shell cmd overlay enable-exclusive --category \
+#     com.android.internal.systemui.navbar.gestural
+# The Android 17 image (android-37.0) is of no use here: with the software renderer its screen
+# compositor aborts whenever pixels are read back, which screencap and the gesture bar both do.
+# MORA_EMU_ARGS is handed to the emulator as it is, for anything else.
 AVD="${MORA_AVD:-mora720}"
 W="${MORA_W:-720}"
 H="${MORA_H:-720}"
 DPI="${MORA_DPI:-240}"
 CONSOLE_PORT="${MORA_PORT:-5680}"
+IMAGE="${MORA_IMAGE:-system-images;android-30;default;x86_64}"
+KEYS="${MORA_KEYS:-yes}"
 SERIAL="emulator-$CONSOLE_PORT"
 ADB="$SDK/platform-tools/adb"
 
@@ -37,18 +52,18 @@ case "${1:-}" in
   create)
     mkdir -p "$ANDROID_AVD_HOME"
     echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" \
-      -k "system-images;android-30;default;x86_64" --force
+      -k "$IMAGE" --force
     cfg="$ANDROID_AVD_HOME/$AVD.avd/config.ini"
     set_key() { if grep -q "^$1=" "$cfg"; then sed -i "s|^$1=.*|$1=$2|" "$cfg"; else echo "$1=$2" >> "$cfg"; fi; }
     set_key hw.lcd.width "$W"; set_key hw.lcd.height "$H"; set_key hw.lcd.density "$DPI"
-    set_key hw.keyboard yes; set_key hw.dPad yes; set_key hw.mainKeys yes
+    set_key hw.keyboard yes; set_key hw.dPad yes; set_key hw.mainKeys "$KEYS"
     set_key hw.ramSize 2048; set_key hw.gpu.enabled yes; set_key hw.gpu.mode swiftshader_indirect
     ;;
   start)
     "$ADB" start-server
     mkdir -p "$ROOT/local"
     nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$CONSOLE_PORT" -no-window -no-audio -no-boot-anim \
-      -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full \
+      -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full ${MORA_EMU_ARGS:-} \
       > "$ROOT/local/emulator-$AVD.log" 2>&1 &
     echo "emulator pid $!"
     "$ADB" -s "$SERIAL" wait-for-device

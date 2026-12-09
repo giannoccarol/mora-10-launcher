@@ -87,7 +87,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** True between onStart and onResume when the launcher comes back from behind another app. */
     private boolean returning;
     private long pausedAt;
+    /**
+     * When the launcher last came back into view from behind an app, or 0 once the user has touched
+     * it or a Home press has been handled. With gesture navigation the system shows the launcher
+     * again while the finger is still pushing the app away and sends the Home intent only when the
+     * swipe ends: by then the launcher is in front, and only this tells that return from a Home
+     * press on the launcher itself.
+     */
+    private long cameBackAt;
+    private boolean hiddenByApp;
     private boolean startOnApps = true;
+    /** How long after the launcher reappears a Home intent still counts as leaving an app. */
+    private static final long RETURN_WINDOW_MS = 4000;
     private int iconLook;
     /** The frame an app is about to grow out of, between the tap and the start of the app. */
     private FrameInfo launchingFrame;
@@ -123,6 +134,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         root = new HomeRoot(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setClipChildren(false);
         pager = new Pager(this);
         pager.setListener(this);
         framesPage = new FramesPage(this);
@@ -192,6 +204,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         super.onStart();
         started = true;
         returning = wasStopped;
+        if (wasStopped && hiddenByApp) cameBackAt = SystemClock.uptimeMillis();
         wasStopped = false;
         int c = Prefs.cols(this);
         int r = Prefs.rows(this);
@@ -247,8 +260,19 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onStop() {
         started = false;
         wasStopped = true;
+        // Stopped with the screen on means that an app covers the launcher; the screen going off
+        // stops it too, and coming back from that is not a return from an app.
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        hiddenByApp = power == null || power.isInteractive();
         if (drag.active()) drag.cancel();
         super.onStop();
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        // The user is using the launcher: the next Home press is a press on the launcher.
+        cameBackAt = 0;
     }
 
     @Override
@@ -265,7 +289,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (!Intent.ACTION_MAIN.equals(intent.getAction())) return;
         // A Home press reaches an activity that is already in front right after pausing it. One
         // that was behind another app was stopped, or (under a see-through window) paused long ago.
-        boolean wasFront = !returning && SystemClock.uptimeMillis() - pausedAt < 400;
+        // A gesture that swipes an app away brings the launcher in front before the intent comes:
+        // that is a return too, for as long as the swipe may reasonably last.
+        long now = SystemClock.uptimeMillis();
+        boolean cameBack = cameBackAt != 0 && now - cameBackAt < RETURN_WINDOW_MS;
+        boolean wasFront = !returning && !cameBack && now - pausedAt < 400;
+        cameBackAt = 0;
         closeTransient();
         if (!wasFront) {
             // Coming back from an app: land on its frame, as minimising does on BB10.
@@ -1022,18 +1051,39 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     // ---- search --------------------------------------------------------------------------
 
     public void openSearch(String initial) {
+        openSearch(initial, null);
+    }
+
+    /**
+     * @param field where the page indicator has already drawn the search field under a held
+     *     finger, or null for a search started from the keyboard or a menu
+     */
+    private void openSearch(String initial, Rect field) {
         if (search == null) {
             closeTransient();
+            // However the search starts, it comes out of the page indicator: its marks gather into
+            // the search field, and the search screen's bar flies up from there. From the keyboard
+            // the field has still to grow, so the screen waits a moment for it; typing goes on
+            // meanwhile, into a bar that is not shown yet.
+            long wait = 0;
+            if (field == null && hubProgress == 0f && indicator.getWidth() > 0 && indicator.isShown()) {
+                field = indicator.startSearch();
+                wait = 130;
+            }
             search = new SearchOverlay(this);
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             search.setAlpha(0f);
-            search.animate().alpha(1f).setDuration(120).start();
+            search.animate().alpha(1f).setStartDelay(wait).setDuration(120).start();
+            if (field != null) search.flyFrom(field, wait);
         }
         search.open(initial);
         // The search screen covers the home: the strip behind the status bar takes its colour.
         tintStatusBar(1f);
-        if (getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_QWERTY) {
+        // A search that was not started by typing asks for the on-screen keyboard. With a physical
+        // keyboard attached the system shows it only if the user has asked for that in its settings.
+        if (initial.isEmpty()
+                || getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_QWERTY) {
             showKeyboard(search.field());
         }
     }
@@ -1044,8 +1094,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         search = null;
         armedKey = 0;
         tintStatusBar(hubProgress);
+        indicator.endSearch();
         hideKeyboard(s);
-        s.animate().alpha(0f).setDuration(110).withEndAction(() -> root.removeView(s)).start();
+        s.animate().alpha(0f).setStartDelay(0).setDuration(110).withEndAction(() -> root.removeView(s)).start();
         if (!root.isInTouchMode()) focusCurrentPage();
     }
 
@@ -1082,6 +1133,21 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (hubProgress > 0) settleHub(false, false);
             pager.setCurrent(position, true);
         }
+    }
+
+    @Override
+    public void onIndicatorScrub(int position) {
+        if (hubProgress > 0) settleHub(false, false);
+        pager.setCurrent(position, true, 200);
+    }
+
+    @Override
+    public void onIndicatorHold(Rect field) {
+        if (search != null || editMode || drag.active()) {
+            indicator.endSearch();
+            return;
+        }
+        openSearch("", field);
     }
 
     @Override

@@ -160,7 +160,8 @@ public final class IconView extends View {
         int w = getWidth() > 0 ? getWidth() : Ui.u(144);
         int h = getHeight() > 0 ? getHeight() : Ui.u(190);
         int wanted = Ui.u(92 * percent / 100f);
-        int roomW = Math.round(w * (labels ? 0.84f : 0.92f));
+        // At least a quarter of the cell stays empty between two icons that carry a name.
+        int roomW = Math.round(w * (labels ? 0.75f : 0.86f));
         int size = Math.min(wanted, roomW);
         int twoLines = h - Ui.u(12) - (labels ? Ui.u(8) + 2 * Ui.u(26) : 0);
         int oneLine = h - Ui.u(12) - (labels ? Ui.u(8) + Ui.u(26) : 0);
@@ -186,7 +187,9 @@ public final class IconView extends View {
 
     /** Splits the name over two lines at a space or a slash; what does not fit is cut with an ellipsis. */
     private void layoutLabel(int w) {
-        float max = w - Ui.u(10);
+        // In a narrow cell the name is set a little smaller, rather than cut after a few letters.
+        text.setTextSize(Math.max(Ui.uf(17), Math.min(Ui.uf(22), w * 0.18f)));
+        float max = w - Ui.u(8);
         line2 = "";
         if (text.measureText(label) <= max) {
             line1 = label;

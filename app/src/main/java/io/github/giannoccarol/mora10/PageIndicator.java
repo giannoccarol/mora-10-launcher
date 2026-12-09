@@ -6,30 +6,129 @@ package io.github.giannoccarol.mora10;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 /**
  * Shows where the user is: a mark for the Hub, one for Active Frames, then the pages of apps. The
  * current page of apps is a disc with its number; the others are dots.
+ *
+ * <p>The marks are alive: they swell while pages move, and a finger laid on them works as a lens.
+ * What is under the finger grows and rises above it, its neighbours make room, and sliding along
+ * the row turns the pages. A finger that stays put instead gathers the marks into a search field,
+ * which is how a phone without a keyboard starts a search.
  */
 public final class PageIndicator extends View {
     public interface Listener {
         /** -1 is the Hub, 0 is Active Frames, 1 and up are pages of apps. */
         void onIndicatorTap(int position);
+
+        /** A finger sliding along the indicator is now over this page: 0 is Active Frames. */
+        void onIndicatorScrub(int position);
+
+        /**
+         * A finger was held on the indicator and the marks have turned into a search field.
+         *
+         * @param field where that field is on the screen
+         */
+        void onIndicatorHold(Rect field);
     }
+
+    /** Radius of a resting dot, of the current page's disc and of the mark under the finger. */
+    private static final float DOT = 6f;
+    private static final float DISC = 15f;
+    private static final float LENS = 22f;
+    /** How far the mark under the finger rises. */
+    private static final float RISE = 46f;
+    /** How long after the last movement of the pages the marks stay swollen. */
+    private static final long AWAKE_MS = 240;
+    /** Half the height of the search field the marks turn into: the search screen's own bar. */
+    private static final float FIELD = 38f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path scratch = new Path();
+    private final int slop;
+    private final Runnable relax = this::invalidate;
+    private final Runnable hold = this::onHold;
+    private final int holdMs = ViewConfiguration.getLongPressTimeout();
+    private final RectF pill = new RectF();
+    private final String hint;
     private int pages = 1;
     private float position;
     private int unread;
     private Listener listener;
 
+    /** 0 to 1: the pages are moving. */
+    private float wake;
+    /** 0 to 1: a finger is on the marks. */
+    private float zoom;
+    /** The slot under the finger, between two slots while it slides. */
+    private float finger;
+    private boolean touching;
+    private boolean scrubbing;
+    private float downX;
+    private int scrubSlot;
+    private long movedAt;
+    private long frameAt;
+    /** The marks have been gathered into a search field, and stay so until the search is closed. */
+    private boolean searching;
+    private boolean holdSent;
+    /** 0 to 1: how far the marks have become the search field. */
+    private float gather;
+    /** Where the field grows from: the mark that was under the finger, and how high it stood. */
+    private float pillX;
+    private float pillRise;
+
     public PageIndicator(Context context) {
         super(context);
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        hint = context.getString(R.string.dock_search);
+    }
+
+    /**
+     * Turns the marks into the search field without a finger on them, for a search started from
+     * the keyboard or a menu: the field grows out of the current page's mark.
+     *
+     * @return where the field comes to rest on the screen
+     */
+    public Rect startSearch() {
+        removeCallbacks(hold);
+        if (!searching) {
+            pillX = startX() + Math.max(0f, Math.min(pages, position + 1f)) * step();
+            pillRise = 0f;
+            touching = false;
+            scrubbing = false;
+            searching = true;
+        }
+        // Whoever asked opens the search screen: no call back.
+        holdSent = true;
+        invalidate();
+        return fieldOnScreen();
+    }
+
+    private Rect fieldOnScreen() {
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        fieldBounds(1f);
+        return new Rect(Math.round(pill.left) + at[0], Math.round(pill.top) + at[1],
+                Math.round(pill.right) + at[0], Math.round(pill.bottom) + at[1]);
+    }
+
+    /** The search is over: the marks come back. */
+    public void endSearch() {
+        if (searching) {
+            searching = false;
+            holdSent = false;
+            invalidate();
+        }
     }
 
     public void setListener(Listener l) {
@@ -46,6 +145,8 @@ public final class PageIndicator extends View {
 
     /** @param pos fractional pager position; negative values lead to the Hub */
     public void setPosition(float pos) {
+        boolean between = Math.abs(pos - Math.round(pos)) > 0.004f;
+        if (between && Math.abs(pos - position) > 0.0005f) movedAt = SystemClock.uptimeMillis();
         position = pos;
         invalidate();
     }
@@ -67,54 +168,222 @@ public final class PageIndicator extends View {
         return (getWidth() - step() * pages) / 2f;
     }
 
+    /** Moves a value towards its target; the time constant says how fast. */
+    private static float approach(float value, float target, float dt, float seconds) {
+        float next = value + (target - value) * (1f - (float) Math.exp(-dt / seconds));
+        return Math.abs(target - next) < 0.004f ? target : next;
+    }
+
     @Override
     protected void onDraw(Canvas c) {
+        long now = SystemClock.uptimeMillis();
+        float dt = frameAt == 0 ? 0.016f : Math.min(0.05f, (now - frameAt) / 1000f);
+        boolean moving = now - movedAt < AWAKE_MS;
+        float wakeTarget = moving || touching ? 1f : 0f;
+        float zoomTarget = touching ? 1f : 0f;
+        wake = approach(wake, wakeTarget, dt, wakeTarget > wake ? 0.06f : 0.17f);
+        zoom = approach(zoom, zoomTarget, dt, zoomTarget > zoom ? 0.05f : 0.11f);
+        float gatherTarget = searching ? 1f : 0f;
+        gather = approach(gather, gatherTarget, dt, searching ? 0.07f : 0.10f);
+
         float step = step();
-        float cy = getHeight() / 2f;
         float x0 = startX();
+        // Under the finger the row opens up, as far as there is room at its two ends.
+        float spread = zoom * Math.min(0.62f * step, Math.max(0f, x0 - Ui.uf(10)));
+        int nearest = Math.max(0, Math.min(pages, Math.round(finger)));
         paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
-        // Slots: 0 = Hub, 1 = Active Frames, 2.. = app pages.
+        // Slots: 0 = Hub, 1 = Active Frames, 2.. = app pages. The one under the finger goes last,
+        // over its neighbours.
         for (int slot = 0; slot <= pages; slot++) {
-            float cx = x0 + slot * step;
-            float on = Math.max(0f, 1f - Math.abs((position + 1f) - slot));
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(0xFFFFFFFF, 0.78f + 0.22f * on));
-            if (slot == 0) {
-                float s = Ui.uf(24) + Ui.uf(8) * on;
-                Glyph.draw(c, Glyph.MAIL_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
-                if (unread > 0) {
-                    paint.clearShadowLayer();
-                    paint.setColor(Ui.DANGER);
-                    c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6), paint);
-                    paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
-                }
-            } else if (slot == 1) {
-                float s = Ui.uf(24) + Ui.uf(12) * on;
-                Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
-            } else {
-                float r = Ui.uf(6) + Ui.uf(9) * on;
-                c.drawCircle(cx, cy, r, paint);
-                if (on > 0.5f) {
-                    paint.clearShadowLayer();
-                    paint.setColor(Ui.withAlpha(0xFF101010, (on - 0.5f) * 2f));
-                    paint.setTypeface(Ui.semibold);
-                    paint.setTextSize(Ui.uf(21));
-                    paint.setTextAlign(Paint.Align.CENTER);
-                    c.drawText(String.valueOf(slot - 1), cx, cy + Ui.uf(7.5f), paint);
-                    paint.setTextAlign(Paint.Align.LEFT);
-                    paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
-                }
+            if (zoom > 0f && slot == nearest) continue;
+            drawSlot(c, slot, x0, step, spread);
+        }
+        if (zoom > 0f) drawSlot(c, nearest, x0, step, spread);
+        if (gather > 0f) drawField(c);
+        paint.clearShadowLayer();
+        if (searching && !holdSent && gather > 0.8f) {
+            holdSent = true;
+            // The search screen puts its own bar where this field comes to rest.
+            final Rect on = fieldOnScreen();
+            post(() -> {
+                if (searching && listener != null) listener.onIndicatorHold(on);
+            });
+        }
+
+        removeCallbacks(relax);
+        if (wake != wakeTarget || zoom != zoomTarget || gather != gatherTarget) {
+            frameAt = now;
+            postInvalidateOnAnimation();
+        } else {
+            frameAt = 0;
+            // Nothing redraws a row that has come to rest; this lets it shrink back.
+            if (moving) postDelayed(relax, AWAKE_MS - (now - movedAt) + 16);
+        }
+    }
+
+    private void drawSlot(Canvas c, int slot, float x0, float step, float spread) {
+        float d = slot - finger;
+        // 1 under the finger, about a half on the slots next to it, nothing two slots away.
+        float lens = zoom * (float) Math.exp(-(d * d) / 1.5f);
+        float cx = x0 + slot * step + spread * (float) Math.tanh(d / 1.1f);
+        // The mark under the finger rises clear of the fingertip, above this view if need be.
+        float cy = getHeight() / 2f - Ui.uf(RISE) * lens;
+        float on = Math.max(0f, 1f - Math.abs((position + 1f) - slot));
+        // Gathered into the search field, the marks run to where it grows from and fade.
+        cx += (pillX - cx) * gather;
+        float fade = (1f - gather) * (1f - gather);
+        if (fade < 0.01f) return;
+        float swell = (1f + 0.22f * wake) * (1f - 0.4f * gather);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Ui.withAlpha(0xFFFFFFFF, (0.78f + 0.22f * Math.max(on, lens)) * fade));
+        if (slot == 0) {
+            float s = (Ui.uf(24) + Ui.uf(8) * on) * swell + Ui.uf(20) * lens;
+            Glyph.draw(c, Glyph.MAIL_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+            if (unread > 0) {
+                paint.clearShadowLayer();
+                paint.setColor(Ui.withAlpha(Ui.DANGER, fade));
+                c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6) * (1f + 0.5f * lens), paint);
+                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
+            }
+        } else if (slot == 1) {
+            float s = (Ui.uf(24) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
+            Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+        } else {
+            float rest = (Ui.uf(DOT) + Ui.uf(DISC - DOT) * on) * swell;
+            float r = rest + Math.max(0f, Ui.uf(LENS) - rest) * lens;
+            c.drawCircle(cx, cy, r, paint);
+            // The number appears as soon as the disc has room for it.
+            float ink = Math.max(0f, Math.min(1f, (r - Ui.uf(11.5f)) / Ui.uf(3.5f)));
+            if (ink > 0f) {
+                float size = r * 1.4f;
+                paint.clearShadowLayer();
+                paint.setColor(Ui.withAlpha(0xFF101010, ink * fade));
+                paint.setTypeface(Ui.semibold);
+                paint.setTextSize(size);
+                paint.setTextAlign(Paint.Align.CENTER);
+                c.drawText(String.valueOf(slot - 1), cx, cy + size * 0.357f, paint);
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }
         }
-        paint.clearShadowLayer();
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_UP && listener != null) {
-            int slot = Math.round((e.getX() - startX()) / step());
-            if (slot >= 0 && slot <= pages) listener.onIndicatorTap(slot - 1);
+        float raw = (e.getX() - startX()) / step();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                // Only a touch on the row itself takes hold of it.
+                if (raw < -0.8f || raw > pages + 0.8f) return true;
+                touching = true;
+                scrubbing = false;
+                downX = e.getX();
+                finger = clamp(raw);
+                scrubSlot = Math.round(finger);
+                // From here on the touch is the indicator's: no page drag, no Hub.
+                getParent().requestDisallowInterceptTouchEvent(true);
+                removeCallbacks(hold);
+                if (!searching) postDelayed(hold, holdMs);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!touching) return true;
+                finger = clamp(raw);
+                if (!scrubbing && Math.abs(e.getX() - downX) > slop) {
+                    scrubbing = true;
+                    removeCallbacks(hold);
+                }
+                if (scrubbing) {
+                    int slot = Math.round(finger);
+                    if (slot != scrubSlot) {
+                        scrubSlot = slot;
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        // The Hub is not shown while sliding by: it opens when the finger lifts there.
+                        if (slot >= 1 && listener != null) listener.onIndicatorScrub(slot - 1);
+                    }
+                }
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (touching && listener != null) {
+                    int slot = Math.round(clamp(raw));
+                    if (!scrubbing) listener.onIndicatorTap(slot - 1);
+                    else if (slot == 0) listener.onIndicatorTap(-1);
+                }
+                release();
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                release();
+                return true;
+            default:
+                return true;
         }
-        return true;
+    }
+
+    private float clamp(float slot) {
+        return Math.max(0f, Math.min(pages, slot));
+    }
+
+    /** The finger has stayed where it came down: the marks become a search field. */
+    private void onHold() {
+        if (!touching || scrubbing || listener == null) return;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        pillX = startX() + finger * step();
+        pillRise = Ui.uf(RISE) * zoom;
+        touching = false;
+        searching = true;
+        holdSent = false;
+        invalidate();
+    }
+
+    /** Sets {@link #pill} to the field's outline when it is the given part of the way open. */
+    private void fieldBounds(float open) {
+        float e = open * open * (3f - 2f * open);
+        float halfW = Ui.uf(LENS) + (getWidth() / 2f - Ui.uf(4) - Ui.uf(LENS)) * e;
+        float halfH = Ui.uf(LENS) + (Math.min(Ui.uf(FIELD), getHeight() / 2f) - Ui.uf(LENS)) * e;
+        float cx = pillX + (getWidth() / 2f - pillX) * e;
+        float cy = getHeight() / 2f - pillRise * (1f - e);
+        pill.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+    }
+
+    /** The search field growing out of the mark that was under the finger. */
+    private void drawField(Canvas c) {
+        Look look = Look.get(getContext());
+        float e = gather * gather * (3f - 2f * gather);
+        fieldBounds(gather);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(mix(0xFFFFFFFF, look.key, e));
+        c.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, paint);
+        if (e < 0.25f) return;
+        paint.clearShadowLayer();
+        float ink = (e - 0.25f) / 0.75f;
+        float s = Ui.uf(34);
+        float gx = pill.left + Ui.uf(26) * e;
+        c.save();
+        c.clipRect(pill);
+        paint.setColor(Ui.withAlpha(look.textDim, ink));
+        Glyph.draw(c, Glyph.SEARCH, gx, pill.centerY() - s / 2, s, paint, 0f, scratch);
+        paint.setColor(Ui.withAlpha(look.textFaint, ink));
+        paint.setTypeface(Ui.regular);
+        paint.setTextSize(Ui.uf(30));
+        c.drawText(hint, gx + s + Ui.uf(14), pill.centerY() + Ui.uf(10.5f), paint);
+        c.restore();
+        paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
+    }
+
+    private static int mix(int from, int to, float t) {
+        int a = Math.round(Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t);
+        int r = Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * t);
+        int g = Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * t);
+        int b = Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t);
+        return Color.argb(a, r, g, b);
+    }
+
+    private void release() {
+        removeCallbacks(hold);
+        if (touching) movedAt = SystemClock.uptimeMillis();
+        touching = false;
+        scrubbing = false;
+        invalidate();
     }
 }

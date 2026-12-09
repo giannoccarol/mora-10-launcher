@@ -20,6 +20,16 @@ public final class HubService extends NotificationListenerService {
         return instance != null;
     }
 
+    /** False in builds made without the listener (the "preview" build): the Hub then stays empty. */
+    public static boolean declared(Context c) {
+        try {
+            c.getPackageManager().getServiceInfo(new ComponentName(c, HubService.class), 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     public static boolean granted(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         return nm.isNotificationListenerAccessGranted(new ComponentName(c, HubService.class));

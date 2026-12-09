@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  The "preview" build: for trying the launcher on a phone where the installer refuses apps that
+  can read notifications (Google Play Protect does this for files opened from a browser, a chat
+  or a file manager). It has no notification listener, so its Hub stays empty, and it does not
+  ask for the system permissions that only a ROM can grant.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" tools:node="remove" />
+    <uses-permission android:name="android.permission.REMOVE_TASKS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_FRAME_BUFFER" tools:node="remove" />
+    <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" tools:node="remove" />
+
+    <application>
+        <service android:name="io.github.giannoccarol.mora10.hub.HubService" tools:node="remove" />
+    </application>
+</manifest>

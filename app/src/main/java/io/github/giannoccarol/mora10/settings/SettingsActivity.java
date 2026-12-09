@@ -229,8 +229,12 @@ public final class SettingsActivity extends Activity {
         }
 
         header(R.string.hub_title);
-        row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum), yesNo(HubService.granted(c)),
-                () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        if (HubService.declared(c)) {
+            row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum), yesNo(HubService.granted(c)),
+                    () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        } else {
+            row(getString(R.string.hub_access), getString(R.string.hub_not_in_build), yesNo(false), null);
+        }
         final int hubTheme = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
         final int[] themeNames = {R.string.set_theme_system, R.string.set_theme_light, R.string.set_theme_dark};
         row(getString(R.string.set_hub_theme), getString(R.string.set_hub_theme_sum), getString(themeNames[hubTheme]),

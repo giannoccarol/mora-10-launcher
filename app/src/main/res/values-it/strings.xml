@@ -58,6 +58,7 @@
     <string name="hub_allow_access">Consenti l\'accesso</string>
     <string name="hub_need_access">L\'Hub raccoglie messaggi e notifiche in un unico posto.\nPer farlo gli serve l\'accesso alle notifiche.</string>
     <string name="hub_empty">Ancora niente qui</string>
+    <string name="hub_not_in_build">Questa è la versione di prova: non può leggere le notifiche, quindi l\'Hub resta vuoto. La versione completa ha l\'Hub.</string>
     <string name="hub_no_results">Nessun risultato</string>
     <string name="search_hint">Cerca o scrivi un\'azione</string>
     <string name="search_contacts_off">Cerca anche nei contatti</string>

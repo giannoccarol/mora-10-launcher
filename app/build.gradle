@@ -23,6 +23,12 @@ android {
         release {
             minifyEnabled false
         }
+        // The launcher without its notification listener; see app/src/preview/AndroidManifest.xml.
+        preview {
+            initWith debug
+            versionNameSuffix "-preview"
+            matchingFallbacks = ["debug"]
+        }
     }
 
     lint {

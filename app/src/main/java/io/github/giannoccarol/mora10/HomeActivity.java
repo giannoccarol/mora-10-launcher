@@ -87,6 +87,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** True between onStart and onResume when the launcher comes back from behind another app. */
     private boolean returning;
     private long pausedAt;
+    private boolean startOnApps = true;
     private float hubProgress;
     private boolean hubOpen;
     private ValueAnimator hubAnimator;
@@ -139,8 +140,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         hubStore.addListener(onHubChanged);
         if (apps.isLoaded()) onAppsChanged();
         onFramesChanged(tasks.frames());
-        // Start on the apps, as a freshly booted BB10 does when nothing is open.
-        pager.setCurrent(1, false);
+        // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
+        // the app list is still loading, so the page is chosen again once it has arrived.
+        if (!grids.isEmpty()) {
+            pager.setCurrent(1, false);
+            startOnApps = false;
+        }
 
         if (Priv.canRemoteAnimate(this)) remoteHome = RemoteAnim.registerHome(this, this);
     }
@@ -378,6 +383,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (drag.active()) drag.cancel();
         if (layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
         syncPages(false);
+        if (startOnApps && !grids.isEmpty()) {
+            startOnApps = false;
+            pager.setCurrent(1, false);
+        }
         dock.refresh();
         if (folder != null) {
             if (layout.pageOf(folder.folder()) < 0) closeFolder();

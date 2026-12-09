@@ -145,7 +145,7 @@ adb shell settings get secure enabled_notification_listeners
 - **Keyboard.** Typing on the home searches; holding a letter runs its shortcut. See the README.
 - **Eight frames.** In privileged mode opening a ninth app closes the oldest one, as BB10 does.
   This is a launcher setting ("Keep eight apps open") and can be turned off.
-- **Size.** No support library and no Kotlin runtime: the APK is under 1 MB, of which about
+- **Size.** No support library and no Kotlin runtime: the APK is about 1 MB, of which about
   0.6 MB are the three font files.
 
 ## 7. First boot checklist

@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-0C9FE0">
   <img alt="Android 11" src="https://img.shields.io/badge/Android-11%20(API%2030)-2A2F3D">
-  <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-under%201%20MB-2A2F3D">
+  <img alt="APK about 1 MB" src="https://img.shields.io/badge/APK-about%201%20MB-2A2F3D">
   <img alt="No Google services needed" src="https://img.shields.io/badge/Google%20services-not%20needed-2A2F3D">
 </p>
 
@@ -179,8 +179,8 @@ Requirements: JDK 17 and the Android SDK with platform 30 and build-tools. Creat
 ./gradlew :app:assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It uses framework APIs only:
-no support library, no Kotlin runtime.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (about 1 MB). It uses framework
+APIs only: no support library, no Kotlin runtime.
 
 To try it on a 720×720 emulator without touching any phone attached to the computer (the script
 runs its own adb server on another port, with USB scanning off):
@@ -214,6 +214,21 @@ Install the APK, then:
 Phones with gesture navigation keep the screen edges for "back": the Hub can be pulled in from
 the middle of the left edge, by swiping right on Active Frames, or with the mark in the page
 indicator. Only Android 11 has been tested; later versions and vendor skins have not.
+
+**If Google Play Protect refuses the install** ("App blocked to protect your device"): on some
+phones Play Protect blocks any app opened from a browser, a chat or a file manager that is able
+to read notifications, which the Hub does. Two ways round it that leave the protection on:
+
+- install the same APK from a computer: `adb install app-debug.apk`;
+- or build the **preview** variant, which has no notification listener (its Hub stays empty) and
+  asks for none of the system permissions:
+
+```bash
+./gradlew :app:assemblePreview
+```
+
+It is written to `app/build/outputs/apk/preview/app-preview.apk`. A ROM without Google services
+is not affected.
 
 ## In a ROM
 

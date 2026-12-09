@@ -295,7 +295,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         unreadButton.setSelected(account.type == Accounts.UNREAD);
 
         boolean granted = HubService.granted(getContext());
-        if (!granted) {
+        if (!HubService.declared(getContext())) {
+            emptyText.setText(R.string.hub_not_in_build);
+            emptyButton.setVisibility(GONE);
+            emptyBox.setVisibility(visible.isEmpty() ? VISIBLE : GONE);
+        } else if (!granted) {
             emptyText.setText(R.string.hub_need_access);
             emptyButton.setVisibility(VISIBLE);
             emptyBox.setVisibility(VISIBLE);

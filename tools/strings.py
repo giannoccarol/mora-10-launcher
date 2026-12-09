@@ -72,6 +72,8 @@ S = {
     "hub_need_access": ("The Hub collects your messages and notifications in one place.\nIt needs notification access to do so.",
                         "L'Hub raccoglie messaggi e notifiche in un unico posto.\nPer farlo gli serve l'accesso alle notifiche."),
     "hub_empty": ("Nothing here yet", "Ancora niente qui"),
+    "hub_not_in_build": ("This is the preview build: it cannot read notifications, so the Hub stays empty. The full build has the Hub.",
+                         "Questa è la versione di prova: non può leggere le notifiche, quindi l'Hub resta vuoto. La versione completa ha l'Hub."),
     "hub_no_results": ("No results", "Nessun risultato"),
     # search
     "search_hint": ("Search or type an action", "Cerca o scrivi un'azione"),

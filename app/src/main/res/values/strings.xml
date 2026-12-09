@@ -58,6 +58,7 @@
     <string name="hub_allow_access">Allow access</string>
     <string name="hub_need_access">The Hub collects your messages and notifications in one place.\nIt needs notification access to do so.</string>
     <string name="hub_empty">Nothing here yet</string>
+    <string name="hub_not_in_build">This is the preview build: it cannot read notifications, so the Hub stays empty. The full build has the Hub.</string>
     <string name="hub_no_results">No results</string>
     <string name="search_hint">Search or type an action</string>
     <string name="search_contacts_off">Search contacts too</string>

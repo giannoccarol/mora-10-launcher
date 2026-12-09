@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 Lorenzo Giannoccaro
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.giannoccarol.mora10;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Small typed wrapper around the launcher's settings. */
+public final class Prefs {
+    private Prefs() {}
+
+    public static final String COLS = "grid_cols";
+    public static final String ROWS = "grid_rows";
+    /** true: a key press on the home starts a search; false: it runs the key's shortcut. */
+    public static final String TYPE_TO_SEARCH = "type_to_search";
+    public static final String FRAME_LIMIT_CLOSE = "frame_limit_close";
+    public static final String HUB_KEEP_DAYS = "hub_keep_days";
+    public static final String HUB_SILENT = "hub_show_silent";
+    public static final String HUB_MARK_READ = "hub_mark_read_on_open";
+    public static final String SHOW_BADGES = "show_badges";
+    public static final String WALL_DIM = "wallpaper_dim";
+    public static final String HIDDEN_APPS = "hidden_apps";
+    public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
+    /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
+    public static final String HUB_THEME = "hub_theme";
+
+    private static SharedPreferences sp;
+
+    public static SharedPreferences get(Context c) {
+        if (sp == null) {
+            sp = c.getApplicationContext().getSharedPreferences("mora10", Context.MODE_PRIVATE);
+        }
+        return sp;
+    }
+
+    public static int cols(Context c) {
+        return get(c).getInt(COLS, 5);
+    }
+
+    /** Rows per page: the user's choice, or as many as fit at the row height of the square device. */
+    public static int rows(Context c) {
+        int chosen = get(c).getInt(ROWS, 0);
+        if (chosen > 0) return chosen;
+        float units = Ui.screenH / Math.max(0.01f, Ui.scale);
+        return Math.max(3, Math.min(7, Math.round((units - 150f) / 195f)));
+    }
+
+    public static boolean bool(Context c, String key, boolean def) {
+        return get(c).getBoolean(key, def);
+    }
+
+    public static void put(Context c, String key, boolean v) {
+        get(c).edit().putBoolean(key, v).apply();
+    }
+
+    public static void put(Context c, String key, int v) {
+        get(c).edit().putInt(key, v).apply();
+    }
+
+    public static void put(Context c, String key, String v) {
+        get(c).edit().putString(key, v).apply();
+    }
+}

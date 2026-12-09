@@ -1,4 +1,4 @@
-# Building Ten Launcher into a ROM
+# Building Mora 10 Launcher into a ROM
 
 This page is for the maintainer of an Android 11 tree (LineageOS 18.1), written with the
 BlackBerry Classic (Q20) port in mind. It explains how to build the launcher from source inside
@@ -13,13 +13,13 @@ here has been tried on the phone. Points that still need a check on the device a
 
 ## 1. Add the source to the tree
 
-Put the repository at `packages/apps/TenLauncher`, for example with a local manifest:
+Put the repository at `packages/apps/Mora10Launcher`, for example with a local manifest:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
   <remote name="giannoccarol" fetch="https://github.com/giannoccarol" />
-  <project path="packages/apps/TenLauncher" name="ten-launcher" remote="giannoccarol" revision="main" />
+  <project path="packages/apps/Mora10Launcher" name="mora-10-launcher" remote="giannoccarol" revision="main" />
 </manifest>
 ```
 
@@ -32,15 +32,15 @@ In the device makefile (`device.mk`):
 
 ```make
 PRODUCT_PACKAGES += \
-    TenLauncher
+    Mora10Launcher
 ```
 
 That installs:
 
 | File | Where |
 |---|---|
-| `TenLauncher.apk` | `/system_ext/priv-app/TenLauncher/` |
-| `privapp-permissions-io.github.giannoccarol.ten.xml` | `/system_ext/etc/permissions/` |
+| `Mora10Launcher.apk` | `/system_ext/priv-app/Mora10Launcher/` |
+| `privapp-permissions-io.github.giannoccarol.mora10.xml` | `/system_ext/etc/permissions/` |
 
 The permission file comes along through `required` in `Android.bp`; it does not need its own line.
 
@@ -51,7 +51,7 @@ Optional, only if the ROM should ship with contacts search and direct calling al
 
 ```make
 PRODUCT_PACKAGES += \
-    default_permissions_io.github.giannoccarol.ten
+    default_permissions_io.github.giannoccarol.mora10
 ```
 
 ## 3. Rights the launcher uses
@@ -95,7 +95,7 @@ No SELinux change is expected: a platform-signed app runs in the stock `platform
 The `HOME` intent filter in the manifest has `android:priority="2"`. The package manager keeps a
 priority above zero only for privileged apps on the system image, and the system picks the home
 app with the highest priority when the user has not chosen one. With Trebuchet still installed
-(priority 0) Ten Launcher should therefore be the home from the first boot. **To verify**:
+(priority 0) Mora 10 Launcher should therefore be the home from the first boot. **To verify**:
 
 ```bash
 adb shell cmd role holders android.app.role.HOME
@@ -123,7 +123,7 @@ pre-grant it with one string in the device overlay of `frameworks/base`
 (`overlay/frameworks/base/core/res/res/values/config.xml`):
 
 ```xml
-<string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.ten</string>
+<string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.mora10</string>
 ```
 
 `rom/overlay-example-config.xml` holds the same line. The resource exists on Android 11 (checked
@@ -151,10 +151,10 @@ adb shell settings get secure enabled_notification_listeners
 ## 7. First boot checklist
 
 ```text
-[ ] Android.bp compiles in the tree (mka TenLauncher)
+[ ] Android.bp compiles in the tree (mka Mora10Launcher)
 [ ] boot completes with the priv-app allowlist enforced
-[ ] dumpsys package io.github.giannoccarol.ten shows the six permissions of section 3 as granted
-[ ] Ten Launcher is the home without asking
+[ ] dumpsys package io.github.giannoccarol.mora10 shows the six permissions of section 3 as granted
+[ ] Mora 10 Launcher is the home without asking
 [ ] Launcher settings > Active Frames > Mode reads "System", and every capability reads "Yes"
 [ ] opening an app and pressing Home shrinks it into a frame with its screenshot
 [ ] the cross on a frame closes the app
@@ -177,7 +177,7 @@ tools/sign-platform.sh
 ```
 
 ```bash
-tools/emu.sh adb install -r local/ten-platform.apk
+tools/emu.sh adb install -r local/mora-platform.apk
 ```
 
 That key is only "the platform" on test-keys builds; it gives nothing on a real device.

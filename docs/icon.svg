@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mora 10 Launcher icon. Original artwork for this project (Apache-2.0).
+  A berry built from keyboard keys, with two leaves and the number ten.
+  The same shapes are in app/src/main/res/drawable/ic_launcher_foreground.xml.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A1F2C"/>
+      <stop offset="1" stop-color="#06080D"/>
+    </linearGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#444B5E"/>
+      <stop offset="1" stop-color="#2A2F3D"/>
+    </linearGradient>
+    <linearGradient id="keyTen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B303E"/>
+      <stop offset="1" stop-color="#1B1F2A"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22DAF7"/>
+      <stop offset="1" stop-color="#0AA0DE"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+  <!-- Shapes are drawn on the 108-unit grid of an Android adaptive icon; its visible middle (18 to 90) fills the tile. -->
+  <g transform="scale(7.1111) translate(-18 -18) translate(54 54) scale(0.84) translate(-54 -55.4)">
+    <path fill="url(#leaf)" d="M52.6 38.6 C52.8 30.6 47.2 25.2 38.2 24.8 C38 33.2 43.4 38.6 52.6 38.6 Z"/>
+    <path fill="url(#leaf)" d="M55.4 38.6 C55.4 33.2 60.2 29.2 69.4 29 C69.2 34.8 64.4 38.6 55.4 38.6 Z"/>
+    <rect x="26.9" y="41.5" width="16.6" height="13.4" rx="5.8" fill="url(#key)"/>
+    <rect x="45.7" y="41.5" width="16.6" height="13.4" rx="5.8" fill="url(#key)"/>
+    <rect x="64.5" y="41.5" width="16.6" height="13.4" rx="5.8" fill="url(#key)"/>
+    <rect x="33.5" y="57.1" width="19.4" height="13.4" rx="5.8" fill="url(#key)"/>
+    <rect x="55.1" y="57.1" width="19.4" height="13.4" rx="5.8" fill="url(#key)"/>
+    <rect x="42.8" y="72.7" width="22.4" height="13.4" rx="5.8" fill="url(#keyTen)"/>
+    <g fill="none" stroke="#1CC6F2" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M49.9 77.2 L51.9 75.9 L51.9 82.9"/>
+      <ellipse cx="57.2" cy="79.4" rx="2.7" ry="3.5"/>
+    </g>
+  </g>
+</svg>

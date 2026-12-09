@@ -1,23 +1,23 @@
 // Copyright 2026 Lorenzo Giannoccaro
 // SPDX-License-Identifier: Apache-2.0
 //
-// Builds Ten Launcher inside an Android 11 (LineageOS 18.1) tree as a platform-signed priv-app.
+// Builds Mora 10 Launcher inside an Android 11 (LineageOS 18.1) tree as a platform-signed priv-app.
 // See docs/rom-integration.md.
 
 // Declarations of the few non-SDK framework classes the privileged mode links against.
 // Compile-time only: the launcher uses the real classes of the platform at run time.
 java_library {
-    name: "TenLauncher-hiddenapi-stubs",
+    name: "Mora10Launcher-hiddenapi-stubs",
     srcs: ["hiddenapi/src/main/java/**/*.java"],
     sdk_version: "current",
 }
 
 android_app {
-    name: "TenLauncher",
+    name: "Mora10Launcher",
     srcs: ["app/src/main/java/**/*.java"],
     resource_dirs: ["app/src/main/res"],
     manifest: "app/src/main/AndroidManifest.xml",
-    libs: ["TenLauncher-hiddenapi-stubs"],
+    libs: ["Mora10Launcher-hiddenapi-stubs"],
 
     // Public SDK only; non-SDK calls are reached by reflection and only in privileged mode.
     sdk_version: "current",
@@ -31,12 +31,12 @@ android_app {
         enabled: false,
     },
 
-    required: ["privapp_whitelist_io.github.giannoccarol.ten"],
+    required: ["privapp_whitelist_io.github.giannoccarol.mora10"],
 }
 
 prebuilt_etc {
-    name: "privapp_whitelist_io.github.giannoccarol.ten",
-    src: "rom/privapp-permissions-io.github.giannoccarol.ten.xml",
+    name: "privapp_whitelist_io.github.giannoccarol.mora10",
+    src: "rom/privapp-permissions-io.github.giannoccarol.mora10.xml",
     sub_dir: "permissions",
     filename_from_src: true,
     system_ext_specific: true,
@@ -45,8 +45,8 @@ prebuilt_etc {
 // Optional: grants contacts search and direct calling without asking. Add this module to
 // PRODUCT_PACKAGES only if the ROM should ship with those already allowed.
 prebuilt_etc {
-    name: "default_permissions_io.github.giannoccarol.ten",
-    src: "rom/default-permissions-io.github.giannoccarol.ten.xml",
+    name: "default_permissions_io.github.giannoccarol.mora10",
+    src: "rom/default-permissions-io.github.giannoccarol.mora10.xml",
     sub_dir: "default-permissions",
     filename_from_src: true,
     system_ext_specific: true,

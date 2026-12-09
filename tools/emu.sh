@@ -23,7 +23,7 @@ export ADB_USB=0 ADB_MDNS=0 ADB_MDNS_AUTO_CONNECT=0
 CONSOLE_PORT=5680
 SERIAL="emulator-$CONSOLE_PORT"
 ADB="$SDK/platform-tools/adb"
-AVD=ten720
+AVD=mora720
 
 adb_() { "$ADB" -s "$SERIAL" "$@"; }
 

@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace "io.github.giannoccarol.ten.testapp"
+    namespace "io.github.giannoccarol.mora10.testapp"
     compileSdk 30
 
     defaultConfig {
-        applicationId "io.github.giannoccarol.ten.testapp"
+        applicationId "io.github.giannoccarol.mora10.testapp"
         minSdk 30
         targetSdk 30
         versionCode 1

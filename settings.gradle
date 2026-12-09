@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ten-launcher"
+rootProject.name = "mora-10-launcher"
 include ":app", ":hiddenapi", ":testapp"

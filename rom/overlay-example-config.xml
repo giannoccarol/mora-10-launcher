@@ -9,5 +9,5 @@
 -->
 <resources>
     <!-- Colon separated list of packages granted Notification Listener access by default. -->
-    <string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.ten</string>
+    <string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.mora10</string>
 </resources>

@@ -1,0 +1,1188 @@
+/*
+ * Copyright 2026 Lorenzo Giannoccaro
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.giannoccarol.mora10;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ActivityOptions;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+
+import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.apps.AppModel;
+import io.github.giannoccarol.mora10.apps.DragController;
+import io.github.giannoccarol.mora10.apps.FolderOverlay;
+import io.github.giannoccarol.mora10.apps.GridPage;
+import io.github.giannoccarol.mora10.apps.IconView;
+import io.github.giannoccarol.mora10.apps.Layout;
+import io.github.giannoccarol.mora10.frames.FrameInfo;
+import io.github.giannoccarol.mora10.frames.FrameView;
+import io.github.giannoccarol.mora10.frames.FramesPage;
+import io.github.giannoccarol.mora10.frames.TaskSource;
+import io.github.giannoccarol.mora10.hub.Accounts;
+import io.github.giannoccarol.mora10.hub.HubItem;
+import io.github.giannoccarol.mora10.hub.HubPanel;
+import io.github.giannoccarol.mora10.hub.HubService;
+import io.github.giannoccarol.mora10.hub.HubStore;
+import io.github.giannoccarol.mora10.priv.Priv;
+import io.github.giannoccarol.mora10.priv.RemoteAnim;
+import io.github.giannoccarol.mora10.search.SearchOverlay;
+import io.github.giannoccarol.mora10.settings.SettingsActivity;
+import io.github.giannoccarol.mora10.settings.Shortcuts;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The home screen. From left to right: the Hub, the Active Frames, then the pages of apps; a dock
+ * with phone, search and camera stays at the bottom.
+ */
+public final class HomeActivity extends Activity implements AppModel.Listener, TaskSource.Listener,
+        Pager.Listener, Dock.Listener, PageIndicator.Listener, RemoteAnim.HomeTarget {
+    public static final int REQ_CONTACTS = 1;
+
+    private HomeRoot root;
+    private LinearLayout content;
+    private Pager pager;
+    private PageIndicator indicator;
+    private Dock dock;
+    private HubPanel hub;
+    private SearchOverlay search;
+    private FolderOverlay folder;
+    private FramesPage framesPage;
+    private final ArrayList<GridPage> grids = new ArrayList<>();
+    private Layout layout;
+    private DragController drag;
+    private AppModel apps;
+    private TaskSource tasks;
+    private HubStore hubStore;
+
+    private boolean editMode;
+    private boolean started;
+    private boolean wasStopped;
+    /** True between onStart and onResume when the launcher comes back from behind another app. */
+    private boolean returning;
+    private long pausedAt;
+    private float hubProgress;
+    private boolean hubOpen;
+    private ValueAnimator hubAnimator;
+    private float pagerPosition;
+    private int cols;
+    private int rows;
+    private boolean remoteHome;
+    /** Package opened last from here; its frame is the one a return to the home lands on. */
+    private String lastLaunched;
+    private boolean animateReturn;
+    private int armedKey;
+    private char armedChar;
+    private final Runnable onHubChanged = this::onHubChanged;
+
+    // ---- life cycle ----------------------------------------------------------------------
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Ui.init(this);
+        apps = App.get().apps();
+        tasks = App.get().tasks();
+        hubStore = App.get().hub();
+        drag = new DragController(this);
+        cols = Prefs.cols(this);
+        rows = Prefs.rows(this);
+        layout = Layout.load(this);
+
+        root = new HomeRoot(this);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        pager = new Pager(this);
+        pager.setListener(this);
+        framesPage = new FramesPage(this);
+        pager.addView(framesPage);
+        content.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        dock = new Dock(this, this);
+        indicator = dock.indicator();
+        indicator.setListener(this);
+        content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(104)));
+        root.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        buildHub();
+        setContentView(root);
+        applyLook();
+
+        apps.addListener(this);
+        tasks.addListener(this);
+        hubStore.addListener(onHubChanged);
+        if (apps.isLoaded()) onAppsChanged();
+        onFramesChanged(tasks.frames());
+        // Start on the apps, as a freshly booted BB10 does when nothing is open.
+        pager.setCurrent(1, false);
+
+        if (Priv.canRemoteAnimate(this)) remoteHome = RemoteAnim.registerHome(this, this);
+    }
+
+    private int dimColor() {
+        return Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x40000000 : 0x00000000;
+    }
+
+    private void applyLook() {
+        root.setBackgroundColor(dimColor());
+        // The strip behind the status bar gets the same tint, so the wallpaper reads as one surface.
+        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, hubProgress));
+    }
+
+    /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
+    private void buildHub() {
+        if (hub != null) {
+            hub.destroy();
+            root.removeView(hub);
+        }
+        hub = new HubPanel(this);
+        root.addView(hub, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        setHubProgress(hubOpen ? 1f : 0f);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        returning = wasStopped;
+        wasStopped = false;
+        int c = Prefs.cols(this);
+        int r = Prefs.rows(this);
+        if (c != cols || r != rows) {
+            cols = c;
+            rows = r;
+            for (GridPage g : grids) pager.removeView(g);
+            grids.clear();
+            layout.normalize(capacity());
+            syncPages(false);
+        }
+        applyLook();
+        dock.refresh();
+        if (hub.dark() != io.github.giannoccarol.mora10.hub.HubTheme.get(this).dark) buildHub();
+        if (!HubService.connected() && HubService.granted(this)) {
+            // The listener is enabled but the system has not bound it (after an update, for instance).
+            try {
+                android.service.notification.NotificationListenerService.requestRebind(
+                        new android.content.ComponentName(this, HubService.class));
+            } catch (RuntimeException ignored) {
+                // Nothing more to try.
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        returning = false;
+        // Also here, not only in onStart: an app with a see-through window pauses the launcher
+        // without stopping it.
+        tasks.refresh();
+        hub.refresh();
+        onHubChanged();
+    }
+
+    @Override
+    protected void onPause() {
+        pausedAt = SystemClock.uptimeMillis();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        wasStopped = true;
+        if (drag.active()) drag.cancel();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        apps.removeListener(this);
+        tasks.removeListener(this);
+        hubStore.removeListener(onHubChanged);
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!Intent.ACTION_MAIN.equals(intent.getAction())) return;
+        // A Home press reaches an activity that is already in front right after pausing it. One
+        // that was behind another app was stopped, or (under a see-through window) paused long ago.
+        boolean wasFront = !returning && SystemClock.uptimeMillis() - pausedAt < 400;
+        closeTransient();
+        if (!wasFront) {
+            // Coming back from an app: land on its frame, as minimising does on BB10.
+            if (hubProgress > 0) settleHub(false, false);
+            // With window animations the frame is prepared in prepareHome(); showing the page
+            // here as well covers returns that the system does not animate through the launcher.
+            animateReturn = !remoteHome && lastLaunched != null;
+            showFramesNow();
+            return;
+        }
+        if (hubOpen || hubProgress > 0) {
+            settleHub(false, true);
+        } else if (pager.current() == 0 || framesPage.count() == 0) {
+            pager.setCurrent(1, true);
+        } else {
+            pager.setCurrent(0, true);
+        }
+    }
+
+    /** Closes whatever is temporarily on top of the home: search, folder, menu, edit mode. */
+    private void closeTransient() {
+        if (SideMenu.current() != null) SideMenu.current().dismiss();
+        if (search != null) closeSearch();
+        if (folder != null) closeFolder();
+        if (editMode) setEditMode(false);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (SideMenu.current() != null) {
+            SideMenu.current().dismiss();
+        } else if (search != null) {
+            closeSearch();
+        } else if (folder != null) {
+            closeFolder();
+        } else if (hubOpen) {
+            if (!hub.onBack()) settleHub(false, true);
+        } else if (editMode) {
+            setEditMode(false);
+        }
+        // Back does nothing else on the home screen.
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && remoteHome && root.getRootWindowInsets() != null) {
+            RemoteAnim.setTopInset(root.getRootWindowInsets().getStableInsetTop());
+        }
+        if (hasFocus && getCurrentFocus() == null && !root.isInTouchMode()) focusCurrentPage();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_CONTACTS && search != null) search.rerun();
+    }
+
+    // ---- accessors used by the views -----------------------------------------------------
+
+    public HomeRoot root() {
+        return root;
+    }
+
+    public Pager pager() {
+        return pager;
+    }
+
+    public Layout layout() {
+        return layout;
+    }
+
+    public DragController drag() {
+        return drag;
+    }
+
+    public TaskSource tasks() {
+        return tasks;
+    }
+
+    public int capacity() {
+        return cols * rows;
+    }
+
+    public boolean editMode() {
+        return editMode;
+    }
+
+    public float hubProgress() {
+        return hubProgress;
+    }
+
+    public boolean hubOpen() {
+        return hubOpen;
+    }
+
+    public boolean overlayOpen() {
+        return search != null || folder != null || SideMenu.current() != null;
+    }
+
+    public boolean pagerAtFirstPage() {
+        return pager.current() == 0 && pager.settled() && pager.getScrollX() == 0;
+    }
+
+    public boolean currentPageCanScrollUp() {
+        View v = pager.currentView();
+        return v != null && v.canScrollVertically(-1);
+    }
+
+    public boolean hubListShowing() {
+        return hubOpen && !hub.conversationOpen() && !hub.drawerOpen();
+    }
+
+    public void onHubSwipeRight() {
+        hub.onSwipeRight();
+    }
+
+    public List<Accounts.Account> peekAccounts() {
+        return hub.peekAccounts();
+    }
+
+    public GridPage currentGrid() {
+        int i = currentGridIndex();
+        return i >= 0 && i < grids.size() ? grids.get(i) : null;
+    }
+
+    /** Index of the current page among the pages of apps, or -1 on Active Frames. */
+    public int currentGridIndex() {
+        return pager.current() - 1;
+    }
+
+    // ---- apps and pages ------------------------------------------------------------------
+
+    private Set<String> hiddenApps() {
+        return Prefs.get(this).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
+    }
+
+    @Override
+    public void onAppsChanged() {
+        if (drag.active()) drag.cancel();
+        if (layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
+        syncPages(false);
+        dock.refresh();
+        if (folder != null) {
+            if (layout.pageOf(folder.folder()) < 0) closeFolder();
+            else folder.bind(folder.folder(), apps, editMode, false);
+        }
+        tasks.refresh();
+    }
+
+    public void saveLayout() {
+        layout.save(this);
+    }
+
+    /** Makes the pager match the layout: one grid per page, each showing its entries. */
+    public void syncPages(boolean animate) {
+        if (layout.pages.isEmpty()) layout.pages.add(new ArrayList<>());
+        while (grids.size() < layout.pages.size()) {
+            GridPage g = new GridPage(this, cols, rows);
+            g.setLongClickable(true);
+            g.setOnLongClickListener(v -> {
+                showHomeMenu();
+                return true;
+            });
+            g.setOnClickListener(v -> {
+                if (editMode) setEditMode(false);
+            });
+            grids.add(g);
+            pager.addView(g);
+        }
+        while (grids.size() > layout.pages.size()) {
+            GridPage g = grids.remove(grids.size() - 1);
+            pager.removeView(g);
+        }
+        if (pager.current() > grids.size()) pager.setCurrent(grids.size(), false);
+        for (int i = 0; i < grids.size(); i++) {
+            grids.get(i).bind(layout.pages.get(i), apps, editMode, animate, drag.item());
+        }
+        indicator.setPages(grids.size() + 1);
+    }
+
+    public int badgeFor(Layout.Item it) {
+        if (!Prefs.bool(this, Prefs.SHOW_BADGES, true)) return 0;
+        if (!it.isFolder()) {
+            AppInfo a = apps.get(it.key);
+            return a == null ? 0 : hubStore.unreadFor(a.pkg);
+        }
+        int n = 0;
+        for (String key : it.apps) {
+            AppInfo a = apps.get(key);
+            if (a != null) n += hubStore.unreadFor(a.pkg);
+        }
+        return n;
+    }
+
+    public int badgeForPackage(String pkg) {
+        return Prefs.bool(this, Prefs.SHOW_BADGES, true) ? hubStore.unreadFor(pkg) : 0;
+    }
+
+    public int hubUnreadFor(String pkg) {
+        return hubStore.unreadFor(pkg);
+    }
+
+    public String hubSnippetFor(String pkg) {
+        return hubStore.snippetFor(pkg);
+    }
+
+    private void onHubChanged() {
+        indicator.setUnread(hubStore.unreadTotal());
+        for (GridPage g : grids) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                IconView v = (IconView) g.getChildAt(i);
+                v.setBadge(badgeFor(v.item));
+            }
+        }
+        framesPage.refreshHubInfo();
+    }
+
+    // ---- icons ---------------------------------------------------------------------------
+
+    public void onIconClick(IconView v) {
+        if (v.item != null && v.item.isFolder()) {
+            openFolder(v.item, false);
+            return;
+        }
+        if (editMode) {
+            // In edit mode Enter picks an icon up and puts it down; a touch does nothing.
+            if (!root.isInTouchMode() && v.parentFolder == null) v.setPicked(!v.isPicked());
+            return;
+        }
+        if (v.app != null) {
+            launchApp(v.app, v);
+            if (folder != null) closeFolder();
+        }
+    }
+
+    public void onIconLongPress(IconView v) {
+        int[] a = new int[2];
+        int[] b = new int[2];
+        v.getLocationOnScreen(a);
+        root.getLocationOnScreen(b);
+        Rect r = new Rect();
+        v.iconBounds(r);
+        drag.start(v, a[0] - b[0] + r.centerX(), a[1] - b[1] + r.centerY());
+    }
+
+    public void onIconDelete(IconView v) {
+        if (v.app != null) uninstall(v.app);
+    }
+
+    private void uninstall(AppInfo app) {
+        startSafely(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null)), null);
+    }
+
+    public void setEditMode(boolean on) {
+        if (editMode == on) return;
+        editMode = on;
+        for (GridPage g : grids) {
+            for (int i = 0; i < g.getChildCount(); i++) ((IconView) g.getChildAt(i)).setEdit(on);
+        }
+        if (folder != null) folder.bind(folder.folder(), apps, on, false);
+        if (!on) saveLayout();
+    }
+
+    public void showIconMenu(final IconView v) {
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        final Layout.Item it = v.item;
+        if (it != null && it.isFolder()) {
+            a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.open), () -> openFolder(it, false)));
+            a.add(new SideMenu.Action(Glyph.COMPOSE, getString(R.string.folder_rename), () -> openFolder(it, true)));
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), () -> pickUp(it)));
+            a.add(new SideMenu.Action(Glyph.CLOSE, getString(R.string.folder_dissolve), () -> {
+                int page = layout.pageOf(it);
+                for (String key : new ArrayList<>(it.apps)) layout.takeOut(it, key, page, layout.pages.get(page).size());
+                layout.normalize(capacity());
+                saveLayout();
+                syncPages(true);
+            }));
+            SideMenu.show(root, it.title, a);
+            return;
+        }
+        final AppInfo app = v.app;
+        if (app == null) return;
+        a.add(new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> launchApp(app, null)));
+        a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
+            try {
+                apps.launcherApps().startAppDetailsActivity(app.component, android.os.Process.myUserHandle(), null, null);
+            } catch (RuntimeException e) {
+                toast(R.string.app_not_found);
+            }
+        }));
+        if (v.parentFolder == null && it != null) {
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), () -> pickUp(it)));
+        } else if (v.parentFolder != null) {
+            final Layout.Item parent = v.parentFolder;
+            a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.folder_remove), () -> {
+                int page = Math.max(0, layout.pageOf(parent));
+                layout.takeOut(parent, app.key, page, layout.pages.get(page).size());
+                layout.normalize(capacity());
+                saveLayout();
+                closeFolder();
+                syncPages(true);
+            }));
+        }
+        a.add(new SideMenu.Action(Glyph.EYE_OFF, getString(R.string.menu_hide), () -> {
+            HashSet<String> hidden = new HashSet<>(hiddenApps());
+            hidden.add(app.key);
+            Prefs.get(this).edit().putStringSet(Prefs.HIDDEN_APPS, hidden).apply();
+            if (folder != null) closeFolder();
+            onAppsChanged();
+        }));
+        if (!app.system) {
+            a.add(new SideMenu.Action(Glyph.TRASH, getString(R.string.menu_uninstall), () -> uninstall(app)).danger());
+        }
+        SideMenu.show(root, app.label, a);
+    }
+
+    /** Starts moving an icon with the trackpad: arrows move it, Enter drops it. */
+    private void pickUp(Layout.Item it) {
+        setEditMode(true);
+        root.post(() -> {
+            IconView v = viewFor(it);
+            if (v != null) {
+                v.requestFocus();
+                v.setPicked(true);
+            }
+        });
+    }
+
+    private IconView viewFor(Layout.Item it) {
+        for (GridPage g : grids) {
+            IconView v = g.viewFor(it);
+            if (v != null) return v;
+        }
+        return null;
+    }
+
+    public void showHomeMenu() {
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.SEARCH, getString(R.string.dock_search), () -> openSearch("")));
+        a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_edit_home), () -> setEditMode(true)));
+        a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.set_wallpaper),
+                () -> startSafely(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null), null)));
+        a.add(new SideMenu.Action(Glyph.GEAR, getString(R.string.settings_title),
+                () -> startSafely(new Intent(this, SettingsActivity.class), null)));
+        a.add(new SideMenu.Action(Glyph.KEY, getString(R.string.set_all),
+                () -> startSafely(new Intent(Settings.ACTION_SETTINGS), null)));
+        SideMenu.show(root, getString(R.string.app_name), a);
+    }
+
+    private boolean moveWithKeys(IconView v, int keyCode) {
+        Layout.Item it = v.item;
+        int page = layout.pageOf(it);
+        if (page < 0) return false;
+        int index = layout.pages.get(page).indexOf(it);
+        int size = layout.pages.get(page).size();
+        int toPage = page;
+        int toIndex = index;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (index > 0) toIndex = index - 1;
+                else if (page > 0) {
+                    toPage = page - 1;
+                    toIndex = layout.pages.get(toPage).size();
+                } else return true;
+                break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (index < size - 1) toIndex = index + 1;
+                else {
+                    if (size == 1 && page == layout.pages.size() - 1) return true;
+                    toPage = page + 1;
+                    toIndex = 0;
+                }
+                break;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (index - cols < 0) return true;
+                toIndex = index - cols;
+                break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (index + cols > size - 1) toIndex = size - 1;
+                else toIndex = index + cols;
+                break;
+            default:
+                return false;
+        }
+        layout.move(it, toPage, toIndex);
+        layout.normalize(capacity());
+        syncPages(true);
+        int now = layout.pageOf(it);
+        if (now >= 0 && pager.current() != now + 1) pager.setCurrent(now + 1, true);
+        IconView moved = viewFor(it);
+        if (moved != null) {
+            moved.requestFocus();
+            moved.setPicked(true);
+        }
+        return true;
+    }
+
+    /** Called while an icon is held at the screen edge. */
+    public void flipPageForDrag(int dir, Layout.Item item) {
+        int target = pager.current() + dir;
+        if (target < 1) return;
+        if (target > grids.size()) {
+            int page = layout.pageOf(item);
+            if (item == null || page < 0 || layout.pages.get(page).size() <= 1) return;
+            layout.pages.add(new ArrayList<>());
+            syncPages(false);
+        }
+        pager.setCurrent(target, true);
+    }
+
+    // ---- folders -------------------------------------------------------------------------
+
+    public void openFolder(Layout.Item it, boolean rename) {
+        if (folder == null) {
+            folder = new FolderOverlay(this);
+            root.addView(folder, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            folder.setAlpha(0f);
+            folder.animate().alpha(1f).setDuration(150).start();
+        }
+        folder.bind(it, apps, editMode, rename);
+    }
+
+    public void closeFolder() {
+        if (folder == null) return;
+        final FolderOverlay f = folder;
+        final Layout.Item item = f.folder();
+        folder = null;
+        hideKeyboard(f);
+        saveLayout();
+        f.animate().alpha(0f).setDuration(130).withEndAction(() -> root.removeView(f)).start();
+        syncPages(false);
+        if (!root.isInTouchMode()) {
+            IconView v = viewFor(item);
+            if (v != null) v.requestFocus();
+            else focusCurrentPage();
+        }
+    }
+
+    public boolean folderContains(float x, float y) {
+        return folder != null && folder.contains(x, y);
+    }
+
+    // ---- launching -----------------------------------------------------------------------
+
+    public void launchApp(AppInfo app, View source) {
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (startSafely(i, source)) noteExternalLaunch(app.pkg);
+    }
+
+    public void noteExternalLaunch(String pkg) {
+        lastLaunched = pkg;
+        tasks.noteLaunch(pkg);
+    }
+
+    public boolean startSafely(Intent intent, View source) {
+        try {
+            if (intent.getComponent() == null || !getPackageName().equals(intent.getComponent().getPackageName())) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            startActivity(intent, launchOptions(source));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            toast(R.string.app_not_found);
+            return false;
+        }
+    }
+
+    private void toast(int res) {
+        Toast.makeText(this, res, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Where on screen a launch should appear to grow from. */
+    private Rect sourceRect(View source) {
+        int[] loc = new int[2];
+        source.getLocationOnScreen(loc);
+        Rect r = new Rect();
+        if (source instanceof IconView) {
+            ((IconView) source).iconBounds(r);
+            r.offset(loc[0], loc[1]);
+        } else if (source instanceof FrameView) {
+            r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight() - FrameView.footer());
+        } else {
+            r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight());
+        }
+        return r;
+    }
+
+    private Bundle launchOptions(View source) {
+        if (source == null || !source.isAttachedToWindow()) return null;
+        Rect r = sourceRect(source);
+        if (Priv.canRemoteAnimate(this)) {
+            Bundle b = RemoteAnim.launchOptions(r);
+            if (b != null) return b;
+        }
+        int[] loc = new int[2];
+        source.getLocationOnScreen(loc);
+        return ActivityOptions.makeScaleUpAnimation(source, r.left - loc[0], r.top - loc[1], r.width(), r.height())
+                .toBundle();
+    }
+
+    // ---- active frames -------------------------------------------------------------------
+
+    @Override
+    public void onFramesChanged(List<FrameInfo> frames) {
+        framesPage.bind(frames, started);
+        if (animateReturn && started) {
+            animateReturn = false;
+            final FrameView v = framesPage.viewForTask(-1, lastLaunched);
+            if (v != null) growIntoPlace(v);
+        }
+    }
+
+    /**
+     * Unprivileged stand-in for the minimise animation: the frame of the app just left starts as
+     * large as the page and settles into its slot. The window itself is animated by the system.
+     */
+    private void growIntoPlace(FrameView v) {
+        if (v.getWidth() == 0) return;
+        float s = pager.getWidth() / (float) v.getWidth();
+        v.animate().cancel();
+        v.setPivotX(0);
+        v.setPivotY(0);
+        v.setScaleX(s);
+        v.setScaleY(s);
+        v.setTranslationX(-v.getLeft());
+        v.setTranslationY(-v.getTop());
+        v.setTranslationZ(Ui.u(8));
+        v.setAlpha(0.6f);
+        v.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).alpha(1f).setDuration(330)
+                .setInterpolator(new DecelerateInterpolator(2.2f)).withEndAction(() -> v.setTranslationZ(0)).start();
+    }
+
+    public void openFrame(FrameView v) {
+        FrameInfo f = v.info;
+        Bundle opts = launchOptions(v);
+        lastLaunched = f.pkg;
+        tasks.noteLaunch(f.pkg);
+        if (f.taskId >= 0) {
+            if (Priv.canStartFromRecents(this) && Priv.startFromRecents(f.taskId, opts)) return;
+            try {
+                ((ActivityManager) getSystemService(Context.ACTIVITY_SERVICE)).moveTaskToFront(f.taskId, 0, opts);
+                return;
+            } catch (RuntimeException ignored) {
+                // Fall through to a plain launch.
+            }
+        }
+        Intent i = null;
+        if (f.app != null) {
+            i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(f.app.component);
+        } else {
+            i = getPackageManager().getLaunchIntentForPackage(f.pkg);
+        }
+        if (i == null) {
+            toast(R.string.app_not_found);
+            return;
+        }
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try {
+            startActivity(i, opts);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            toast(R.string.app_not_found);
+        }
+    }
+
+    public void closeFrame(final FrameView v) {
+        final FrameInfo f = v.info;
+        v.animate().scaleX(0.82f).scaleY(0.82f).alpha(0f).setDuration(150)
+                .withEndAction(() -> tasks.close(f)).start();
+    }
+
+    public void showFrames() {
+        closeTransient();
+        if (hubProgress > 0) settleHub(false, true);
+        pager.setCurrent(0, true);
+        if (!root.isInTouchMode()) focusCurrentPage();
+    }
+
+    private void showFramesNow() {
+        pager.setCurrent(0, false);
+        framesPage.scrollToTop();
+    }
+
+    public void focusAfterFramesEmpty() {
+        if (pager.current() == 0 && grids.size() > 0) {
+            pager.setCurrent(1, true);
+            focusCurrentPage();
+        }
+    }
+
+    @Override
+    public Rect prepareHome(int taskId) {
+        closeTransient();
+        if (hubAnimator != null) hubAnimator.cancel();
+        setHubProgress(0f);
+        hubOpen = false;
+        showFramesNow();
+        // The app that is being left becomes the first frame; make room for it straight away.
+        ArrayList<FrameInfo> order = new ArrayList<>(framesPage.frames());
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).taskId == taskId) {
+                order.add(0, order.remove(i));
+                break;
+            }
+        }
+        framesPage.bind(order, true);
+        tasks.refresh();
+        Rect r = new Rect();
+        framesPage.slotOnScreen(0, r);
+        r.bottom -= FrameView.footer();
+        return r;
+    }
+
+    @Override
+    public void homeFinished(final int taskId) {
+        final Runnable reload = () -> {
+            FrameView v = framesPage.viewForTask(taskId, null);
+            if (v != null) tasks.loadThumb(v.info, v::invalidate);
+        };
+        reload.run();
+        // The system stores the new screenshot a moment after the window is gone.
+        App.MAIN.postDelayed(reload, 450);
+        tasks.refresh();
+    }
+
+    // ---- hub -----------------------------------------------------------------------------
+
+    public void setHubProgress(float p) {
+        hubProgress = p;
+        int w = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
+        hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
+        hub.setTranslationX((p - 1f) * w);
+        content.setTranslationX(p * w);
+        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, p));
+        indicator.setPosition(pagerPosition - p);
+        root.invalidate();
+    }
+
+    public void cancelHubAnimation() {
+        if (hubAnimator != null) hubAnimator.cancel();
+    }
+
+    public void openHub(boolean fromKeys) {
+        closeTransient();
+        settleHub(true, fromKeys);
+    }
+
+    public void closeHub(boolean fromKeys) {
+        settleHub(false, fromKeys);
+    }
+
+    public void settleHub(final boolean open, final boolean fromKeys) {
+        if (hubAnimator != null) hubAnimator.cancel();
+        float target = open ? 1f : 0f;
+        if (hubProgress == target) {
+            finishHub(open, fromKeys);
+            return;
+        }
+        ValueAnimator va = ValueAnimator.ofFloat(hubProgress, target);
+        va.setDuration(Math.max(90, Math.round(260 * Math.abs(target - hubProgress))));
+        va.setInterpolator(new DecelerateInterpolator(1.8f));
+        va.addUpdateListener(a -> setHubProgress((float) a.getAnimatedValue()));
+        va.addListener(new AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                hubAnimator = null;
+                if (!cancelled) finishHub(open, fromKeys);
+            }
+        });
+        hubAnimator = va;
+        va.start();
+    }
+
+    private void finishHub(boolean open, boolean fromKeys) {
+        boolean was = hubOpen;
+        hubOpen = open;
+        if (open) {
+            hub.onShown(fromKeys);
+        } else if (was || hub.hasFocus()) {
+            hub.onHidden();
+            if (!root.isInTouchMode() || fromKeys) focusCurrentPage();
+        }
+    }
+
+    public void openHubItem(HubItem it) {
+        openHub(true);
+        hub.show(it);
+    }
+
+    // ---- search --------------------------------------------------------------------------
+
+    public void openSearch(String initial) {
+        if (search == null) {
+            closeTransient();
+            search = new SearchOverlay(this);
+            root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            search.setAlpha(0f);
+            search.animate().alpha(1f).setDuration(120).start();
+        }
+        search.open(initial);
+        if (getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_QWERTY) {
+            showKeyboard(search.field());
+        }
+    }
+
+    public void closeSearch() {
+        if (search == null) return;
+        final SearchOverlay s = search;
+        search = null;
+        armedKey = 0;
+        hideKeyboard(s);
+        s.animate().alpha(0f).setDuration(110).withEndAction(() -> root.removeView(s)).start();
+        if (!root.isInTouchMode()) focusCurrentPage();
+    }
+
+    public void showKeyboard(View v) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        v.post(() -> imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT));
+    }
+
+    public void hideKeyboard(View v) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+    }
+
+    // ---- dock, indicator, pager ----------------------------------------------------------
+
+    @Override
+    public void onDockAction(String action, View source) {
+        Shortcuts.run(this, action);
+    }
+
+    @Override
+    public void onDockConfigure(final int which) {
+        Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
+                action -> {
+                    Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
+                    dock.refresh();
+                });
+    }
+
+    @Override
+    public void onIndicatorTap(int position) {
+        if (position < 0) openHub(false);
+        else {
+            if (hubProgress > 0) settleHub(false, false);
+            pager.setCurrent(position, true);
+        }
+    }
+
+    @Override
+    public void onPagerScroll(float position) {
+        pagerPosition = position;
+        indicator.setPosition(position - hubProgress);
+    }
+
+    @Override
+    public void onPageSelected(int page) {
+        View focus = getCurrentFocus();
+        if (focus != null && !root.isInTouchMode() && isInside(focus, pager) && !isInside(focus, pager.currentView())) {
+            focusCurrentPage();
+        }
+    }
+
+    private static boolean isInside(View v, View ancestor) {
+        for (Object p = v; p instanceof View; p = ((View) p).getParent()) {
+            if (p == ancestor) return true;
+        }
+        return false;
+    }
+
+    public void onSwipeDown() {
+        Priv.expandStatusBar(this, Prefs.bool(this, Prefs.SWIPE_DOWN_PANEL, false));
+    }
+
+    // ---- focus (trackpad) ----------------------------------------------------------------
+
+    public void focusCurrentPage() {
+        View page = pager.currentView();
+        View target = null;
+        if (page == framesPage) target = framesPage.firstFrame();
+        else if (page instanceof GridPage) target = ((GridPage) page).viewAt(0);
+        if (target == null) target = dock.button(Dock.LEFT);
+        target.requestFocus();
+    }
+
+    /** Trackpad moved past the left or right edge of a page of apps. */
+    public View focusFromPageEdge(GridPage page, int row, int dir, View focused) {
+        int idx = grids.indexOf(page);
+        if (dir < 0) {
+            if (idx <= 0) {
+                View f = framesPage.firstFrame();
+                if (f == null) {
+                    openHub(true);
+                    return focused;
+                }
+                pager.setCurrent(0, true);
+                return f;
+            }
+            pager.setCurrent(idx, true);
+            View v = grids.get(idx - 1).entryFocus(row, -1);
+            return v != null ? v : focused;
+        }
+        if (idx + 1 >= grids.size()) return focused;
+        pager.setCurrent(idx + 2, true);
+        View v = grids.get(idx + 1).entryFocus(row, 1);
+        return v != null ? v : focused;
+    }
+
+    public View focusFromFramesEdge(View focused) {
+        if (grids.isEmpty()) return focused;
+        View v = grids.get(0).entryFocus(0, 1);
+        if (v == null) return focused;
+        pager.setCurrent(1, true);
+        return v;
+    }
+
+    public View focusDock(int col, int ofCols, View focused) {
+        return dock.button(col * 2 < ofCols ? Dock.LEFT : Dock.RIGHT);
+    }
+
+    /** Trackpad moved up from a dock key. */
+    public View focusFromDock(int which, View focused) {
+        View page = pager.currentView();
+        if (page == framesPage) {
+            View f = framesPage.firstFrame();
+            return f != null ? f : focused;
+        }
+        if (page instanceof GridPage) {
+            GridPage g = (GridPage) page;
+            int n = g.getChildCount();
+            if (n == 0) return focused;
+            int lastRow = ((n - 1) / g.cols()) * g.cols();
+            int col = which == Dock.LEFT ? 0 : g.cols() - 1;
+            return g.getChildAt(Math.min(n - 1, lastRow + col));
+        }
+        return focused;
+    }
+
+    // ---- keys ----------------------------------------------------------------------------
+
+    private static boolean isTypingKey(KeyEvent e) {
+        if (e.isCtrlPressed() || e.isMetaPressed()) return false;
+        int code = e.getKeyCode();
+        if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_TAB
+                || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            return false;
+        }
+        int ch = e.getUnicodeChar();
+        return ch > ' ' && (Character.isLetterOrDigit(ch) || ch == '+' || ch == '*' || ch == '#' || ch == '@');
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (SideMenu.current() != null) return super.dispatchKeyEvent(e);
+
+        if (search != null) {
+            if (code == armedKey && armedKey != 0) {
+                if (!down) {
+                    armedKey = 0;
+                } else if (e.getRepeatCount() > 0) {
+                    // Holding the first typed key runs that key's shortcut instead of searching.
+                    if (search.query().length() == 1
+                            && e.getEventTime() - e.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
+                        String action = Shortcuts.forKey(this, armedChar);
+                        if (action != null) {
+                            armedKey = 0;
+                            closeSearch();
+                            Shortcuts.run(this, action);
+                        }
+                    }
+                    return true;
+                }
+            }
+            if (code == KeyEvent.KEYCODE_ESCAPE) {
+                if (!down) closeSearch();
+                return true;
+            }
+            // Keys typed right after the first one arrive before the field is laid out, and the
+            // view tree drops keys for views without bounds: hand those to the field directly.
+            if (down && (!search.fieldFocused() || !search.field().isLaidOut())
+                    && (isTypingKey(e) || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_SPACE)) {
+                search.type(e);
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
+        if (folder != null) return super.dispatchKeyEvent(e);
+
+        if (hubOpen) {
+            if (code == KeyEvent.KEYCODE_ESCAPE) {
+                if (!down) onBackPressed();
+                return true;
+            }
+            if (down && hub.onShortcut(code, e)) return true;
+            return super.dispatchKeyEvent(e);
+        }
+
+        if (down) {
+            View focus = getCurrentFocus();
+            if (editMode && focus instanceof IconView && ((IconView) focus).isPicked()
+                    && moveWithKeys((IconView) focus, code)) {
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_ESCAPE && editMode) {
+                setEditMode(false);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_MENU) {
+                if (focus instanceof IconView) showIconMenu((IconView) focus);
+                else showHomeMenu();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_SPACE && !(focus instanceof EditText)) {
+                pager.setCurrent(pager.current() + (e.isShiftPressed() ? -1 : 1), true);
+                if (!root.isInTouchMode()) focusCurrentPage();
+                return true;
+            }
+            if (isTypingKey(e) && e.getRepeatCount() == 0 && !editMode && !(focus instanceof EditText)) {
+                char ch = (char) e.getUnicodeChar();
+                if (!Prefs.bool(this, Prefs.TYPE_TO_SEARCH, true)) {
+                    String action = Shortcuts.forKey(this, ch);
+                    if (action != null) {
+                        Shortcuts.run(this, action);
+                        return true;
+                    }
+                }
+                armedKey = code;
+                armedChar = ch;
+                openSearch(String.valueOf(ch));
+                return true;
+            }
+        } else if (code == KeyEvent.KEYCODE_MENU) {
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+}

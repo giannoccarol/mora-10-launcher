@@ -7,7 +7,7 @@
 # systems signed with that same test key: it is a development aid, not a way to gain rights on a
 # real device. A ROM signs the launcher with its own platform key when it builds it.
 #
-#   tools/sign-platform.sh            writes local/ten-platform.apk
+#   tools/sign-platform.sh            writes local/mora-platform.apk
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,5 +21,5 @@ for f in platform.pk8 platform.x509.pem; do
 done
 APKSIGNER="$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -1)apksigner"
 "$APKSIGNER" sign --key "$KEYS/platform.pk8" --cert "$KEYS/platform.x509.pem" \
-  --out "$ROOT/local/ten-platform.apk" "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
-echo "$ROOT/local/ten-platform.apk"
+  --out "$ROOT/local/mora-platform.apk" "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+echo "$ROOT/local/mora-platform.apk"

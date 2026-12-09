@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.giannoccarol.ten">
+    package="io.github.giannoccarol.mora10">
 
     <!-- Normal permissions: every install has these. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />

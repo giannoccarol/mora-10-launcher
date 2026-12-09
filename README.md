@@ -1,9 +1,30 @@
-# Ten Launcher
+<p align="center">
+  <img src="docs/icon.svg" width="132" alt="Mora 10 Launcher icon: a berry made of keyboard keys with two leaves and the number ten">
+</p>
 
-An unofficial home screen for Android in the style of BlackBerry 10: Active Frames, the Hub with
-peek and direct replies, type-to-search with instant actions, and full keyboard and trackpad
-control. It is written for the BlackBerry Classic (Q20) running Android 11, with its square
-720×720 screen and physical keyboard, and scales to other screens.
+<h1 align="center">Mora 10 Launcher</h1>
+
+<p align="center">
+  An unofficial home screen for Android in the style of BlackBerry 10.<br>
+  Active Frames, the Hub with peek and direct replies, type-to-search, and a keyboard you can live on.
+</p>
+
+<p align="center">
+  <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-0C9FE0">
+  <img alt="Android 11" src="https://img.shields.io/badge/Android-11%20(API%2030)-2A2F3D">
+  <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-under%201%20MB-2A2F3D">
+  <img alt="No Google services needed" src="https://img.shields.io/badge/Google%20services-not%20needed-2A2F3D">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="270" alt="Home with pages of apps and a folder">
+  <img src="docs/screenshots/frames.png" width="270" alt="Open apps as Active Frames">
+  <img src="docs/screenshots/hub.png" width="270" alt="The Hub">
+</p>
+
+Mora 10 Launcher is written for the BlackBerry Classic (Q20) running Android 11, with its square
+720×720 screen, physical keyboard and trackpad. It scales to other screens, runs as an ordinary
+app, and does more when a ROM ships it as a system app.
 
 > **Not affiliated with BlackBerry.** This is an independent, non-commercial project. It is not
 > made, endorsed or supported by BlackBerry Limited. "BlackBerry" and "BlackBerry 10" are
@@ -11,80 +32,127 @@ control. It is written for the BlackBerry Classic (Q20) running Android 11, with
 > modelled on. All code, icons and the bundled wallpaper are original work; no BlackBerry asset
 > (icon, wallpaper, sound, logo or typeface) is included.
 
-| Apps | Active Frames | Hub |
-|---|---|---|
-| ![Home with pages of apps and a folder](docs/screenshots/home.png) | ![Open apps as Active Frames](docs/screenshots/frames.png) | ![The Hub](docs/screenshots/hub.png) |
+## Contents
 
-| Reply from the Hub | Peek | Type to search |
-|---|---|---|
-| ![A conversation with a reply field](docs/screenshots/hub-conversation.png) | ![Peeking at the Hub while dragging](docs/screenshots/peek.png) | ![Instant action from the keyboard](docs/screenshots/search-action.png) |
-
-An app shrinking into its frame when the user goes home (privileged mode, recorded on the
-Android 11 emulator):
-
-![An app window shrinking into its Active Frame](docs/screenshots/minimise.gif)
+- [What it does](#what-it-does)
+- [Keyboard and trackpad](#keyboard-and-trackpad)
+- [Two modes](#two-modes)
+- [Status](#status)
+- [Build and try](#build-and-try)
+- [In a ROM](#in-a-rom)
+- [Source layout](#source-layout)
+- [Credits](#credits)
+- [Licence](#licence)
 
 ## What it does
 
-**Home.** From left to right: the Hub, the Active Frames, then pages of apps (5×3 by default;
-columns and rows are settings). Icons can be moved by dragging, carried to another page at the
-screen edge, and dropped on one another to make folders; folders can be renamed in place. The
-bottom row sits on the wallpaper: a shortcut in each corner (phone and camera out of the box,
-both configurable by holding them) and, between them, the page indicator.
+### Home
 
-**Active Frames.** Open apps appear as large tiles, newest first, two columns, up to eight. A tap
-resumes the app, the cross closes it. Going home from an app lands on its frame.
+From left to right: the Hub, the Active Frames, then pages of apps.
 
-**Hub.** Every message and notification in one list, grouped by day, kept after it leaves the
-status bar, with read and unread state. Accounts on the left narrow the list: all, unread,
-notifications, text messages, calls, and one account for each messaging, mail or social app that
-has written to the Hub. Opening an entry shows the conversation so far, the notification's own
-actions and a field to answer; the reply is sent by the app itself through the reply action it
-attaches to its notifications. Dragging the Hub in from the left edge shows a strip of unread
-counts first, as BB10's peek does. Light or dark follows the system theme.
+- **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
+  Columns and rows are settings.
+- **Folders**: drop one icon on another. The name is edited in place.
+- **Moving icons**: hold an icon and drag; hold it at the screen edge to carry it to another page.
+- **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
+  indicator between them. The corners are the phone and the camera out of the box; hold one to
+  make it any app, action or number.
+- **Unread counts** on icons, taken from the Hub.
 
-**Search.** Typing on the home starts a search over apps, contacts, system settings and Hub
-entries. Lines such as `call anna`, `text marco running late`, `email …`, `timer 5`,
-`alarm 7:30`, `map …`, `note …` or a phone number become instant actions; the Italian verbs
-(`chiama`, `messaggio`, `sveglia`, `mappa`, `nota`, `cerca`) work too.
+### Active Frames
 
-**Keyboard and trackpad.** Everything can be reached with the D-pad focus.
+Open apps as large tiles, newest first, two columns, up to eight. A tap resumes the app, the
+cross closes it. Going home from an app lands on its frame.
+
+<p align="center">
+  <img src="docs/screenshots/minimise.gif" width="300" alt="An app window shrinking into its Active Frame">
+</p>
+<p align="center"><sub>An app shrinking into its frame (system mode, recorded on the Android 11 emulator).</sub></p>
+
+### Hub
+
+<p align="center">
+  <img src="docs/screenshots/hub-conversation.png" width="270" alt="A conversation with a reply field">
+  <img src="docs/screenshots/hub-accounts.png" width="270" alt="Hub accounts">
+  <img src="docs/screenshots/peek.png" width="270" alt="Peeking at the Hub while dragging">
+</p>
+
+- **One list** for every message and notification, grouped by day. Entries stay after they leave
+  the status bar, with read and unread state.
+- **Accounts** narrow the list: all, unread, notifications, text messages, calls, and one account
+  for each messaging, mail or social app that has written to the Hub.
+- **Reply without leaving.** Opening an entry shows the conversation so far, the notification's
+  own actions and a field to answer. The app itself sends the reply, through the reply action it
+  attaches to its notifications.
+- **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
+  to stay on the home, keep going to open the Hub.
+- **Instant delete** at the right end of every row.
+- **Light or dark** follows the system theme.
+
+### Search
+
+<p align="center">
+  <img src="docs/screenshots/search-action.png" width="270" alt="Instant action from the keyboard">
+  <img src="docs/screenshots/folder.png" width="270" alt="An open folder">
+</p>
+
+Typing on the home starts a search over apps, contacts, system settings and Hub entries. Some
+lines become instant actions:
+
+| Type | Does |
+|---|---|
+| `call anna` or a phone number | calls, or opens the dialler |
+| `text marco running late` | new message to Marco with that text |
+| `email giulia` | new mail |
+| `timer 5` · `alarm 7:30` | sets them |
+| `map trieste` · `note buy milk` · `web …` | map, note, web search |
+
+The Italian verbs work too: `chiama`, `messaggio`, `sveglia`, `mappa`, `nota`, `cerca`.
+
+## Keyboard and trackpad
+
+Everything can be reached with the D-pad focus; Enter (the trackpad click) opens.
 
 | Where | Keys |
 |---|---|
-| Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon · Enter on an icon held: same menu |
-| Moving icons | Menu → Move, then arrows move the icon and Enter drops it |
+| Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon |
+| Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
 | Active Frames | Enter: resume · Del: close |
 | Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · Del delete · Menu: actions |
 | Conversation | Enter: send · Shift+Enter: new line |
 
-Every letter can be bound to an app, a launcher action or a number to dial (defaults: M Hub,
+Every letter can be bound to an app, a launcher action or a number to dial. The defaults: M Hub,
 S search, F frames, P phone, T text messages, C compose, A contacts, B browser, L calendar,
-U calculator, R clock, O settings). "Typing on the home" can be switched from search to
-shortcuts, as on the BB10 keyboard phones.
+U calculator, R clock, O settings. "Typing on the home" can be switched from search to shortcuts,
+as on the BB10 keyboard phones.
 
 ## Two modes
 
-Android does not let an ordinary app see or control other apps' windows, so the same APK works in
-two ways and decides by the permissions it actually holds.
+Android does not let an ordinary app see or control other apps' windows. The same APK therefore
+works in two ways and decides by the permissions it actually holds.
 
-| | Installed as a normal app | Built into a ROM (platform-signed priv-app) |
+| | Installed as a normal app | Built into a ROM (platform-signed system app) |
 |---|---|---|
 | Active Frames list | apps opened from the launcher, plus recently used apps once "usage access" is granted | the system's real list of open apps |
 | Frame picture | the app's icon on a colour taken from it, and its newest Hub line | the app's last screenshot |
 | Closing a frame | forgets it and stops the app's background processes | closes the task |
 | Animations | system scale-up from the icon or frame; the frame settles into place on return | the app's own window shrinks into its frame and grows out of it |
-| Hub, search, keyboard | the same in both | the same in both |
+| Hub, search, keyboard | the same | the same |
 
-[docs/rom-integration.md](docs/rom-integration.md) lists the permissions, the `privapp-permissions`
-file and how to make the launcher the default home in a LineageOS 18.1 tree.
+<p align="center">
+  <img src="docs/screenshots/frames-unprivileged.png" width="270" alt="Active Frames as a normal app: icons instead of screenshots">
+</p>
+<p align="center"><sub>Active Frames when installed as a normal app.</sub></p>
 
 ## Status
 
-Verified on the Android 11 emulator (AOSP image `RSR1.210722.013.A2`, 720×720 at 240 dpi,
-hardware keyboard and D-pad), in both modes: pages, folders by drag, edit mode, the configurable
-corner shortcuts, Active Frames with opening and closing, the window animations, the Hub with
-accounts, peek, instant delete, a reply reaching a test chat app, search and instant actions.
+Version 0.1.0. Verified on the Android 11 emulator (AOSP image `RSR1.210722.013.A2`, 720×720 at
+240 dpi, hardware keyboard and D-pad), in both modes:
+
+- pages, folders by drag, edit mode, the configurable corner shortcuts
+- Active Frames with opening and closing, and the window animations
+- the Hub with accounts, peek and instant delete; a reply reaching a test chat app
+- search and instant actions; D-pad focus and the Menu key
 
 Not done or not verified yet:
 
@@ -96,26 +164,26 @@ Not done or not verified yet:
   attachments view, no Priority Hub and no calendar peek.
 - **Frames show screenshots, not live covers.** BB10 apps drew their own frame content; Android
   apps cannot.
-- **No bezel gesture.** "Minimise" is the Home key (the ROM maps the end-call key to it).
-- Dragging icons to reorder them *inside* a folder is not there (dragging out is; so is "remove
-  from folder" in the menu). No widgets, no app shortcuts, no work-profile apps.
+- **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
+- Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
+  "Remove from folder" in the menu). No widgets, no app shortcuts, no work-profile apps.
 - The settings screen is always dark; only the Hub follows the system theme.
 - Only Android 11 (API 30) is supported for now.
 
-## Build
+## Build and try
 
-Requirements: JDK 17, the Android SDK with platform 30 and build-tools. Create `local.properties`
-with `sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME`.
+Requirements: JDK 17 and the Android SDK with platform 30 and build-tools. Create
+`local.properties` with `sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME`.
 
 ```bash
 ./gradlew :app:assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (under 1 MB; framework APIs
-only, no support library).
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It uses framework APIs only:
+no support library, no Kotlin runtime.
 
 To try it on a 720×720 emulator without touching any phone attached to the computer (the script
-uses its own adb server on another port with USB scanning off):
+runs its own adb server on another port, with USB scanning off):
 
 ```bash
 tools/emu.sh create
@@ -132,12 +200,32 @@ tools/emu.sh adb install -r app/build/outputs/apk/debug/app-debug.apk
 `testapp/` is a small chat simulator for exercising the Hub: it posts conversation notifications
 with a reply action and records the replies it receives.
 
-To build inside an Android 11 tree, see [docs/rom-integration.md](docs/rom-integration.md).
+### On a phone, as a normal app
 
-## Layout of the source
+Install the APK, then:
+
+1. choose it as the home app (Settings → Apps → Default apps → Home app);
+2. give the Hub notification access: open the Hub and touch "Allow access". On Android 13 and
+   later the system first asks to allow "restricted settings" for apps installed from a file
+   (App info → ⋮ → Allow restricted settings);
+3. optional: usage access, so Active Frames also show apps opened from elsewhere, and contacts,
+   for the search. Both are under Launcher settings.
+
+Phones with gesture navigation keep the screen edges for "back": the Hub can be pulled in from
+the middle of the left edge, by swiping right on Active Frames, or with the mark in the page
+indicator. Only Android 11 has been tested; later versions and vendor skins have not.
+
+## In a ROM
+
+[docs/rom-integration.md](docs/rom-integration.md) explains how to build the launcher inside an
+Android 11 (LineageOS 18.1) tree: the `Android.bp` module, the permissions and their
+`privapp-permissions` file, how to make it the default home, and how to give the Hub notification
+access from the first boot.
+
+## Source layout
 
 ```text
-app/src/main/java/io/github/giannoccarol/ten/
+app/src/main/java/io/github/giannoccarol/mora10/
   HomeActivity, HomeRoot, Pager, Dock, PageIndicator, SideMenu   the home screen and its gestures
   apps/       app list, saved layout, grid pages, icons, folders, dragging
   frames/     Active Frames and where they come from (TaskSource)
@@ -149,8 +237,11 @@ hiddenapi/    compile-only declarations of the non-SDK classes used by priv/
 rom/          priv-app allowlist, optional default permissions, overlay example
 testapp/      chat simulator for development
 tools/        emulator helper, test-key signing, string table (English and Italian)
+docs/         ROM integration guide, icon, screenshots
 Android.bp    ROM build
 ```
+
+The interface is in English and Italian. Both come from one table in `tools/strings.py`.
 
 ## Credits
 
@@ -159,12 +250,12 @@ Android.bp    ROM build
   [adobe-fonts/source-sans](https://github.com/adobe-fonts/source-sans), SIL Open Font License 1.1
   ([licenses/SourceSans3-OFL.md](licenses/SourceSans3-OFL.md)). The three font files are shipped
   unmodified.
-- **Android Open Source Project.** The privileged window animations use the platform's remote
+- **Android Open Source Project.** The system-mode window animations use the platform's remote
   app-transition mechanism in the way AOSP's own launcher does
   ([Launcher3](https://android.googlesource.com/platform/packages/apps/Launcher3/), branch
-  `android11-release`, `QuickstepAppTransitionManagerImpl`); the layer offset used to lift the
-  moving window is the value from that file. The code here was written for this project. The
-  emulator test key fetched by `tools/sign-platform.sh` is the public AOSP test platform key from
+  `android11-release`); the layer offset that lifts the moving window is the one Launcher3 uses.
+  The code here was written for this project. The emulator test key fetched by
+  `tools/sign-platform.sh` is the public AOSP test platform key from
   [platform/build](https://android.googlesource.com/platform/build/+/refs/tags/android-11.0.0_r48/target/product/security/).
 - **Gradle wrapper** (`gradlew`, `gradle/wrapper/`): Gradle, Apache License 2.0.
 - The interaction model is that of BlackBerry 10 by BlackBerry Limited (see the notice at the top).
@@ -175,4 +266,5 @@ which is used here: [wayneneko/android_packages_apps_BB10Launcher](https://githu
 
 ## Licence
 
-Apache License 2.0, see [LICENSE](LICENSE). The bundled typeface has its own licence (above).
+Apache License 2.0, see [LICENSE](LICENSE). The bundled typeface has its own licence (see Credits).
+The icon and the wallpaper are original artwork released with the project under the same licence.

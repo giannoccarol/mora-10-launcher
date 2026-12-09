@@ -1,0 +1,393 @@
+/*
+ * Copyright 2026 Lorenzo Giannoccaro
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.giannoccarol.mora10.apps;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Ui;
+
+import java.util.ArrayList;
+
+/** One cell of the home grid: an app icon or a folder, with its label, badge and focus highlight. */
+public final class IconView extends View {
+    /** The layout entry shown here; null for an app listed inside a folder. */
+    public Layout.Item item;
+    /** The app, or null for a folder. */
+    public AppInfo app;
+    /** Set when this icon is shown inside the folder overlay. */
+    public Layout.Item parentFolder;
+
+    private final HomeActivity home;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Path scratch = new Path();
+    private final RectF rect = new RectF();
+    private final Rect src = new Rect();
+    private final ArrayList<Bitmap> mini = new ArrayList<>();
+    private String label = "";
+    private String line1 = "";
+    private String line2 = "";
+    private int shownWidth = -1;
+    private int badge;
+    private boolean edit;
+    private boolean picked;
+    private boolean dropTarget;
+    private boolean hole;
+
+    private float downX;
+    private float downY;
+    private boolean tracking;
+    private boolean longFired;
+    private final int slop;
+    private final long phase = (long) (Math.random() * 600);
+
+    private final Runnable longPress = new Runnable() {
+        @Override
+        public void run() {
+            if (!tracking) return;
+            longFired = true;
+            setPressed(false);
+            home.onIconLongPress(IconView.this);
+        }
+    };
+
+    public IconView(Context context) {
+        super(context);
+        home = (HomeActivity) context;
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        setFocusable(true);
+        text.setTypeface(Ui.regular);
+        text.setTextSize(Ui.uf(22));
+        text.setColor(Ui.TEXT);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setShadowLayer(Ui.uf(4), 0, Ui.uf(1.5f), 0xE6000000);
+    }
+
+    public void bindApp(AppInfo info) {
+        app = info;
+        label = info == null ? "" : info.label;
+        shownWidth = -1;
+        mini.clear();
+        setContentDescription(label);
+        invalidate();
+    }
+
+    public void bindFolder(Layout.Item folder, AppModel model) {
+        app = null;
+        label = folder.title == null ? "" : folder.title;
+        shownWidth = -1;
+        mini.clear();
+        for (String key : folder.apps) {
+            AppInfo a = model.get(key);
+            if (a != null && a.icon != null) mini.add(a.icon);
+            if (mini.size() == 4) break;
+        }
+        setContentDescription(label);
+        invalidate();
+    }
+
+    public void setBadge(int count) {
+        if (badge != count) {
+            badge = count;
+            invalidate();
+        }
+    }
+
+    public void setEdit(boolean on) {
+        if (edit != on) {
+            edit = on;
+            if (!on) picked = false;
+            invalidate();
+        }
+    }
+
+    public void setPicked(boolean on) {
+        picked = on;
+        invalidate();
+    }
+
+    public boolean isPicked() {
+        return picked;
+    }
+
+    public void setDropTarget(boolean on) {
+        if (dropTarget != on) {
+            dropTarget = on;
+            invalidate();
+        }
+    }
+
+    /** While this icon is being dragged its cell is kept but drawn empty. */
+    public void setHole(boolean on) {
+        hole = on;
+        invalidate();
+    }
+
+    public boolean deletable() {
+        return app != null && !app.system;
+    }
+
+    /** Side of the icon artwork: as large as the cell allows, never larger than the rendered bitmap. */
+    private int artSize() {
+        int w = getWidth() > 0 ? getWidth() : Ui.u(144);
+        return Math.min(AppModel.iconSize(), Math.round(w * 0.62f));
+    }
+
+    /** Area of the icon artwork inside this view. */
+    public void iconBounds(Rect out) {
+        int s = artSize();
+        int left = (getWidth() - s) / 2;
+        int top = iconTop();
+        out.set(left, top, left + s, top + s);
+    }
+
+    private int iconTop() {
+        // Room is kept for two lines of name, so icons line up whatever the names are.
+        int content = artSize() + Ui.u(8) + 2 * Ui.u(26);
+        return Math.max(Ui.u(6), (getHeight() - content) / 2);
+    }
+
+    /** Splits the name over two lines at a space or a slash; what does not fit is cut with an ellipsis. */
+    private void layoutLabel(int w) {
+        float max = w - Ui.u(10);
+        line2 = "";
+        if (text.measureText(label) <= max) {
+            line1 = label;
+            return;
+        }
+        int cut = -1;
+        for (int i = 1; i < label.length() - 1; i++) {
+            char ch = label.charAt(i);
+            if (ch != ' ' && ch != '/' && ch != '-') continue;
+            int end = ch == ' ' ? i : i + 1;
+            if (text.measureText(label, 0, end) <= max) cut = i;
+        }
+        if (cut < 0) {
+            line1 = TextUtils.ellipsize(label, text, max, TextUtils.TruncateAt.END).toString();
+            return;
+        }
+        boolean space = label.charAt(cut) == ' ';
+        line1 = label.substring(0, space ? cut : cut + 1);
+        line2 = TextUtils.ellipsize(label.substring(cut + 1).trim(), text, max, TextUtils.TruncateAt.END).toString();
+    }
+
+    /** Renders the icon alone, for the drag ghost and launch animations. */
+    public Bitmap snapshot() {
+        int s = artSize();
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        drawArt(c, 0, 0, s);
+        return b;
+    }
+
+    private void drawArt(Canvas c, float left, float top, int s) {
+        if (app != null) {
+            if (app.icon != null) {
+                src.set(0, 0, app.icon.getWidth(), app.icon.getHeight());
+                rect.set(left, top, left + s, top + s);
+                c.drawBitmap(app.icon, src, rect, paint);
+            }
+            return;
+        }
+        // Folder: a flat tile holding up to four small icons.
+        rect.set(left, top, left + s, top + s);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xD9262626);
+        c.drawRoundRect(rect, s * 0.17f, s * 0.17f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Ui.uf(2));
+        paint.setColor(0x33FFFFFF);
+        c.drawRoundRect(rect, s * 0.17f, s * 0.17f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFFFFF);
+        float pad = s * 0.12f;
+        float gap = s * 0.06f;
+        float m = (s - 2 * pad - gap) / 2f;
+        for (int i = 0; i < mini.size(); i++) {
+            Bitmap b = mini.get(i);
+            float x = left + pad + (i % 2) * (m + gap);
+            float y = top + pad + (i / 2) * (m + gap);
+            src.set(0, 0, b.getWidth(), b.getHeight());
+            rect.set(x, y, x + m, y + m);
+            c.drawBitmap(b, src, rect, paint);
+        }
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        int w = getWidth();
+        int h = getHeight();
+        int s = artSize();
+        float left = (w - s) / 2f;
+        float top = iconTop();
+
+        boolean active = isFocused() || isPressed() || picked;
+        if (active || dropTarget) {
+            float in = Ui.uf(5);
+            rect.set(in, in, w - in, h - in);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(Ui.ACCENT, picked ? 0.55f : dropTarget ? 0.30f : 0.36f));
+            c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Ui.uf(3));
+            paint.setColor(Ui.ACCENT);
+            c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+        if (hole) return;
+
+        float pulse = 1f;
+        if (edit) {
+            double t = ((SystemClock.uptimeMillis() + phase) % 900) / 900.0;
+            pulse = 0.955f + 0.045f * (float) Math.cos(t * 2 * Math.PI);
+            postInvalidateOnAnimation();
+        }
+        c.save();
+        c.scale(pulse, pulse, w / 2f, top + s / 2f);
+        paint.setColor(0xFFFFFFFF);
+        drawArt(c, left, top, s);
+        c.restore();
+
+        if (shownWidth != w) {
+            layoutLabel(w);
+            shownWidth = w;
+        }
+        float base = top + s + Ui.uf(8) + Ui.uf(20);
+        c.drawText(line1, w / 2f, base, text);
+        if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
+
+        if (badge > 0 && !edit) {
+            float r = Ui.uf(17);
+            float cx = left + s - Ui.uf(6);
+            float cy = top + Ui.uf(8);
+            paint.setColor(Ui.DANGER);
+            c.drawCircle(cx, cy, r, paint);
+            Paint.Align old = text.getTextAlign();
+            float size = text.getTextSize();
+            text.setTextSize(Ui.uf(20));
+            text.setTypeface(Ui.semibold);
+            text.clearShadowLayer();
+            c.drawText(badge > 99 ? "99+" : String.valueOf(badge), cx, cy + Ui.uf(7), text);
+            text.setTextSize(size);
+            text.setTypeface(Ui.regular);
+            text.setTextAlign(old);
+            text.setShadowLayer(Ui.uf(4), 0, Ui.uf(1.5f), 0xE6000000);
+        }
+        if (edit && deletable()) {
+            float r = Ui.uf(18);
+            float cx = left + Ui.uf(6);
+            float cy = top + Ui.uf(8);
+            paint.setColor(0xF0181818);
+            c.drawCircle(cx, cy, r, paint);
+            paint.setColor(Ui.TEXT);
+            Glyph.draw(c, Glyph.TRASH, cx - r * 0.62f, cy - r * 0.62f, r * 1.24f, paint, 2.2f, scratch);
+        }
+    }
+
+    private boolean onDeleteBadge(float x, float y) {
+        if (!edit || !deletable()) return false;
+        float left = (getWidth() - artSize()) / 2f;
+        float cx = left + Ui.uf(6);
+        float cy = iconTop() + Ui.uf(8);
+        float r = Ui.uf(30);
+        return Math.abs(x - cx) < r && Math.abs(y - cy) < r;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downY = e.getY();
+                tracking = true;
+                longFired = false;
+                setPressed(true);
+                App.MAIN.postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (tracking && !longFired
+                        && (Math.abs(e.getX() - downX) > slop || Math.abs(e.getY() - downY) > slop)) {
+                    App.MAIN.removeCallbacks(longPress);
+                    setPressed(false);
+                    if (edit) {
+                        // In edit mode an icon follows the finger straight away.
+                        longFired = true;
+                        home.onIconLongPress(this);
+                    } else {
+                        tracking = false;
+                    }
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                App.MAIN.removeCallbacks(longPress);
+                setPressed(false);
+                if (tracking && !longFired) {
+                    if (onDeleteBadge(e.getX(), e.getY())) home.onIconDelete(this);
+                    else performClick();
+                }
+                tracking = false;
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                App.MAIN.removeCallbacks(longPress);
+                setPressed(false);
+                tracking = false;
+                return true;
+            default:
+                return super.onTouchEvent(e);
+        }
+    }
+
+    @Override
+    public boolean performClick() {
+        super.performClick();
+        home.onIconClick(this);
+        return true;
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) && event.isTracking() && !event.isCanceled()) {
+            performClick();
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            event.startTracking();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            home.showIconMenu(this);
+            return true;
+        }
+        return super.onKeyLongPress(keyCode, event);
+    }
+}

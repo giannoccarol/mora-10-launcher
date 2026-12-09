@@ -1,0 +1,238 @@
+/*
+ * Copyright 2026 Lorenzo Giannoccaro
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.giannoccarol.mora10;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.LinearLayout;
+
+import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.settings.Shortcuts;
+
+/**
+ * The bottom row of the home, drawn straight on the wallpaper: a shortcut in each corner and the
+ * page indicator between them. Both shortcuts can be changed (hold one, or use the settings); out
+ * of the box they are the phone and the camera.
+ */
+public final class Dock extends LinearLayout {
+    public static final int LEFT = 0;
+    public static final int RIGHT = 1;
+    public static final String PREF_LEFT = "dock_left";
+    public static final String PREF_RIGHT = "dock_right";
+    public static final String DEFAULT_LEFT = "act:phone";
+    public static final String DEFAULT_RIGHT = "act:camera";
+
+    public interface Listener {
+        void onDockAction(String action, View source);
+
+        void onDockConfigure(int which);
+    }
+
+    private final Button[] buttons = new Button[2];
+    private final PageIndicator indicator;
+
+    public Dock(Context context, final Listener listener) {
+        super(context);
+        setOrientation(HORIZONTAL);
+        setGravity(Gravity.CENTER_VERTICAL);
+        indicator = new PageIndicator(context);
+        for (int i = 0; i < 2; i++) {
+            final int which = i;
+            final Button b = new Button(context, Glyph.PHONE).wallpaper();
+            b.setOnClickListener(v -> listener.onDockAction(b.action, v));
+            b.setOnLongClickListener(v -> {
+                listener.onDockConfigure(which);
+                return true;
+            });
+            buttons[i] = b;
+        }
+        addView(buttons[LEFT], new LayoutParams(Ui.u(150), LayoutParams.MATCH_PARENT));
+        addView(indicator, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+        addView(buttons[RIGHT], new LayoutParams(Ui.u(150), LayoutParams.MATCH_PARENT));
+        refresh();
+    }
+
+    public static String action(Context c, int which) {
+        return Prefs.get(c).getString(which == LEFT ? PREF_LEFT : PREF_RIGHT,
+                which == LEFT ? DEFAULT_LEFT : DEFAULT_RIGHT);
+    }
+
+    /** Re-reads the two shortcuts from the settings. */
+    public void refresh() {
+        for (int i = 0; i < 2; i++) {
+            String action = action(getContext(), i);
+            Button b = buttons[i];
+            b.action = action;
+            b.icon = null;
+            if (action.startsWith("app:")) {
+                AppInfo app = App.get().apps().get(action.substring(4));
+                if (app != null) b.icon = app.icon;
+            }
+            b.glyph = Shortcuts.glyph(action);
+            b.setContentDescription(Shortcuts.describe(getContext(), action));
+            b.invalidate();
+        }
+    }
+
+    public View button(int which) {
+        return buttons[which];
+    }
+
+    public PageIndicator indicator() {
+        return indicator;
+    }
+
+    @Override
+    public View focusSearch(View focused, int direction) {
+        int i = focused == buttons[LEFT] ? LEFT : focused == buttons[RIGHT] ? RIGHT : -1;
+        if (i < 0) return super.focusSearch(focused, direction);
+        switch (direction) {
+            case FOCUS_LEFT:
+                return buttons[LEFT];
+            case FOCUS_RIGHT:
+                return buttons[RIGHT];
+            case FOCUS_UP:
+                return ((HomeActivity) getContext()).focusFromDock(i, focused);
+            default:
+                return focused;
+        }
+    }
+
+    /** A flat key: a line icon (or an app icon) that lights up under the finger or the trackpad. */
+    public static final class Button extends View {
+        String glyph;
+        String action;
+        Bitmap icon;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Path scratch = new Path();
+        private final RectF rect = new RectF();
+        private int tint = Ui.TEXT;
+        private int active = Ui.ACCENT;
+        private boolean onWallpaper;
+        private boolean disc;
+        private String label;
+        private float size = 46;
+
+        public Button(Context context, String glyph) {
+            super(context);
+            this.glyph = glyph;
+            setFocusable(true);
+            setClickable(true);
+        }
+
+        /** For keys that sit straight on the wallpaper: larger, with a shadow instead of a bar. */
+        Button wallpaper() {
+            onWallpaper = true;
+            size = 58;
+            return this;
+        }
+
+        /** Colours for use on a light or dark bar. */
+        public Button colors(int tint, int active) {
+            this.tint = tint;
+            this.active = active;
+            onWallpaper = false;
+            size = 46;
+            return this;
+        }
+
+        public Button size(float units) {
+            size = units;
+            return this;
+        }
+
+        /** Small caption under the icon, as in the BB10 action bar. */
+        public Button label(String text) {
+            label = text;
+            return this;
+        }
+
+        /** Draws the icon white on a filled accent disc: the bar's main action. */
+        public Button disc() {
+            disc = true;
+            return this;
+        }
+
+        public void setGlyph(String g) {
+            glyph = g;
+            invalidate();
+        }
+
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            boolean on = isPressed() || isFocused() || isSelected();
+            int w = getWidth();
+            int h = getHeight();
+            float s = Ui.uf(size);
+            float textH = label != null ? Ui.uf(22) : 0;
+            float cy = (h - textH) / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.clearShadowLayer();
+            if (onWallpaper) {
+                if (on) {
+                    rect.set(w / 2f - s * 0.85f, cy - s * 0.75f, w / 2f + s * 0.85f, cy + s * 0.75f);
+                    paint.setColor(Ui.withAlpha(Ui.ACCENT, 0.55f));
+                    c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
+                }
+            } else if (on && !disc) {
+                paint.setColor(Ui.withAlpha(active, 0.30f));
+                c.drawRect(0, 0, w, h, paint);
+                paint.setColor(active);
+                c.drawRect(0, 0, w, Ui.u(5), paint);
+            }
+            if (icon != null) {
+                float is = s * 1.15f;
+                rect.set(w / 2f - is / 2, cy - is / 2, w / 2f + is / 2, cy + is / 2);
+                paint.setColor(0xFFFFFFFF);
+                c.drawBitmap(icon, null, rect, paint);
+            } else if (glyph != null) {
+                if (disc) {
+                    paint.setColor(on ? Ui.ACCENT_DARK : Ui.ACCENT);
+                    c.drawCircle(w / 2f, cy, s * 0.72f, paint);
+                    paint.setColor(0xFFFFFFFF);
+                    float g = s * 0.78f;
+                    Glyph.draw(c, glyph, w / 2f - g / 2, cy - g / 2, g, paint, 2.0f, scratch);
+                } else {
+                    if (onWallpaper) paint.setShadowLayer(Ui.uf(5), 0, Ui.uf(1.5f), 0xB0000000);
+                    paint.setColor(tint);
+                    Glyph.draw(c, glyph, w / 2f - s / 2, cy - s / 2, s, paint, onWallpaper ? 1.7f : 1.8f, scratch);
+                    paint.clearShadowLayer();
+                }
+            }
+            if (label != null) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTypeface(Ui.regular);
+                paint.setTextSize(Ui.uf(17));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setColor(tint);
+                c.drawText(label, w / 2f, h - Ui.uf(9), paint);
+                paint.setTextAlign(Paint.Align.LEFT);
+            }
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER)
+                    && !event.isCanceled()) {
+                performClick();
+                return true;
+            }
+            return super.onKeyUp(keyCode, event);
+        }
+    }
+}

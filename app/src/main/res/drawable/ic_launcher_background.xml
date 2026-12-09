@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Mora 10 Launcher icon, background layer: near-black with a slight lift at the top. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#161616" />
+    <gradient
+        android:angle="270"
+        android:startColor="#1A1F2C"
+        android:endColor="#06080D" />
 </shape>

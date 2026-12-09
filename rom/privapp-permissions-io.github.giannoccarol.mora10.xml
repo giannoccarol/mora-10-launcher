@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  Privileged permissions of Mora 10 Launcher (protection level "signature|privileged" on Android 11).
+  Without this file a priv-app that asks for them stops the boot on builds that enforce the
+  allowlist (ro.control_privapp_permissions=enforce).
+-->
+<permissions>
+    <privapp-permissions package="io.github.giannoccarol.mora10">
+        <!-- Active Frames: the system's list of open apps. -->
+        <permission name="android.permission.REAL_GET_TASKS" />
+        <!-- Resume a frame exactly as it was left. -->
+        <permission name="android.permission.START_TASKS_FROM_RECENTS" />
+        <!-- Move the window: an app shrinks into its frame and grows out of it. -->
+        <permission name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+        <!-- Not needed once REAL_GET_TASKS is held; kept so the unprivileged path also works. -->
+        <permission name="android.permission.PACKAGE_USAGE_STATS" />
+    </privapp-permissions>
+</permissions>

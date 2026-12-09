@@ -9,7 +9,7 @@ import os
 from xml.sax.saxutils import escape
 
 S = {
-    "app_name": ("Ten Launcher", "Ten Launcher"),
+    "app_name": ("Mora 10 Launcher", "Mora 10 Launcher"),
     "app_not_found": ("Could not open this", "Impossibile aprire"),
     "back": ("Back", "Indietro"),
     "close": ("Close", "Chiudi"),
@@ -117,7 +117,7 @@ S = {
     "set_home": ("Default home app", "App home predefinita"),
     "set_notifications": ("Notification access", "Accesso alle notifiche"),
     "set_wallpaper": ("Wallpaper", "Sfondo"),
-    "set_wallpaper_own": ("Use the Ten wallpaper", "Usa lo sfondo di Ten"),
+    "set_wallpaper_own": ("Use the Mora 10 wallpaper", "Usa lo sfondo di Mora 10"),
     "set_wallpaper_own_sum": ("Dark, with thin rings", "Scuro, con anelli sottili"),
     "wallpaper_set": ("Wallpaper set", "Sfondo impostato"),
     # launcher settings
@@ -210,8 +210,8 @@ S = {
                    "Un launcher non ufficiale nello stile di BlackBerry 10. Non affiliato, approvato o collegato a BlackBerry Limited."),
     "about_source": ("Source code", "Codice sorgente"),
     "about_licences": ("Licences", "Licenze"),
-    "about_licences_text": ("Ten Launcher: Apache License 2.0.\nSource Sans 3 typeface by Adobe: SIL Open Font License 1.1.",
-                            "Ten Launcher: Apache License 2.0.\nCarattere Source Sans 3 di Adobe: SIL Open Font License 1.1."),
+    "about_licences_text": ("Mora 10 Launcher: Apache License 2.0.\nSource Sans 3 typeface by Adobe: SIL Open Font License 1.1.",
+                            "Mora 10 Launcher: Apache License 2.0.\nCarattere Source Sans 3 di Adobe: SIL Open Font License 1.1."),
 }
 
 

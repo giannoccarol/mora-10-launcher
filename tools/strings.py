@@ -132,6 +132,7 @@ S = {
     "set_grid_cols": ("Columns of icons", "Colonne di icone"),
     "set_grid_rows": ("Rows of icons", "Righe di icone"),
     "set_grid_sum": ("On every page of apps", "In ogni pagina di app"),
+    "set_auto": ("Auto (%1$d)", "Auto (%1$d)"),
     "set_dock_left": ("Bottom-left shortcut", "Scorciatoia in basso a sinistra"),
     "set_dock_right": ("Bottom-right shortcut", "Scorciatoia in basso a destra"),
     "set_dock_sum": ("An app, an action or a number; holding the icon on the home changes it too",

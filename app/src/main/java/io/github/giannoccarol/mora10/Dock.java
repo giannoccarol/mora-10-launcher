@@ -55,9 +55,10 @@ public final class Dock extends LinearLayout {
             });
             buttons[i] = b;
         }
-        addView(buttons[LEFT], new LayoutParams(Ui.u(150), LayoutParams.MATCH_PARENT));
+        int corner = Math.min(Ui.u(150), Ui.screenW / 5);
+        addView(buttons[LEFT], new LayoutParams(corner, LayoutParams.MATCH_PARENT));
         addView(indicator, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-        addView(buttons[RIGHT], new LayoutParams(Ui.u(150), LayoutParams.MATCH_PARENT));
+        addView(buttons[RIGHT], new LayoutParams(corner, LayoutParams.MATCH_PARENT));
         refresh();
     }
 

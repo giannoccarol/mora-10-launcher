@@ -124,6 +124,11 @@ public final class KeyButton extends View {
         float tw = paint.measureText(label);
         float gap = glyph != null ? Ui.uf(10) : 0;
         float gw = glyph != null ? g * 0.86f : 0;
+        if (glyph != null && gw + gap + tw > w - Ui.uf(18)) {
+            // Too narrow for icon and word (a small screen): the icon alone.
+            Glyph.draw(c, glyph, (w - g) / 2f, (h - g) / 2f, g, paint, 1.9f, scratch);
+            return;
+        }
         float x = (w - (gw + gap + tw)) / 2f;
         if (glyph != null) Glyph.draw(c, glyph, x, (h - gw) / 2f, gw, paint, 2.0f, scratch);
         paint.setStyle(Paint.Style.FILL);

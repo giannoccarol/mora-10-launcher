@@ -114,6 +114,7 @@
     <string name="set_grid_cols">Colonne di icone</string>
     <string name="set_grid_rows">Righe di icone</string>
     <string name="set_grid_sum">In ogni pagina di app</string>
+    <string name="set_auto">Auto (%1$d)</string>
     <string name="set_dock_left">Scorciatoia in basso a sinistra</string>
     <string name="set_dock_right">Scorciatoia in basso a destra</string>
     <string name="set_dock_sum">Un\'app, un\'azione o un numero; si cambia anche tenendo premuta l\'icona nella home</string>

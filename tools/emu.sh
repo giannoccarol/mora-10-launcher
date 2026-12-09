@@ -20,10 +20,16 @@ SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 export ANDROID_AVD_HOME="$ROOT/local/avd"
 export ANDROID_ADB_SERVER_PORT=5038
 export ADB_USB=0 ADB_MDNS=0 ADB_MDNS_AUTO_CONNECT=0
-CONSOLE_PORT=5680
+# The default is the Classic's screen. Another screen is another profile, for instance a phone:
+#   MORA_AVD=moraphone MORA_W=1080 MORA_H=2400 MORA_DPI=420 MORA_PORT=5678 tools/emu.sh create
+# (give the same MORA_AVD and MORA_PORT to the other commands).
+AVD="${MORA_AVD:-mora720}"
+W="${MORA_W:-720}"
+H="${MORA_H:-720}"
+DPI="${MORA_DPI:-240}"
+CONSOLE_PORT="${MORA_PORT:-5680}"
 SERIAL="emulator-$CONSOLE_PORT"
 ADB="$SDK/platform-tools/adb"
-AVD=mora720
 
 adb_() { "$ADB" -s "$SERIAL" "$@"; }
 
@@ -34,7 +40,7 @@ case "${1:-}" in
       -k "system-images;android-30;default;x86_64" --force
     cfg="$ANDROID_AVD_HOME/$AVD.avd/config.ini"
     set_key() { if grep -q "^$1=" "$cfg"; then sed -i "s|^$1=.*|$1=$2|" "$cfg"; else echo "$1=$2" >> "$cfg"; fi; }
-    set_key hw.lcd.width 720; set_key hw.lcd.height 720; set_key hw.lcd.density 240
+    set_key hw.lcd.width "$W"; set_key hw.lcd.height "$H"; set_key hw.lcd.density "$DPI"
     set_key hw.keyboard yes; set_key hw.dPad yes; set_key hw.mainKeys yes
     set_key hw.ramSize 2048; set_key hw.gpu.enabled yes; set_key hw.gpu.mode swiftshader_indirect
     ;;
@@ -43,7 +49,7 @@ case "${1:-}" in
     mkdir -p "$ROOT/local"
     nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$CONSOLE_PORT" -no-window -no-audio -no-boot-anim \
       -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full \
-      > "$ROOT/local/emulator.log" 2>&1 &
+      > "$ROOT/local/emulator-$AVD.log" 2>&1 &
     echo "emulator pid $!"
     "$ADB" -s "$SERIAL" wait-for-device
     until [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
@@ -58,7 +64,9 @@ case "${1:-}" in
     ;;
   stop)
     adb_ emu kill || true
-    "$ADB" kill-server || true
+    # The private adb server goes too, unless another profile's emulator is still on it.
+    sleep 2
+    if ! "$ADB" devices | grep -q "^emulator-"; then "$ADB" kill-server || true; fi
     ;;
   *)
     sed -n '5,16p' "${BASH_SOURCE[0]}"

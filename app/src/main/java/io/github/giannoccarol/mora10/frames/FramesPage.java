@@ -199,7 +199,7 @@ public final class FramesPage extends FrameLayout {
         }
 
         private int side() {
-            return Ui.u(40);
+            return Ui.widthUnits() < 620 ? Ui.u(18) : Ui.u(40);
         }
 
         private int top() {

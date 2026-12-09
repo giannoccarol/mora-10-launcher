@@ -17,8 +17,9 @@ import android.widget.TextView;
 /**
  * Metrics, colours and type for the whole launcher.
  *
- * Sizes are written in "design units": pixels on a 720 px wide screen. They are scaled to the real
- * display, so the proportions stay the same whatever density the ROM picks.
+ * Sizes are written in "design units": one unit is one pixel on the Classic's screen (720 px wide
+ * at 240 dpi), that is two thirds of a dp. They follow the display density, so text and controls
+ * keep the same physical size on a denser or larger screen; layouts take the width they find.
  */
 public final class Ui {
     private Ui() {}
@@ -48,7 +49,12 @@ public final class Ui {
         DisplayMetrics dm = c.getResources().getDisplayMetrics();
         screenW = dm.widthPixels;
         screenH = dm.heightPixels;
-        scale = Math.min(screenW, screenH) / 720f;
+        // One unit is two thirds of a dp: exactly one pixel on the Classic (720 px wide at 240 dpi),
+        // and the same physical size on any other screen, as the rest of the system does.
+        scale = dm.density * (2f / 3f);
+        // Very narrow layouts (a large "display size") still get the width the screens need.
+        float narrowest = 440f;
+        if (Math.min(screenW, screenH) / scale < narrowest) scale = Math.min(screenW, screenH) / narrowest;
         if (!fontsLoaded) {
             try {
                 regular = c.getResources().getFont(R.font.source_sans_3_regular);
@@ -70,6 +76,11 @@ public final class Ui {
 
     public static float uf(float units) {
         return units * scale;
+    }
+
+    /** The screen's width in design units: 720 on the Classic, about 540 on a common phone. */
+    public static float widthUnits() {
+        return screenW / scale;
     }
 
     public static TextView label(Context c, float sizeUnits, int color, Typeface face) {

@@ -227,7 +227,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         KeyButton find = barKey(Glyph.SEARCH, R.string.dock_search, true, 3);
         KeyButton more = barKey(Glyph.MORE, R.string.more, false, 4);
         KeyButton[] keys = {accounts, unreadButton, compose, find, more};
-        float[] weights = {0.62f, 1.3f, 1.3f, 1.3f, 0.62f};
+        float[] weights = {0.55f, 1.25f, 1.55f, 1.25f, 0.55f};
         for (int i = 0; i < keys.length; i++) {
             LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, weights[i]);
             if (i > 0) klp.leftMargin = Ui.u(8);
@@ -258,7 +258,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         sv.setOverScrollMode(OVER_SCROLL_NEVER);
         sv.addView(drawerRows);
         drawer.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
-        LayoutParams dlp = new LayoutParams(Ui.u(440), LayoutParams.MATCH_PARENT, Gravity.START);
+        LayoutParams dlp = new LayoutParams(drawerWidth(), LayoutParams.MATCH_PARENT, Gravity.START);
         dlp.setMargins(Ui.u(SIDE), Ui.u(SIDE), 0, Ui.u(SIDE));
         drawerLayer.addView(drawer, dlp);
         addView(drawerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -278,6 +278,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         if (labelled) b.label(text);
         b.setOnClickListener(v -> onBar(which));
         return b;
+    }
+
+    private static int drawerWidth() {
+        return Math.min(Ui.u(440), Math.round(Ui.screenW * 0.82f));
     }
 
     public boolean dark() {
@@ -544,7 +548,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void setDrawer(boolean open) {
         if (drawerOpen == open) return;
         drawerOpen = open;
-        int w = Ui.u(480);
+        int w = drawerWidth() + Ui.u(40);
         if (open) {
             buildDrawer();
             drawerScrim.setAlpha(255);

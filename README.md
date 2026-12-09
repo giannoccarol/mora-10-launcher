@@ -200,6 +200,9 @@ Requirements: JDK 17 and the Android SDK with platform 30 and build-tools. Creat
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (about 1 MB). It uses framework
 APIs only: no support library, no Kotlin runtime.
 
+Sizes follow the display density (the Classic at 240 dpi is the reference), so text and controls
+keep their physical size on a phone; the grid takes as many rows as the screen fits.
+
 To try it on a 720×720 emulator without touching any phone attached to the computer (the script
 runs its own adb server on another port, with USB scanning off):
 

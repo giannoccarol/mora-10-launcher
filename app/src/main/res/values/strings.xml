@@ -114,6 +114,7 @@
     <string name="set_grid_cols">Columns of icons</string>
     <string name="set_grid_rows">Rows of icons</string>
     <string name="set_grid_sum">On every page of apps</string>
+    <string name="set_auto">Auto (%1$d)</string>
     <string name="set_dock_left">Bottom-left shortcut</string>
     <string name="set_dock_right">Bottom-right shortcut</string>
     <string name="set_dock_sum">An app, an action or a number; holding the icon on the home changes it too</string>

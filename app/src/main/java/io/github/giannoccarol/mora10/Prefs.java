@@ -45,8 +45,13 @@ public final class Prefs {
     public static int rows(Context c) {
         int chosen = get(c).getInt(ROWS, 0);
         if (chosen > 0) return chosen;
+        return autoRows();
+    }
+
+    /** As many rows as fit comfortably: three on the square Classic, about six on a tall phone. */
+    public static int autoRows() {
         float units = Ui.screenH / Math.max(0.01f, Ui.scale);
-        return Math.max(3, Math.min(7, Math.round((units - 150f) / 195f)));
+        return Math.max(3, Math.min(7, Math.round((units - 150f) / 178f)));
     }
 
     public static boolean bool(Context c, String key, boolean def) {

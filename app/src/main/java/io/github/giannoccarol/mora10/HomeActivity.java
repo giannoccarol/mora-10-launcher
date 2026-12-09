@@ -164,10 +164,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     private void tintStatusBar(float p) {
         Look look = Look.get(this);
-        getWindow().setStatusBarColor(Ui.blend(dimColor(), look.base, p));
-        // Dark status icons over a light Hub.
+        int bars = Ui.blend(dimColor(), look.base, p);
+        getWindow().setStatusBarColor(bars);
+        // Phones with a gesture or button bar: the wallpaper continues under it, as under the status bar.
+        getWindow().setNavigationBarColor(bars);
+        // Dark bar icons over a light Hub.
         getWindow().getDecorView().setSystemUiVisibility(!look.dark && p > 0.5f
-                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
+                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     }
 
     /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */

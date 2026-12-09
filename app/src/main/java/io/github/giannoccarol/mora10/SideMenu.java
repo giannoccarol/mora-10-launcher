@@ -79,7 +79,8 @@ public final class SideMenu extends FrameLayout {
         setBackground(scrim);
         setOnClickListener(v -> dismiss());
         setFocusable(false);
-        travel = Ui.u(380);
+        int width = Math.min(Ui.u(372), Math.round(Ui.screenW * 0.80f));
+        travel = width + Ui.u(20);
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -110,7 +111,7 @@ public final class SideMenu extends FrameLayout {
         sv.addView(rows);
         panel.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         // As tall as its actions need, never taller than the screen; anchored to the right edge.
-        LayoutParams lp = new LayoutParams(Ui.u(372), LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL);
+        LayoutParams lp = new LayoutParams(width, LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL);
         lp.setMargins(0, Ui.u(14), Ui.u(14), Ui.u(14));
         addView(panel, lp);
 

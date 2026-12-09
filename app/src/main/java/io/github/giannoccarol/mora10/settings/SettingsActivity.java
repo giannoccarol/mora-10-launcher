@@ -246,9 +246,11 @@ public final class SettingsActivity extends Activity {
         final int cols = Prefs.cols(c);
         final int rows = Prefs.rows(c);
         row(getString(R.string.set_grid_cols), getString(R.string.set_grid_sum), String.valueOf(cols),
-                () -> chooseNumber(R.string.set_grid_cols, 3, 7, Prefs.COLS));
-        row(getString(R.string.set_grid_rows), getString(R.string.set_grid_sum), String.valueOf(rows),
-                () -> chooseNumber(R.string.set_grid_rows, 2, 7, Prefs.ROWS));
+                () -> chooseNumber(R.string.set_grid_cols, 3, 7, Prefs.COLS, false));
+        boolean autoRows = Prefs.get(c).getInt(Prefs.ROWS, 0) <= 0;
+        row(getString(R.string.set_grid_rows), getString(R.string.set_grid_sum),
+                autoRows ? getString(R.string.set_auto, rows) : String.valueOf(rows),
+                () -> chooseNumber(R.string.set_grid_rows, 2, 7, Prefs.ROWS, true));
         row(getString(R.string.set_dock_left), getString(R.string.set_dock_sum),
                 Shortcuts.describe(c, Dock.action(c, Dock.LEFT)), () -> chooseDock(Dock.LEFT));
         row(getString(R.string.set_dock_right), getString(R.string.set_dock_sum),
@@ -352,11 +354,14 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);
     }
 
-    private void chooseNumber(int title, final int min, int max, final String key) {
-        String[] names = new String[max - min + 1];
-        for (int i = 0; i < names.length; i++) names[i] = String.valueOf(min + i);
+    private void chooseNumber(int title, final int min, int max, final String key, final boolean auto) {
+        final int first = auto ? 1 : 0;
+        String[] names = new String[max - min + 1 + first];
+        if (auto) names[0] = getString(R.string.set_auto, Prefs.autoRows());
+        for (int i = first; i < names.length; i++) names[i] = String.valueOf(min + i - first);
         new AlertDialog.Builder(this).setTitle(title).setItems(names, (d, which) -> {
-            Prefs.put(this, key, min + which);
+            // Zero means "fit the screen".
+            Prefs.put(this, key, auto && which == 0 ? 0 : min + which - first);
             build();
         }).show();
     }

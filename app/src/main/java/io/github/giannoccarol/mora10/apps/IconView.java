@@ -148,7 +148,7 @@ public final class IconView extends View {
     /** Side of the icon artwork: as large as the cell allows, never larger than the rendered bitmap. */
     private int artSize() {
         int w = getWidth() > 0 ? getWidth() : Ui.u(144);
-        return Math.min(AppModel.iconSize(), Math.round(w * 0.62f));
+        return Math.min(Ui.u(92), Math.round(w * 0.80f));
     }
 
     /** Area of the icon artwork inside this view. */

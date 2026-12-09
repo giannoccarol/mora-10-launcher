@@ -108,14 +108,17 @@ fill the screen (a setting turns this off).
 ### Search
 
 <p align="center">
-  <img src="docs/screenshots/search-action.png" width="270" alt="Instant action from the keyboard">
+  <img src="docs/screenshots/search-action.png" width="270" alt="Search from the keyboard: the bar at the bottom, results in floating cards">
+  <img src="docs/screenshots/search-phone.png" width="200" alt="Search on a phone, above the on-screen keyboard">
   <img src="docs/screenshots/folder.png" width="270" alt="An open folder">
 </p>
 
 Typing on the home starts a search over apps, contacts, system settings and Hub entries. On a
-phone without a keyboard, hold a finger on the page indicator: the marks turn into the search
-field, which flies up to the top while the on-screen keyboard opens. Some lines become instant
-actions:
+phone without a keyboard, hold a finger on the page indicator. Either way the marks of the
+indicator turn into the search bar, which stays at the bottom, above the on-screen keyboard when
+there is one. Nothing is drawn behind the search: the home stays in view, and what is found
+floats over it as cards, one for each kind of result, with the best match lowest, right above
+the bar. Some lines become instant actions:
 
 | Type | Does |
 |---|---|

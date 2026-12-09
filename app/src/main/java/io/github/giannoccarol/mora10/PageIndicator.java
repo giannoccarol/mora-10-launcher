@@ -90,7 +90,7 @@ public final class PageIndicator extends View {
     public PageIndicator(Context context) {
         super(context);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        hint = context.getString(R.string.dock_search);
+        hint = context.getString(R.string.search_hint);
     }
 
     /**
@@ -360,7 +360,9 @@ public final class PageIndicator extends View {
         float s = Ui.uf(34);
         float gx = pill.left + Ui.uf(26) * e;
         c.save();
-        c.clipRect(pill);
+        // The words are those of the search bar that takes this field's place: what does not fit
+        // yet shows as the bar widens.
+        c.clipRect(pill.left, pill.top, pill.right - Ui.uf(22), pill.bottom);
         paint.setColor(Ui.withAlpha(look.textDim, ink));
         Glyph.draw(c, Glyph.SEARCH, gx, pill.centerY() - s / 2, s, paint, 0f, scratch);
         paint.setColor(Ui.withAlpha(look.textFaint, ink));

@@ -97,6 +97,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private long cameBackAt;
     private boolean hiddenByApp;
     private boolean startOnApps = true;
+    private boolean contentPinned;
     /** How long after the launcher reappears a Home intent still counts as leaving an app. */
     private static final long RETURN_WINDOW_MS = 4000;
     private int iconLook;
@@ -146,6 +147,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(104)));
         root.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            // The keyboard that a search brought up has gone: see unpinContent().
+            if (contentPinned && search == null && b - t >= content.getHeight()) root.post(this::unpinContent);
+        });
 
         buildHub();
         setContentView(root);
@@ -1062,14 +1067,15 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (search == null) {
             closeTransient();
             // However the search starts, it comes out of the page indicator: its marks gather into
-            // the search field, and the search screen's bar flies up from there. From the keyboard
-            // the field has still to grow, so the screen waits a moment for it; typing goes on
-            // meanwhile, into a bar that is not shown yet.
+            // the search field, and the search bar takes its place there. From the keyboard the
+            // field has still to grow, so the bar waits a moment for it; typing goes on meanwhile,
+            // into a bar that is not shown yet.
             long wait = 0;
             if (field == null && hubProgress == 0f && indicator.getWidth() > 0 && indicator.isShown()) {
                 field = indicator.startSearch();
                 wait = 130;
             }
+            pinContent();
             search = new SearchOverlay(this);
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1078,8 +1084,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (field != null) search.flyFrom(field, wait);
         }
         search.open(initial);
-        // The search screen covers the home: the strip behind the status bar takes its colour.
-        tintStatusBar(1f);
         // A search that was not started by typing asks for the on-screen keyboard. With a physical
         // keyboard attached the system shows it only if the user has asked for that in its settings.
         if (initial.isEmpty()
@@ -1095,9 +1099,44 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         armedKey = 0;
         tintStatusBar(hubProgress);
         indicator.endSearch();
+        onSearchCards(false);
         hideKeyboard(s);
         s.animate().alpha(0f).setStartDelay(0).setDuration(110).withEndAction(() -> root.removeView(s)).start();
         if (!root.isInTouchMode()) focusCurrentPage();
+        // The home takes its own size again once the keyboard has gone; at the latest, soon.
+        if (root.getHeight() >= content.getHeight()) unpinContent();
+        else App.MAIN.postDelayed(this::unpinContent, 900);
+    }
+
+    /**
+     * The search has found something, or has nothing to show any more. Its cards float over the
+     * home with nothing behind them: the pages step back while they are up, so that icons do not
+     * show through between one card and the next. The wallpaper is left as it is.
+     */
+    public void onSearchCards(boolean shown) {
+        pager.animate().alpha(shown ? 0.28f : 1f).setDuration(shown ? 200 : 160).start();
+    }
+
+    /**
+     * Keeps the home at the size it has now. The search has no backdrop, and the on-screen
+     * keyboard shrinks the window: without this the pages in view behind the search would be
+     * squeezed into what is left above the keyboard.
+     */
+    private void pinContent() {
+        if (contentPinned || content.getHeight() == 0) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) content.getLayoutParams();
+        lp.height = content.getHeight();
+        lp.gravity = android.view.Gravity.TOP;
+        content.setLayoutParams(lp);
+        contentPinned = true;
+    }
+
+    private void unpinContent() {
+        if (!contentPinned || search != null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) content.getLayoutParams();
+        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        content.setLayoutParams(lp);
+        contentPinned = false;
     }
 
     public void showKeyboard(View v) {

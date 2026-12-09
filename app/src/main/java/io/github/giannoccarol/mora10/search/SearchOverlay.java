@@ -12,7 +12,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.drawable.ColorDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextPaint;
@@ -22,14 +21,14 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
-import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
@@ -43,43 +42,78 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The search screen that opens as soon as a key is typed on the home. The first line is what
- * Enter runs, so it is marked; the trackpad moves through the rest.
+ * Search over the home, with nothing drawn behind it: the home stays in view. The search bar sits
+ * at the bottom, where the page indicator turns into it, and stays there; what is found floats
+ * above it as cards, one for each kind of result. The best match is the lowest row, right above
+ * the bar, and the others stack upwards from it.
  */
-public final class SearchOverlay extends LinearLayout {
-    private static final int ROW_H = 84;
-    private static final int SECTION_H = 52;
+public final class SearchOverlay extends FrameLayout {
+    private static final int ROW_H = 76;
+    private static final int BAR_H = 76;
+    private static final int MARGIN = 14;
+    /** What a card takes besides its rows: its title, its padding and the gap above it. */
+    private static final int CARD_EXTRA = 70;
+    /** The most rows a card of apps shows, and a card of anything else. */
+    private static final int MAX_APPS = 4;
+    private static final int MAX_OTHER = 3;
 
     private final HomeActivity home;
     private final Look look;
     private final EditText field;
     private final LinearLayout bar;
-    private final ListView list;
-    private final Rows adapter = new Rows();
+    private final ScrollView scroll;
+    private final LinearLayout cards;
     private final ArrayList<SearchEngine.Result> rows = new ArrayList<>();
     private final ArrayList<String> headers = new ArrayList<>();
+    /** The row views, in the order of {@link #rows}: the first is the lowest on the screen. */
+    private final ArrayList<Row> rowViews = new ArrayList<>();
+    /** Everything the last query found; {@link #rows} is the part of it that fits on the screen. */
+    private List<SearchEngine.Result> found = new ArrayList<>();
     private int generation;
+    private boolean cardsShown;
+    private boolean enterDown;
+    private int lastHeight;
 
     public SearchOverlay(Context c) {
         super(c);
         home = (HomeActivity) c;
         look = Look.get(c);
-        setOrientation(VERTICAL);
-        setBackgroundColor(Ui.withAlpha(look.base, 0.97f));
-        setClickable(true);
+        // No backdrop. A touch outside the bar and the cards closes the search.
+        setOnClickListener(v -> home.closeSearch());
+
+        cards = new LinearLayout(c);
+        cards.setOrientation(LinearLayout.VERTICAL);
+        cards.setGravity(Gravity.BOTTOM);
+        cards.setClipChildren(false);
+        cards.setClipToPadding(false);
+        // Room all round for the cards' shadows.
+        cards.setPadding(Ui.u(MARGIN), Ui.u(16), Ui.u(MARGIN), Ui.u(14));
+        cards.setOnClickListener(v -> home.closeSearch());
+        scroll = new ScrollView(c);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        scroll.addView(cards, new ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        LayoutParams slp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+        slp.bottomMargin = Ui.u(BAR_H + MARGIN);
+        addView(scroll, slp);
 
         // The field is one long key: search mark, text, close.
-        LinearLayout top = new LinearLayout(c);
-        bar = top;
-        top.setOrientation(HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setBackground(look.keycap(look.key, 38));
+        bar = new LinearLayout(c);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(look.keycap(look.key, BAR_H / 2f));
+        bar.setElevation(Ui.uf(14));
+        bar.setClickable(true);
         View icon = new View(c);
         icon.setBackground(new Glyph(Glyph.SEARCH, look.textDim));
-        LayoutParams ilp = new LayoutParams(Ui.u(34), Ui.u(34));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.u(34), Ui.u(34));
         ilp.setMargins(Ui.u(26), 0, Ui.u(4), 0);
-        top.addView(icon, ilp);
+        bar.addView(icon, ilp);
         field = new EditText(c);
+        field.setId(View.generateViewId());
         field.setSingleLine(true);
         field.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(30));
         field.setTypeface(Ui.regular);
@@ -90,27 +124,18 @@ public final class SearchOverlay extends LinearLayout {
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         Ui.pad(field, 10, 14, 10, 14);
-        top.addView(field, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(field, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         KeyButton close = new KeyButton(c, look, Glyph.CLOSE).round().bare().glyphSize(26);
         close.setContentDescription(c.getString(R.string.close));
         close.setFocusable(false);
         close.setOnClickListener(v -> home.closeSearch());
-        LayoutParams clp = new LayoutParams(Ui.u(60), Ui.u(60));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.u(60), Ui.u(60));
         clp.rightMargin = Ui.u(8);
-        top.addView(close, clp);
-        LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76));
-        tlp.setMargins(Ui.u(14), Ui.u(14), Ui.u(14), Ui.u(4));
-        addView(top, tlp);
-
-        list = new ListView(c);
-        list.setDivider(null);
-        list.setSelector(new ColorDrawable(0));
-        list.setVerticalScrollBarEnabled(false);
-        list.setOverScrollMode(OVER_SCROLL_NEVER);
-        list.setCacheColorHint(0);
-        list.setAdapter(adapter);
-        list.setOnItemClickListener((parent, view, position, id) -> run(rows.get(position)));
-        addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+        bar.addView(close, clp);
+        // The bar lies exactly over the field the page indicator draws in the bottom row.
+        LayoutParams blp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(BAR_H), Gravity.BOTTOM);
+        blp.setMargins(Ui.u(MARGIN), 0, Ui.u(MARGIN), Ui.u(MARGIN));
+        addView(bar, blp);
 
         field.addTextChangedListener(new TextWatcher() {
             @Override
@@ -128,23 +153,43 @@ public final class SearchOverlay extends LinearLayout {
             runFirst();
             return true;
         });
-        field.setOnFocusChangeListener((v, has) -> adapter.notifyDataSetChanged());
+        field.setOnFocusChangeListener((v, has) -> {
+            if (!rowViews.isEmpty()) rowViews.get(0).invalidate();
+        });
         field.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
                     || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
-                runFirst();
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (!rows.isEmpty()) {
-                    list.requestFocus();
-                    list.setSelection(Math.min(1, rows.size() - 1));
+                // The result runs when the key is let go, not when it goes down: running it closes
+                // the search and moves the focus to the home, and a key still held would be let go
+                // on whatever has the focus there, pressing that as well.
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    enterDown = true;
+                } else if (event.getAction() == KeyEvent.ACTION_UP && enterDown) {
+                    enterDown = false;
+                    runFirst();
                 }
                 return true;
             }
-            return false;
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                // Enter already runs the first result: going up lands on the one after it.
+                if (!rowViews.isEmpty()) rowViews.get(Math.min(1, rowViews.size() - 1)).requestFocus();
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
         });
+    }
+
+    // Back closes the search in one go, keyboard and all. Left to itself the on-screen keyboard
+    // takes the first Back for itself, even when it is not on the screen because a physical
+    // keyboard is attached, and the bar would need a second one.
+    @Override
+    public boolean dispatchKeyEventPreIme(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) home.closeSearch();
+            return true;
+        }
+        return super.dispatchKeyEventPreIme(event);
     }
 
     public String query() {
@@ -160,12 +205,11 @@ public final class SearchOverlay extends LinearLayout {
         field.setText(initial);
         field.setSelection(field.length());
         field.requestFocus();
-        if (initial.isEmpty()) search("");
     }
 
     /**
-     * Opens out of a search field drawn elsewhere on the screen, the one the page indicator turns
-     * into: the bar starts over it, as wide as it is, and flies up to its own place.
+     * Opens out of the search field that the page indicator has turned into: the bar starts over
+     * it, as wide as it is, and widens to its own size where it stands.
      *
      * @param wait milliseconds before it sets off, while that field is still growing
      */
@@ -182,32 +226,45 @@ public final class SearchOverlay extends LinearLayout {
                 getLocationOnScreen(at);
                 final int startLeft = Math.max(0, from.left - at[0]);
                 final int startRight = Math.max(0, at[0] + getWidth() - from.right);
-                final float startY = from.centerY() - (at[1] + bar.getTop() + bar.getHeight() / 2f);
-                ValueAnimator fly = ValueAnimator.ofFloat(0f, 1f);
-                fly.setStartDelay(wait);
-                fly.setDuration(360);
-                fly.setInterpolator(new DecelerateInterpolator(2.2f));
-                fly.addUpdateListener(a -> {
+                ValueAnimator widen = ValueAnimator.ofFloat(0f, 1f);
+                widen.setStartDelay(wait);
+                widen.setDuration(260);
+                widen.setInterpolator(new DecelerateInterpolator(2f));
+                widen.addUpdateListener(a -> {
                     float t = (float) a.getAnimatedValue();
                     lp.leftMargin = Math.round(startLeft + (restLeft - startLeft) * t);
                     lp.rightMargin = Math.round(startRight + (restRight - startRight) * t);
                     bar.setLayoutParams(lp);
-                    bar.setTranslationY(startY * (1f - t));
                 });
                 lp.leftMargin = startLeft;
                 lp.rightMargin = startRight;
                 bar.setLayoutParams(lp);
-                bar.setTranslationY(startY);
-                fly.start();
-                list.setAlpha(0f);
-                list.animate().alpha(1f).setStartDelay(wait + 170).setDuration(200).start();
+                widen.start();
                 // Not this frame: the bar is drawn once it has been laid out where it starts.
                 return false;
             }
         });
     }
 
-    /** Sends a key typed while the result list has the focus back to the text field. */
+    // The on-screen keyboard resizes the window in one step while it slides in over a few frames:
+    // the bar and the cards ride up with it instead of jumping.
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        int height = bottom - top;
+        if (lastHeight != 0 && height != lastHeight) {
+            float shift = lastHeight - height;
+            for (View v : new View[] {bar, scroll}) {
+                v.setTranslationY(v.getTranslationY() + shift);
+                v.animate().translationY(0f).setDuration(240).setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            }
+            // More or less room above the bar: other results fit now.
+            if (!found.isEmpty()) post(this::fit);
+        }
+        lastHeight = height;
+    }
+
+    /** Sends a key typed while a result has the focus back to the text field. */
     public void type(KeyEvent event) {
         field.requestFocus();
         field.dispatchKeyEvent(event);
@@ -217,29 +274,110 @@ public final class SearchOverlay extends LinearLayout {
         return field;
     }
 
+    /**
+     * Chooses what is shown of the results: a few of each kind, kinds in the order they were
+     * found, and no more than stands above the bar without scrolling. More typing narrows it.
+     */
+    private void fit() {
+        int room = scroll.getHeight();
+        if (room == 0) room = home.root().getHeight() - Ui.u(BAR_H + MARGIN);
+        room -= cards.getPaddingTop() + cards.getPaddingBottom();
+        rows.clear();
+        headers.clear();
+        int section = -1;
+        int inSection = 0;
+        boolean full = false;
+        for (SearchEngine.Result r : found) {
+            int kind = r.type == SearchEngine.GRANT ? SearchEngine.CONTACT : r.type;
+            if (kind != section) {
+                // A new card: it must fit with at least one row.
+                if (full || room < Ui.u(CARD_EXTRA + ROW_H)) {
+                    full = true;
+                    continue;
+                }
+                section = kind;
+                inSection = 0;
+                room -= Ui.u(CARD_EXTRA);
+            }
+            int most = kind == SearchEngine.APP ? MAX_APPS : MAX_OTHER;
+            if (inSection >= most || room < Ui.u(ROW_H)) continue;
+            headers.add(inSection == 0 ? sectionTitle(kind) : null);
+            rows.add(r);
+            inSection++;
+            room -= Ui.u(ROW_H);
+        }
+        rebuild();
+    }
+
+    /** Lays the chosen results out: a card for each kind, the first result lowest. */
+    private void rebuild() {
+        Context c = getContext();
+        cards.removeAllViews();
+        rowViews.clear();
+        ArrayList<LinearLayout> made = new ArrayList<>();
+        LinearLayout card = null;
+        for (int i = 0; i < rows.size(); i++) {
+            if (card == null || headers.get(i) != null) {
+                card = new LinearLayout(c);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setBackground(look.sheet());
+                card.setElevation(Ui.uf(14));
+                card.setClickable(true);
+                card.setPadding(0, Ui.u(4), 0, Ui.u(8));
+                TextView title = new TextView(c);
+                title.setText(headers.get(i));
+                title.setTypeface(Ui.regular);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(22));
+                title.setTextColor(look.textDim);
+                title.setIncludeFontPadding(false);
+                Ui.pad(title, 26, 14, 26, 6);
+                card.addView(title);
+                made.add(card);
+            }
+            final SearchEngine.Result result = rows.get(i);
+            Row row = new Row(c);
+            row.bind(result, i == 0);
+            row.setOnClickListener(v -> run(result));
+            // Right under the title: every later result goes above the ones before it.
+            card.addView(row, 1, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
+            rowViews.add(row);
+        }
+        if (!rowViews.isEmpty()) rowViews.get(0).setNextFocusDownId(field.getId());
+        for (int i = made.size() - 1; i >= 0; i--) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.u(12);
+            cards.addView(made.get(i), lp);
+        }
+        // The first time something is found the cards rise into place, nearest the bar first;
+        // while typing goes on they are simply replaced.
+        if (!cardsShown) {
+            for (int i = 0; i < made.size(); i++) {
+                View v = made.get(i);
+                v.setAlpha(0f);
+                v.setTranslationY(Ui.uf(36));
+                v.animate().alpha(1f).translationY(0f).setStartDelay(40L * i).setDuration(200)
+                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+            }
+        }
+        if (cardsShown != !made.isEmpty()) home.onSearchCards(!made.isEmpty());
+        cardsShown = !made.isEmpty();
+        // Keep the lowest card, the best match, in view.
+        scroll.post(() -> scroll.scrollTo(0, cards.getHeight()));
+    }
+
     private void search(final String q) {
         final int gen = ++generation;
         if (q.trim().isEmpty()) {
-            rows.clear();
-            headers.clear();
-            adapter.notifyDataSetChanged();
+            found = new ArrayList<>();
+            fit();
             return;
         }
         App.IO.execute(() -> {
             final List<SearchEngine.Result> results = SearchEngine.query(getContext(), q);
             App.MAIN.post(() -> {
                 if (gen != generation) return;
-                rows.clear();
-                headers.clear();
-                int lastType = -1;
-                for (SearchEngine.Result r : results) {
-                    int section = r.type == SearchEngine.GRANT ? SearchEngine.CONTACT : r.type;
-                    headers.add(section != lastType ? sectionTitle(section) : null);
-                    lastType = section;
-                    rows.add(r);
-                }
-                adapter.notifyDataSetChanged();
-                list.setSelectionFromTop(0, 0);
+                found = results;
+                fit();
             });
         });
     }
@@ -282,30 +420,6 @@ public final class SearchOverlay extends LinearLayout {
         search(field.getText().toString());
     }
 
-    private final class Rows extends BaseAdapter {
-        @Override
-        public int getCount() {
-            return rows.size();
-        }
-
-        @Override
-        public Object getItem(int position) {
-            return rows.get(position);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            Row r = convertView instanceof Row ? (Row) convertView : new Row(parent.getContext());
-            r.bind(rows.get(position), headers.get(position), position == 0 && field.hasFocus());
-            return r;
-        }
-    }
-
     /** One result: its icon (or a line icon on a key), a name and, when there is one, a detail. */
     private final class Row extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -313,23 +427,16 @@ public final class SearchOverlay extends LinearLayout {
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
         private SearchEngine.Result result;
-        private String header;
-        private boolean enterRunsThis;
+        private boolean first;
 
         Row(Context c) {
             super(c);
-            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
+            setFocusable(true);
         }
 
-        void bind(SearchEngine.Result r, String sectionTitle, boolean first) {
+        void bind(SearchEngine.Result r, boolean isFirst) {
             result = r;
-            header = sectionTitle;
-            enterRunsThis = first;
-            int height = Ui.u(ROW_H) + (header != null ? Ui.u(SECTION_H) : 0);
-            if (getLayoutParams().height != height) {
-                getLayoutParams().height = height;
-                requestLayout();
-            }
+            first = isFirst;
             invalidate();
         }
 
@@ -343,27 +450,20 @@ public final class SearchOverlay extends LinearLayout {
         protected void onDraw(Canvas c) {
             if (result == null) return;
             int w = getWidth();
-            int band = header != null ? Ui.u(SECTION_H) : 0;
-            if (header != null) {
-                tp.setTypeface(Ui.regular);
-                tp.setTextSize(Ui.uf(22));
-                tp.setColor(look.textDim);
-                c.drawText(header, Ui.uf(30), band - Ui.uf(14), tp);
-            }
-            c.save();
-            c.translate(0, band);
-            int h = getHeight() - band;
-            boolean active = isSelected() || isPressed();
+            int h = getHeight();
+            boolean active = isFocused() || isPressed();
+            // Enter runs the first result for as long as the typing goes on.
+            boolean enterRunsThis = first && field.hasFocus();
             paint.setStyle(Paint.Style.FILL);
             if (active || enterRunsThis) {
-                rect.set(Ui.uf(14), Ui.uf(3), w - Ui.uf(14), h - Ui.uf(3));
+                rect.set(Ui.uf(8), Ui.uf(3), w - Ui.uf(8), h - Ui.uf(3));
                 paint.setColor(active ? look.accentFill : look.tonal);
                 c.drawRoundRect(rect, Ui.uf(22), Ui.uf(22), paint);
             }
             int ink = active ? look.onAccent : look.text;
             int inkDim = active ? look.onAccent : look.textDim;
             float s = Ui.uf(54);
-            float left = Ui.uf(28);
+            float left = Ui.uf(22);
             float top = (h - s) / 2f;
             if (result.icon != null) {
                 rect.set(left, top, left + s, top + s);
@@ -380,20 +480,19 @@ public final class SearchOverlay extends LinearLayout {
                 paint.setStyle(Paint.Style.FILL);
             }
             float x = left + s + Ui.uf(20);
-            float width = w - x - Ui.uf(30);
+            float width = w - x - Ui.uf(24);
             boolean two = !TextUtils.isEmpty(result.subtitle);
             tp.setTypeface(Ui.regular);
             tp.setTextSize(Ui.uf(28));
             tp.setColor(ink);
             c.drawText(TextUtils.ellipsize(result.title, tp, width, TextUtils.TruncateAt.END).toString(), x,
-                    two ? Ui.uf(38) : h / 2f + Ui.uf(10), tp);
+                    two ? Ui.uf(36) : h / 2f + Ui.uf(10), tp);
             if (two) {
                 tp.setTextSize(Ui.uf(22));
                 tp.setColor(inkDim);
                 c.drawText(TextUtils.ellipsize(result.subtitle.replace('\n', ' '), tp, width, TextUtils.TruncateAt.END)
-                        .toString(), x, Ui.uf(67), tp);
+                        .toString(), x, Ui.uf(65), tp);
             }
-            c.restore();
         }
     }
 }

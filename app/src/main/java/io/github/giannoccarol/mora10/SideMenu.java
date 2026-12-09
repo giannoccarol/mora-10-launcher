@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
@@ -48,6 +49,7 @@ public final class SideMenu extends FrameLayout {
 
     private final LinearLayout panel;
     private final View restoreFocus;
+    private final SwipeAway swipe;
     private boolean closing;
 
     public static SideMenu current() {
@@ -69,6 +71,29 @@ public final class SideMenu extends FrameLayout {
         setBackgroundColor(0x8C000000);
         setOnClickListener(v -> dismiss());
         setFocusable(false);
+        swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
+            @Override
+            public void onDrag(float distance) {
+                panel.animate().cancel();
+                panel.setTranslationX(distance);
+                getBackground().setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
+            }
+
+            @Override
+            public float extent() {
+                return Math.max(1, panel.getWidth());
+            }
+
+            @Override
+            public void onRelease(boolean dismiss) {
+                if (dismiss) {
+                    dismiss();
+                } else {
+                    getBackground().setAlpha(255);
+                    panel.animate().translationX(0).setDuration(140).start();
+                }
+            }
+        });
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -123,6 +148,29 @@ public final class SideMenu extends FrameLayout {
             if (p != null) p.removeView(this);
             if (restoreFocus != null && restoreFocus.isAttachedToWindow()) restoreFocus.requestFocus();
         }).start();
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent e) {
+        return swipe.intercept(e);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        boolean was = swipe.dragging();
+        if (swipe.touch(e)) {
+            if (!was) cancelOwnTouch(e);
+            return true;
+        }
+        return super.onTouchEvent(e);
+    }
+
+    /** The drag took over: the tap that was building up on this view must not fire. */
+    private void cancelOwnTouch(MotionEvent e) {
+        MotionEvent cancel = MotionEvent.obtain(e);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.onTouchEvent(cancel);
+        cancel.recycle();
     }
 
     @Override

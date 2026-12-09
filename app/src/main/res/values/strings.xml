@@ -145,6 +145,8 @@
     <string name="shortcut_calendar">Calendar</string>
     <string name="shortcut_calculator">Calculator</string>
     <string name="shortcut_clock">Clock</string>
+    <string name="set_launch_frames">Open apps through Active Frames</string>
+    <string name="set_launch_frames_sum">The app takes a frame, then grows to fill the screen</string>
     <string name="set_frames_mode">Mode</string>
     <string name="set_frames_priv">System</string>
     <string name="set_frames_usage">Usage access</string>

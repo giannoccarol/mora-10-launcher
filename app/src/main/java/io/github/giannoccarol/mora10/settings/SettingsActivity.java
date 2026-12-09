@@ -213,6 +213,7 @@ public final class SettingsActivity extends Activity {
                 () -> startActivity(new Intent(c, SettingsActivity.class).putExtra(EXTRA_SECTION, SECTION_KEYS)));
 
         header(R.string.frames_title);
+        toggle(R.string.set_launch_frames, R.string.set_launch_frames_sum, Prefs.LAUNCH_VIA_FRAMES, true);
         boolean privileged = Priv.canListTasks(c);
         boolean usage = Priv.usageAccess(c);
         row(getString(R.string.set_frames_mode),

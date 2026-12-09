@@ -62,7 +62,9 @@ From left to right: the Hub, the Active Frames, then pages of apps.
 ### Active Frames
 
 Open apps as large tiles, newest first, two columns, up to eight. A tap resumes the app, the
-cross closes it. Going home from an app lands on its frame.
+cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
+fill the screen (a setting turns this off).
 
 <p align="center">
   <img src="docs/screenshots/minimise.gif" width="300" alt="An app window shrinking into its Active Frame">
@@ -87,6 +89,8 @@ cross closes it. Going home from an app lands on its frame.
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
   to stay on the home, keep going to open the Hub.
 - **Instant delete** at the right end of every row.
+- **Nothing gets stuck.** The account list, an open conversation and the side menus are pushed
+  away with a swipe, as well as with Back.
 - **Light or dark** follows the system theme.
 
 ### Search

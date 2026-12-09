@@ -88,6 +88,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private boolean returning;
     private long pausedAt;
     private boolean startOnApps = true;
+    /** The frame an app is about to grow out of, between the tap and the start of the app. */
+    private FrameInfo launchingFrame;
     private float hubProgress;
     private boolean hubOpen;
     private ValueAnimator hubAnimator;
@@ -216,6 +218,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     protected void onPause() {
         pausedAt = SystemClock.uptimeMillis();
+        launchingFrame = null;
         super.onPause();
     }
 
@@ -691,10 +694,60 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     // ---- launching -----------------------------------------------------------------------
 
-    public void launchApp(AppInfo app, View source) {
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component)
+    /**
+     * Opens an app the BB10 way: the home moves to Active Frames, the app takes the first frame,
+     * and the frame grows to fill the screen. It is the way home, played backwards.
+     */
+    public void launchApp(final AppInfo app, View source) {
+        final Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(app.component)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        if (startSafely(i, source)) noteExternalLaunch(app.pkg);
+        if (!Prefs.bool(this, Prefs.LAUNCH_VIA_FRAMES, true)) {
+            if (startSafely(i, source)) noteExternalLaunch(app.pkg);
+            return;
+        }
+        if (launchingFrame != null) return;
+        if (search != null) closeSearch();
+        if (editMode) setEditMode(false);
+        if (hubProgress > 0) settleHub(false, false);
+        noteExternalLaunch(app.pkg);
+
+        ArrayList<FrameInfo> order = new ArrayList<>(framesPage.frames());
+        FrameInfo frame = null;
+        for (int k = 0; k < order.size(); k++) {
+            if (app.pkg.equals(order.get(k).pkg)) {
+                frame = order.remove(k);
+                break;
+            }
+        }
+        if (frame == null) {
+            frame = new FrameInfo();
+            frame.pkg = app.pkg;
+            frame.component = app.component;
+            frame.app = app;
+            frame.label = app.label;
+        }
+        order.add(0, frame);
+        while (order.size() > TaskSource.MAX_FRAMES) order.remove(order.size() - 1);
+
+        final FrameInfo target = frame;
+        launchingFrame = target;
+        boolean wasOnFrames = pager.current() == 0;
+        showFramesNow();
+        if (!wasOnFrames) {
+            framesPage.setAlpha(0.25f);
+            framesPage.animate().alpha(1f).setDuration(170).start();
+        }
+        framesPage.bind(order, true);
+        // Long enough to see the frame arrive, short enough not to feel like waiting.
+        root.postDelayed(() -> {
+            if (launchingFrame != target) return;
+            FrameView v = framesPage.viewFor(target.key());
+            if (!startSafely(i, v)) {
+                launchingFrame = null;
+                tasks.refresh();
+            }
+        }, wasOnFrames ? 200 : 260);
     }
 
     public void noteExternalLaunch(String pkg) {
@@ -752,6 +805,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     @Override
     public void onFramesChanged(List<FrameInfo> frames) {
+        // While an app is on its way out of its frame the grid is left as it was arranged for it.
+        if (launchingFrame != null) return;
         framesPage.bind(frames, started);
         if (animateReturn && started) {
             animateReturn = false;

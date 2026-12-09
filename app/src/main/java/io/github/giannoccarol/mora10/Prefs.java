@@ -23,6 +23,8 @@ public final class Prefs {
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
+    /** true (default): an app opens by taking a frame on Active Frames and growing out of it. */
+    public static final String LAUNCH_VIA_FRAMES = "launch_via_frames";
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
     public static final String HUB_THEME = "hub_theme";
 

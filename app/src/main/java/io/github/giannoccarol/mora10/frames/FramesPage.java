@@ -120,8 +120,14 @@ public final class FramesPage extends FrameLayout {
                 FrameView v = (FrameView) grid.getChildAt(i);
                 float[] from = oldPos.get(v.info.key());
                 if (from == null) {
+                    // A new frame arrives with a small pop.
+                    v.setPivotX(v.getWidth() / 2f);
+                    v.setPivotY(v.getHeight() / 2f);
                     v.setAlpha(0f);
-                    v.animate().alpha(1f).setDuration(200).start();
+                    v.setScaleX(0.82f);
+                    v.setScaleY(0.82f);
+                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190)
+                            .setInterpolator(new DecelerateInterpolator(1.6f)).start();
                 } else if (from[0] != v.getLeft() || from[1] != v.getTop()) {
                     v.setTranslationX(from[0] - v.getLeft());
                     v.setTranslationY(from[1] - v.getTop());

@@ -24,6 +24,7 @@ import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
@@ -42,6 +43,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SideMenu;
+import io.github.giannoccarol.mora10.SwipeAway;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
@@ -219,7 +221,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         bar.addView(more, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
         column.addView(bar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(96)));
 
-        drawerLayer = new FrameLayout(c);
+        drawerLayer = new DrawerLayer(c);
         drawerLayer.setBackgroundColor(0x99000000);
         drawerLayer.setOnClickListener(v -> setDrawer(false));
         drawerLayer.setVisibility(GONE);
@@ -684,6 +686,55 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             if (a.unread > 0) out.add(a);
         }
         return out;
+    }
+
+    /** The scrim and the account list on it; a drag to the left sends the list back. */
+    private final class DrawerLayer extends FrameLayout implements SwipeAway.Panel {
+        private final SwipeAway swipe;
+
+        DrawerLayer(Context c) {
+            super(c);
+            swipe = new SwipeAway(c, SwipeAway.TO_LEFT, this);
+        }
+
+        @Override
+        public void onDrag(float distance) {
+            drawer.animate().cancel();
+            drawer.setTranslationX(-distance);
+            getBackground().setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
+        }
+
+        @Override
+        public float extent() {
+            return Math.max(1, drawer.getWidth());
+        }
+
+        @Override
+        public void onRelease(boolean dismiss) {
+            getBackground().setAlpha(255);
+            if (dismiss) setDrawer(false);
+            else drawer.animate().translationX(0).setDuration(140).start();
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent e) {
+            return swipe.intercept(e);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            boolean was = swipe.dragging();
+            if (swipe.touch(e)) {
+                if (!was) {
+                    MotionEvent cancel = MotionEvent.obtain(e);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.onTouchEvent(cancel);
+                    cancel.recycle();
+                }
+                return true;
+            }
+            return super.onTouchEvent(e);
+        }
     }
 
     // ---- rows ----------------------------------------------------------------------------

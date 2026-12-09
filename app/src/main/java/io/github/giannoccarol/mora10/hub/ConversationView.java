@@ -14,6 +14,7 @@ import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -29,6 +30,7 @@ import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Dock;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.SwipeAway;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -57,6 +59,8 @@ public final class ConversationView extends LinearLayout {
     private final EditText input;
     private final TextView noReply;
     private final Bubbles adapter = new Bubbles();
+    private final SwipeAway swipe;
+    private boolean overActions;
     private HubItem item;
 
     public ConversationView(Context c, Host host, HubTheme theme) {
@@ -67,6 +71,24 @@ public final class ConversationView extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(theme.bg);
         setClickable(true);
+        swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
+            @Override
+            public void onDrag(float distance) {
+                animate().cancel();
+                setTranslationX(distance);
+            }
+
+            @Override
+            public float extent() {
+                return Math.max(1, getWidth());
+            }
+
+            @Override
+            public void onRelease(boolean dismiss) {
+                if (dismiss) host.closeConversation();
+                else animate().translationX(0).setDuration(140).start();
+            }
+        });
 
         LinearLayout header = new LinearLayout(c);
         header.setOrientation(HORIZONTAL);
@@ -168,6 +190,22 @@ public final class ConversationView extends LinearLayout {
 
     public HubItem item() {
         return item;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // The row of action buttons scrolls sideways itself.
+            overActions = actionScroll.getVisibility() == VISIBLE && e.getY() >= actionScroll.getTop()
+                    && e.getY() <= actionScroll.getBottom();
+        }
+        return !overActions && swipe.intercept(e);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (!overActions && swipe.touch(e)) return true;
+        return super.onTouchEvent(e);
     }
 
     public boolean typing() {

@@ -137,7 +137,8 @@ adb shell settings get secure enabled_notification_listeners
 
 - **Screen.** Sizes follow the display density, with the Classic at `ro.sf.lcd_density=240` as the
   reference (one design unit is one pixel there). Changing the density scales the launcher the
-  way it scales every other app.
+  way it scales every other app. Checked on the 720×720 emulator at 240 and at 280 dpi (the
+  "Large" display size): the 5×3 grid, the 2×2 Active Frames, the dock and the Hub all fit.
 - **Home key.** Pressing Home from an app lands on Active Frames with the app shrinking into its
   frame; pressing it on the home switches between Active Frames and the first page of apps. The
   ROM maps the end-call key to Home, so that key gives the BB10 "minimise".

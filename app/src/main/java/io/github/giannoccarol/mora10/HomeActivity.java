@@ -1021,6 +1021,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             search.animate().alpha(1f).setDuration(120).start();
         }
         search.open(initial);
+        // The search screen covers the home: the strip behind the status bar takes its colour.
+        tintStatusBar(1f);
         if (getResources().getConfiguration().keyboard != android.content.res.Configuration.KEYBOARD_QWERTY) {
             showKeyboard(search.field());
         }
@@ -1031,6 +1033,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         final SearchOverlay s = search;
         search = null;
         armedKey = 0;
+        tintStatusBar(hubProgress);
         hideKeyboard(s);
         s.animate().alpha(0f).setDuration(110).withEndAction(() -> root.removeView(s)).start();
         if (!root.isInTouchMode()) focusCurrentPage();

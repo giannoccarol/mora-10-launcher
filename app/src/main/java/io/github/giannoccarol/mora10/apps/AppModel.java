@@ -21,6 +21,7 @@ import android.os.UserHandle;
 import android.util.DisplayMetrics;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -123,7 +124,8 @@ public final class AppModel {
                 boolean system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                 AppInfo app = new AppInfo(cn, String.valueOf(info.getLabel()), system);
                 AppInfo previous = old.get(app.key);
-                if (previous != null && previous.icon != null && previous.label.equals(app.label)) {
+                if (previous != null && previous.icon != null && previous.icon.getWidth() == size
+                        && previous.label.equals(app.label)) {
                     app.icon = previous.icon;
                     app.tint = previous.tint;
                 } else {
@@ -149,8 +151,10 @@ public final class AppModel {
         });
     }
 
+    /** Side of the rendered icon bitmaps: enough for the size chosen in the settings. */
     public static int iconSize() {
-        return Ui.u(104);
+        int percent = Prefs.iconPercent(App.get());
+        return Ui.u(Math.max(104, Math.round(92 * percent / 100f) + 4));
     }
 
     /**

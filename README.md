@@ -58,6 +58,9 @@ From left to right: the Hub, the Active Frames, then pages of apps.
   indicator between them. The corners are the phone and the camera out of the box; hold one to
   make it any app, action or number.
 - **Unread counts** on icons, taken from the Hub.
+- **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
+  the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
+  with a switch that keeps them out of the search as well.
 
 ### Active Frames
 

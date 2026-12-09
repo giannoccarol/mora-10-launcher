@@ -88,6 +88,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private boolean returning;
     private long pausedAt;
     private boolean startOnApps = true;
+    private int iconLook;
     /** The frame an app is about to grow out of, between the tap and the start of the app. */
     private FrameInfo launchingFrame;
     private float hubProgress;
@@ -116,6 +117,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         drag = new DragController(this);
         cols = Prefs.cols(this);
         rows = Prefs.rows(this);
+        iconLook = Prefs.iconPercent(this) * 2 + (Prefs.bool(this, Prefs.ICON_LABELS, true) ? 1 : 0);
         layout = Layout.load(this);
 
         root = new HomeRoot(this);
@@ -193,6 +195,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         wasStopped = false;
         int c = Prefs.cols(this);
         int r = Prefs.rows(this);
+        int look = Prefs.iconPercent(this) * 2 + (Prefs.bool(this, Prefs.ICON_LABELS, true) ? 1 : 0);
+        if (look != iconLook) {
+            // Size or names changed: icons are drawn again, at the new size.
+            boolean resized = look / 2 != iconLook / 2;
+            iconLook = look;
+            if (resized) apps.reload();
+            else if (!grids.isEmpty()) syncPages(false);
+        }
         if (c != cols || r != rows) {
             cols = c;
             rows = r;

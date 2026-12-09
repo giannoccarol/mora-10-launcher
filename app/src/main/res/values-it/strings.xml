@@ -115,6 +115,12 @@
     <string name="set_grid_rows">Righe di icone</string>
     <string name="set_grid_sum">In ogni pagina di app</string>
     <string name="set_auto">Auto (%1$d)</string>
+    <string name="set_icon_size">Dimensione delle icone</string>
+    <string name="set_icon_size_sum">Fin dove la griglia lascia spazio; meno colonne o righe ne lasciano di più</string>
+    <string name="set_icon_labels">Nomi delle icone</string>
+    <string name="set_icon_labels_sum">Mostra il nome sotto ogni icona</string>
+    <string name="set_search_hidden">Trova le app nascoste nella ricerca</string>
+    <string name="set_search_hidden_sum">No: un\'app nascosta si può far ricomparire solo da qui</string>
     <string name="set_dock_left">Scorciatoia in basso a sinistra</string>
     <string name="set_dock_right">Scorciatoia in basso a destra</string>
     <string name="set_dock_sum">Un\'app, un\'azione o un numero; si cambia anche tenendo premuta l\'icona nella home</string>
@@ -131,7 +137,7 @@
     <string name="set_swipe_notifications">Notifiche</string>
     <string name="set_swipe_quick">Impostazioni rapide</string>
     <string name="set_hidden_apps">App nascoste</string>
-    <string name="set_hidden_apps_sum">Non compaiono nella home; la ricerca le trova comunque</string>
+    <string name="set_hidden_apps_sum">Scegli quali app restano fuori dalla home</string>
     <string name="set_default_home">App home predefinita</string>
     <string name="set_default_home_sum">Scegli quale launcher apre il tasto Home</string>
     <string name="set_typing">Scrivere sulla home</string>

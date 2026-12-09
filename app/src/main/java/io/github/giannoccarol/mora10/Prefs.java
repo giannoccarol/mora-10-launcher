@@ -28,7 +28,19 @@ public final class Prefs {
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
     public static final String HUB_THEME = "hub_theme";
 
+    /** Icon size on the home, in percent of the normal size. */
+    public static final String ICON_SIZE = "icon_size";
+    /** false: icons are shown without their names. */
+    public static final String ICON_LABELS = "icon_labels";
+    /** false: apps hidden from the home are left out of the search too. */
+    public static final String SEARCH_HIDDEN = "search_hidden";
+    public static final int[] ICON_SIZES = {70, 85, 100, 115, 130, 150};
+
     private static SharedPreferences sp;
+
+    public static int iconPercent(Context c) {
+        return Math.max(60, Math.min(160, get(c).getInt(ICON_SIZE, 100)));
+    }
 
     public static SharedPreferences get(Context c) {
         if (sp == null) {

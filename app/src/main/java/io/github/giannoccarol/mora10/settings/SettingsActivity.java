@@ -251,6 +251,16 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.set_grid_rows), getString(R.string.set_grid_sum),
                 autoRows ? getString(R.string.set_auto, rows) : String.valueOf(rows),
                 () -> chooseNumber(R.string.set_grid_rows, 2, 7, Prefs.ROWS, true));
+        final int percent = Prefs.iconPercent(c);
+        row(getString(R.string.set_icon_size), getString(R.string.set_icon_size_sum), percent + " %", () -> {
+            String[] names = new String[Prefs.ICON_SIZES.length];
+            for (int i = 0; i < names.length; i++) names[i] = Prefs.ICON_SIZES[i] + " %";
+            new AlertDialog.Builder(c).setTitle(R.string.set_icon_size).setItems(names, (d, which) -> {
+                Prefs.put(c, Prefs.ICON_SIZE, Prefs.ICON_SIZES[which]);
+                build();
+            }).show();
+        });
+        toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
         row(getString(R.string.set_dock_left), getString(R.string.set_dock_sum),
                 Shortcuts.describe(c, Dock.action(c, Dock.LEFT)), () -> chooseDock(Dock.LEFT));
         row(getString(R.string.set_dock_right), getString(R.string.set_dock_sum),
@@ -270,6 +280,7 @@ public final class SettingsActivity extends Activity {
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
+        toggle(R.string.set_search_hidden, R.string.set_search_hidden_sum, Prefs.SEARCH_HIDDEN, true);
         row(getString(R.string.set_default_home), getString(R.string.set_default_home_sum), null,
                 () -> open(new Intent(Settings.ACTION_HOME_SETTINGS)));
 

@@ -19,6 +19,7 @@ import android.text.TextUtils;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.hub.Accounts;
@@ -225,7 +226,10 @@ public final class SearchEngine {
         ArrayList<AppInfo> first = new ArrayList<>();
         ArrayList<AppInfo> second = new ArrayList<>();
         ArrayList<AppInfo> third = new ArrayList<>();
+        boolean showHidden = Prefs.bool(c, Prefs.SEARCH_HIDDEN, true);
+        java.util.Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new java.util.HashSet<>());
         for (AppInfo a : App.get().apps().all()) {
+            if (!showHidden && hidden.contains(a.key)) continue;
             if (a.folded.startsWith(folded)) first.add(a);
             else if (a.folded.contains(" " + folded)) second.add(a);
             else if (a.folded.contains(folded) || initials(a.folded).startsWith(folded)) third.add(a);

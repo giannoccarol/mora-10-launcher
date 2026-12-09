@@ -115,6 +115,12 @@
     <string name="set_grid_rows">Rows of icons</string>
     <string name="set_grid_sum">On every page of apps</string>
     <string name="set_auto">Auto (%1$d)</string>
+    <string name="set_icon_size">Icon size</string>
+    <string name="set_icon_size_sum">As far as the grid leaves room; fewer columns or rows make room for more</string>
+    <string name="set_icon_labels">Icon names</string>
+    <string name="set_icon_labels_sum">Show the name under every icon</string>
+    <string name="set_search_hidden">Find hidden apps in search</string>
+    <string name="set_search_hidden_sum">Off: a hidden app can only be shown again from here</string>
     <string name="set_dock_left">Bottom-left shortcut</string>
     <string name="set_dock_right">Bottom-right shortcut</string>
     <string name="set_dock_sum">An app, an action or a number; holding the icon on the home changes it too</string>
@@ -131,7 +137,7 @@
     <string name="set_swipe_notifications">Notifications</string>
     <string name="set_swipe_quick">Quick settings</string>
     <string name="set_hidden_apps">Hidden apps</string>
-    <string name="set_hidden_apps_sum">Not shown on the home; search still finds them</string>
+    <string name="set_hidden_apps_sum">Choose which apps stay off the home</string>
     <string name="set_default_home">Default home app</string>
     <string name="set_default_home_sum">Choose which launcher the Home key opens</string>
     <string name="set_typing">Typing on the home</string>

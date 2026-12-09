@@ -22,6 +22,7 @@ import android.view.ViewConfiguration;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -58,6 +59,10 @@ public final class IconView extends View {
     private boolean longFired;
     private final int slop;
     private final long phase = (long) (Math.random() * 600);
+    /** Icon size in percent and whether names are shown, as set when this view was made. */
+    private final int percent;
+    private final boolean labels;
+    private boolean singleLine;
 
     private final Runnable longPress = new Runnable() {
         @Override
@@ -72,6 +77,8 @@ public final class IconView extends View {
     public IconView(Context context) {
         super(context);
         home = (HomeActivity) context;
+        percent = Prefs.iconPercent(context);
+        labels = Prefs.bool(context, Prefs.ICON_LABELS, true);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setFocusable(true);
         text.setTypeface(Ui.regular);
@@ -145,10 +152,21 @@ public final class IconView extends View {
         return app != null && !app.system;
     }
 
-    /** Side of the icon artwork: as large as the cell allows, never larger than the rendered bitmap. */
+    /**
+     * Side of the icon artwork: the size chosen in the settings (92 units at 100 %), as far as the
+     * cell has room for it next to the name.
+     */
     private int artSize() {
         int w = getWidth() > 0 ? getWidth() : Ui.u(144);
-        return Math.min(Ui.u(92), Math.round(w * 0.80f));
+        int h = getHeight() > 0 ? getHeight() : Ui.u(190);
+        int wanted = Ui.u(92 * percent / 100f);
+        int roomW = Math.round(w * (labels ? 0.84f : 0.92f));
+        int size = Math.min(wanted, roomW);
+        int twoLines = h - Ui.u(12) - (labels ? Ui.u(8) + 2 * Ui.u(26) : 0);
+        int oneLine = h - Ui.u(12) - (labels ? Ui.u(8) + Ui.u(26) : 0);
+        // An enlarged icon may take the room of the name's second line; the name is then cut to one.
+        singleLine = labels && percent > 100 && size > twoLines;
+        return Math.max(Ui.u(36), Math.min(size, singleLine ? oneLine : twoLines));
     }
 
     /** Area of the icon artwork inside this view. */
@@ -161,7 +179,8 @@ public final class IconView extends View {
 
     private int iconTop() {
         // Room is kept for two lines of name, so icons line up whatever the names are.
-        int content = artSize() + Ui.u(8) + 2 * Ui.u(26);
+        int art = artSize();
+        int content = art + (labels ? Ui.u(8) + (singleLine ? 1 : 2) * Ui.u(26) : 0);
         return Math.max(Ui.u(6), (getHeight() - content) / 2);
     }
 
@@ -171,6 +190,10 @@ public final class IconView extends View {
         line2 = "";
         if (text.measureText(label) <= max) {
             line1 = label;
+            return;
+        }
+        if (singleLine) {
+            line1 = TextUtils.ellipsize(label, text, max, TextUtils.TruncateAt.END).toString();
             return;
         }
         int cut = -1;
@@ -270,9 +293,11 @@ public final class IconView extends View {
             layoutLabel(w);
             shownWidth = w;
         }
-        float base = top + s + Ui.uf(8) + Ui.uf(20);
-        c.drawText(line1, w / 2f, base, text);
-        if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
+        if (labels) {
+            float base = top + s + Ui.uf(8) + Ui.uf(20);
+            c.drawText(line1, w / 2f, base, text);
+            if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
+        }
 
         if (badge > 0 && !edit) {
             float r = Ui.uf(17);

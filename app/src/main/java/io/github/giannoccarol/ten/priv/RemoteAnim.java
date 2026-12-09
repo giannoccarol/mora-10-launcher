@@ -59,6 +59,13 @@ public final class RemoteAnim {
         void homeFinished(int taskId);
     }
 
+    /** Height of the status bar, cut from a window while it is frame-sized. */
+    private static volatile int topInset;
+
+    public static void setTopInset(int px) {
+        topInset = Math.max(0, px);
+    }
+
     private static Method setMatrix;
     private static Method setWindowCrop;
     private static Field fMode;
@@ -170,11 +177,13 @@ public final class RemoteAnim {
         float top = small.top + (full.top - small.top) * p;
         float width = small.width() + (fw - small.width()) * p;
         float scale = width / fw;
-        float smallCrop = Math.min(fh, fw * small.height() / Math.max(1f, small.width()));
+        // A full-screen window carries the status bar strip; a frame shows the app from below it.
+        float strip = full.top == 0 ? topInset * (1f - p) : 0f;
+        float smallCrop = Math.min(fh - (full.top == 0 ? topInset : 0), fw * small.height() / Math.max(1f, small.width()));
         float cropH = smallCrop + (fh - smallCrop) * p;
         m.setScale(scale, scale);
-        m.postTranslate(left, top);
-        crop.set(0, 0, Math.round(fw), Math.round(cropH));
+        m.postTranslate(left, top - strip * scale);
+        crop.set(0, Math.round(strip), Math.round(fw), Math.round(strip + cropH));
         setMatrix.invoke(tx, t.leash, m, v);
         setWindowCrop.invoke(tx, t.leash, crop);
     }

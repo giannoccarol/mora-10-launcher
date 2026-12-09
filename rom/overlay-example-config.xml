@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  Example for the device overlay of frameworks/base (overlay/frameworks/base/core/res/res/values/config.xml):
+  gives the Hub notification access from the first boot, with no visit to the settings.
+  Merge this string into the device's own overlay file; do not ship this file as it is.
+-->
+<resources>
+    <!-- Colon separated list of packages granted Notification Listener access by default. -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.ten</string>
+</resources>

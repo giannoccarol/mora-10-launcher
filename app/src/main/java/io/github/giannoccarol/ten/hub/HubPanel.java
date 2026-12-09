@@ -170,7 +170,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         list.setOnItemClickListener((parent, view, position, id) -> {
             HubItem it = visible.get(position);
             // The mark at the right end of a row is its instant action: delete without opening.
-            if (list.isInTouchMode() && lastTouchX > list.getWidth() - Ui.u(ACTION_W)) store.delete(it);
+            // Deleting waits for the touch to finish, or the list keeps its highlight on the empty row.
+            if (list.isInTouchMode() && lastTouchX > list.getWidth() - Ui.u(ACTION_W)) list.post(() -> store.delete(it));
             else openItem(it, false);
         });
         list.setOnItemLongClickListener((parent, view, position, id) -> {

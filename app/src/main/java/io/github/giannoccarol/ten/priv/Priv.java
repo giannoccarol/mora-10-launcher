@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
+import android.graphics.Point;
+import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
 import android.os.Bundle;
 import android.os.Process;
@@ -83,8 +85,19 @@ public final class Priv {
         return taskManager;
     }
 
+    /** A task screenshot and how many of its top rows belong to the status bar. */
+    public static final class Snapshot {
+        public final Bitmap bitmap;
+        public final int top;
+
+        Snapshot(Bitmap bitmap, int top) {
+            this.bitmap = bitmap;
+            this.top = top;
+        }
+    }
+
     /** The last screenshot the system kept for a task, or null. Needs READ_FRAME_BUFFER. */
-    public static Bitmap taskSnapshot(int taskId) {
+    public static Snapshot taskSnapshot(int taskId) {
         Object atm = taskManager();
         if (atm == null) return null;
         try {
@@ -99,11 +112,26 @@ public final class Priv {
             } catch (Throwable ignored) {
                 // Older builds have no colour space on the snapshot.
             }
+            Bitmap bitmap;
             if (buffer instanceof HardwareBuffer) {
-                return Bitmap.wrapHardwareBuffer((HardwareBuffer) buffer, cs);
+                bitmap = Bitmap.wrapHardwareBuffer((HardwareBuffer) buffer, cs);
+            } else {
+                Method wrap = Bitmap.class.getMethod("wrapHardwareBuffer", buffer.getClass(), ColorSpace.class);
+                bitmap = (Bitmap) wrap.invoke(null, buffer, cs);
             }
-            Method wrap = Bitmap.class.getMethod("wrapHardwareBuffer", buffer.getClass(), ColorSpace.class);
-            return (Bitmap) wrap.invoke(null, buffer, cs);
+            if (bitmap == null) return null;
+            int top = 0;
+            try {
+                // The screenshot covers the whole window: find the strip that lay under the status bar.
+                Rect insets = (Rect) snap.getClass().getMethod("getContentInsets").invoke(snap);
+                Point size = (Point) snap.getClass().getMethod("getTaskSize").invoke(snap);
+                if (insets != null && size != null && size.x > 0) {
+                    top = Math.round(insets.top * (bitmap.getWidth() / (float) size.x));
+                }
+            } catch (Throwable ignored) {
+                // Keep the whole picture.
+            }
+            return new Snapshot(bitmap, Math.max(0, Math.min(top, bitmap.getHeight() / 3)));
         } catch (Throwable t) {
             Log.w(TAG, "getTaskSnapshot failed: " + t);
             return null;

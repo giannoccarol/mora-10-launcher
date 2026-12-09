@@ -211,7 +211,7 @@ public final class HomeRoot extends FrameLayout {
         float w = Ui.uf(92);
         float left = edge - w;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.withAlpha(0xFF000000, 0.86f * alpha));
+        paint.setColor(Ui.withAlpha(0xFF101010, 0.97f * alpha));
         c.drawRect(left, 0, edge, getHeight(), paint);
         float step = Ui.uf(104);
         int n = Math.min(peek.size(), Math.max(1, (int) (getHeight() / step)));

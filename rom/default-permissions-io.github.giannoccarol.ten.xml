@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  Optional. Run-time permissions granted to Ten Launcher on first boot, so that the home search
+  finds contacts and "call" actions dial directly. The user can still revoke them (fixed="false").
+-->
+<exceptions>
+    <exception package="io.github.giannoccarol.ten">
+        <permission name="android.permission.READ_CONTACTS" fixed="false" />
+        <permission name="android.permission.CALL_PHONE" fixed="false" />
+    </exception>
+</exceptions>

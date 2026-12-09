@@ -20,6 +20,8 @@ public final class FrameInfo {
     public AppInfo app;
     /** Last screenshot of the task; only available in privileged mode. */
     public Bitmap thumb;
+    /** Rows at the top of the screenshot that belong to the status bar and are not shown. */
+    public int thumbTop;
 
     public String key() {
         return taskId >= 0 ? "t" + taskId : pkg;

@@ -26,8 +26,8 @@ import java.util.List;
  * The layout is changed while the icon is in the air, so the other icons make room as on BB10.
  */
 public final class DragController {
-    private static final long REORDER_DWELL = 170;
-    private static final long FOLDER_DWELL = 260;
+    private static final long REORDER_DWELL = 380;
+    private static final long FOLDER_DWELL = 220;
     private static final long EDGE_DWELL = 650;
 
     private final HomeActivity home;
@@ -176,7 +176,7 @@ public final class DragController {
         Layout.Item over = items.get(cell);
         page.cellRect(cell, tmp);
         float fx = (px - tmp.left) / Math.max(1f, tmp.width());
-        boolean centre = fx > 0.22f && fx < 0.78f && !item.isFolder();
+        boolean centre = fx > 0.18f && fx < 0.82f && !item.isFolder();
         if (over != hoverItem || centre != hoverCentre) {
             hoverItem = over;
             hoverCentre = centre;

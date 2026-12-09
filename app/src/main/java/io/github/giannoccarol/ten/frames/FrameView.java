@@ -7,10 +7,12 @@ package io.github.giannoccarol.ten.frames;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -45,6 +47,8 @@ public final class FrameView extends View {
     private StaticLayout snippetLayout;
     private int badge;
     private boolean closeArmed;
+    private LinearGradient strip;
+    private int stripTop = -1;
 
     public FrameView(Context context) {
         super(context);
@@ -52,7 +56,7 @@ public final class FrameView extends View {
         setFocusable(true);
         setClickable(true);
         text.setTypeface(Ui.regular);
-        text.setTextSize(Ui.uf(24));
+        text.setTextSize(Ui.uf(23));
         small.setTypeface(Ui.regular);
         small.setTextSize(Ui.uf(21));
         small.setColor(0xE6FFFFFF);
@@ -99,12 +103,18 @@ public final class FrameView extends View {
         if (info == null) return;
         boolean active = isFocused() || isPressed();
 
+        // A soft shadow lifts the tile off the wallpaper.
         paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF000000);
+        paint.setShadowLayer(Ui.uf(9), 0, Ui.uf(3), 0x70000000);
+        c.drawRect(0, 0, w, h, paint);
+        paint.clearShadowLayer();
         if (info.thumb != null) {
             Bitmap b = info.thumb;
             // Fill the tile's width and keep the top of the app, as a minimised window would.
-            int srcH = Math.min(b.getHeight(), Math.round(b.getWidth() * (body / (float) w)));
-            src.set(0, 0, b.getWidth(), srcH);
+            int from = Math.min(info.thumbTop, b.getHeight() - 1);
+            int srcH = Math.min(b.getHeight() - from, Math.round(b.getWidth() * (body / (float) w)));
+            src.set(0, from, b.getWidth(), from + srcH);
             dst.set(0, 0, w, body);
             paint.setColor(0xFF000000);
             c.drawRect(dst, paint);
@@ -138,9 +148,21 @@ public final class FrameView extends View {
         }
 
         // The strip: icon and name on the left, close on the right.
-        paint.setColor(active ? Ui.ACCENT : 0xFFEFEFEF);
-        c.drawRect(0, body, w, h, paint);
-        int ink = active ? 0xFFFFFFFF : 0xFF262626;
+        if (active) {
+            paint.setColor(Ui.ACCENT);
+            c.drawRect(0, body, w, h, paint);
+        } else {
+            if (strip == null || stripTop != body) {
+                strip = new LinearGradient(0, body, 0, h, 0xFFFCFCFC, 0xFFE2E2E2, Shader.TileMode.CLAMP);
+                stripTop = body;
+            }
+            paint.setShader(strip);
+            c.drawRect(0, body, w, h, paint);
+            paint.setShader(null);
+            paint.setColor(0xFFBDBDBD);
+            c.drawRect(0, body, w, body + Math.max(1, Ui.u(1)), paint);
+        }
+        int ink = active ? 0xFFFFFFFF : 0xFF2B2B2B;
         float x = Ui.uf(8);
         if (info.app != null && info.app.icon != null && info.thumb != null) {
             float is = foot - Ui.uf(12);
@@ -162,8 +184,8 @@ public final class FrameView extends View {
             c.drawRect(w - closeW, body, w, h, paint);
             ink = 0xFFFFFFFF;
         }
-        paint.setColor(ink);
-        Glyph.draw(c, Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs, paint, 2.0f, scratch);
+        paint.setColor(active || closeArmed ? 0xFFFFFFFF : 0xFF5C5C5C);
+        Glyph.draw(c, Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs, paint, 1.6f, scratch);
 
         if (badge > 0) {
             float r = Ui.uf(18);
@@ -181,9 +203,10 @@ public final class FrameView extends View {
             text.setTextAlign(Paint.Align.LEFT);
         }
 
+        // A hairline all round; the frame with the focus gets the accent colour instead.
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.uf(active ? 4 : 2));
-        paint.setColor(active ? Ui.ACCENT : 0xFF121212);
+        paint.setStrokeWidth(active ? Ui.uf(3) : Math.max(1f, Ui.uf(1.2f)));
+        paint.setColor(active ? Ui.ACCENT : 0x8C000000);
         float in = paint.getStrokeWidth() / 2f;
         c.drawRect(in, in, w - in, h - in, paint);
         paint.setStyle(Paint.Style.FILL);

@@ -11,7 +11,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 
 import io.github.giannoccarol.ten.App;
 import io.github.giannoccarol.ten.Prefs;
@@ -50,7 +49,7 @@ public final class TaskSource {
     private final ArrayList<Listener> listeners = new ArrayList<>();
     private final HashMap<String, Long> local = new HashMap<>();
     private final HashMap<String, Long> closed = new HashMap<>();
-    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> thumbs =
+    private final java.util.concurrent.ConcurrentHashMap<String, Priv.Snapshot> thumbs =
             new java.util.concurrent.ConcurrentHashMap<>();
     private List<FrameInfo> frames = Collections.emptyList();
 
@@ -124,8 +123,11 @@ public final class TaskSource {
         App.IO.execute(() -> {
             final List<FrameInfo> list = privileged() ? loadSystem() : loadLocal();
             for (FrameInfo f : list) {
-                Bitmap t = thumbs.get(f.key());
-                if (t != null) f.thumb = t;
+                Priv.Snapshot t = thumbs.get(f.key());
+                if (t != null) {
+                    f.thumb = t.bitmap;
+                    f.thumbTop = t.top;
+                }
             }
             App.MAIN.post(() -> {
                 frames = list;
@@ -246,10 +248,11 @@ public final class TaskSource {
     public void loadThumb(final FrameInfo f, final Runnable done) {
         if (f.taskId < 0 || !Priv.canSnapshot(context)) return;
         App.IO.execute(() -> {
-            final Bitmap b = Priv.taskSnapshot(f.taskId);
+            final Priv.Snapshot b = Priv.taskSnapshot(f.taskId);
             if (b == null) return;
             App.MAIN.post(() -> {
-                f.thumb = b;
+                f.thumb = b.bitmap;
+                f.thumbTop = b.top;
                 thumbs.put(f.key(), b);
                 if (done != null) done.run();
             });

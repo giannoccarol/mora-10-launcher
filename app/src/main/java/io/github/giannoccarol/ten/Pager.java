@@ -5,6 +5,7 @@
 package io.github.giannoccarol.ten;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -12,6 +13,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.Interpolator;
 import android.widget.Scroller;
+
+import java.util.ArrayList;
 
 /** Horizontal pages that snap, written on the framework alone (no support library). */
 public final class Pager extends ViewGroup {
@@ -79,6 +82,20 @@ public final class Pager extends ViewGroup {
             postInvalidateOnAnimation();
         }
         if (changed && listener != null) listener.onPageSelected(page);
+    }
+
+    // Only the page on screen takes part in focus: the trackpad never lands on a page that is
+    // scrolled out of view.
+    @Override
+    protected boolean onRequestFocusInDescendants(int direction, Rect previouslyFocusedRect) {
+        View page = getChildAt(current);
+        return page != null && page.requestFocus(direction, previouslyFocusedRect);
+    }
+
+    @Override
+    public void addFocusables(ArrayList<View> views, int direction, int focusableMode) {
+        View page = getChildAt(current);
+        if (page != null) page.addFocusables(views, direction, focusableMode);
     }
 
     @Override

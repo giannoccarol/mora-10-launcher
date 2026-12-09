@@ -17,6 +17,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -85,6 +86,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private boolean wasStopped;
     /** True between onStart and onResume when the launcher comes back from behind another app. */
     private boolean returning;
+    private long pausedAt;
     private float hubProgress;
     private boolean hubOpen;
     private ValueAnimator hubAnimator;
@@ -143,8 +145,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (Priv.canRemoteAnimate(this)) remoteHome = RemoteAnim.registerHome(this, this);
     }
 
+    private int dimColor() {
+        return Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x40000000 : 0x00000000;
+    }
+
     private void applyLook() {
-        root.setBackgroundColor(Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x40000000 : 0x00000000);
+        root.setBackgroundColor(dimColor());
+        // The strip behind the status bar gets the same tint, so the wallpaper reads as one surface.
+        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, hubProgress));
     }
 
     /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
@@ -178,7 +186,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         applyLook();
         dock.refresh();
         if (hub.dark() != io.github.giannoccarol.ten.hub.HubTheme.get(this).dark) buildHub();
-        tasks.refresh();
         if (!HubService.connected() && HubService.granted(this)) {
             // The listener is enabled but the system has not bound it (after an update, for instance).
             try {
@@ -194,8 +201,17 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onResume() {
         super.onResume();
         returning = false;
+        // Also here, not only in onStart: an app with a see-through window pauses the launcher
+        // without stopping it.
+        tasks.refresh();
         hub.refresh();
         onHubChanged();
+    }
+
+    @Override
+    protected void onPause() {
+        pausedAt = SystemClock.uptimeMillis();
+        super.onPause();
     }
 
     @Override
@@ -218,9 +234,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!Intent.ACTION_MAIN.equals(intent.getAction())) return;
-        // A Home press reaches an activity that is already in front between onPause and onResume;
-        // one that was behind another app is restarted first.
-        boolean wasFront = !returning;
+        // A Home press reaches an activity that is already in front right after pausing it. One
+        // that was behind another app was stopped, or (under a see-through window) paused long ago.
+        boolean wasFront = !returning && SystemClock.uptimeMillis() - pausedAt < 400;
         closeTransient();
         if (!wasFront) {
             // Coming back from an app: land on its frame, as minimising does on BB10.
@@ -267,6 +283,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && remoteHome && root.getRootWindowInsets() != null) {
+            RemoteAnim.setTopInset(root.getRootWindowInsets().getStableInsetTop());
+        }
         if (hasFocus && getCurrentFocus() == null && !root.isInTouchMode()) focusCurrentPage();
     }
 
@@ -852,7 +871,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
         hub.setTranslationX((p - 1f) * w);
         content.setTranslationX(p * w);
-        getWindow().setStatusBarColor(Ui.blend(0x00000000, 0xFF000000, p));
+        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, p));
         indicator.setPosition(pagerPosition - p);
         root.invalidate();
     }

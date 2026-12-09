@@ -29,6 +29,7 @@ public final class FramesPage extends FrameLayout {
     private final Grid grid;
     private final TextView empty;
     private List<FrameInfo> frames = new ArrayList<>();
+    private int viewport;
 
     public FramesPage(Context context) {
         super(context);
@@ -52,6 +53,15 @@ public final class FramesPage extends FrameLayout {
 
     public List<FrameInfo> frames() {
         return frames;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        // Tile height follows the page height (two rows per page): lay the grid out again when the
+        // page is resized, for instance while a soft keyboard comes and goes.
+        viewport = h;
+        post(grid::requestLayout);
     }
 
     @Override
@@ -83,7 +93,10 @@ public final class FramesPage extends FrameLayout {
             if (fresh) v = new FrameView(getContext());
             else {
                 v.animate().cancel();
-                if (f.thumb == null && v.info.thumb != null) f.thumb = v.info.thumb;
+                if (f.thumb == null && v.info.thumb != null) {
+                    f.thumb = v.info.thumb;
+                    f.thumbTop = v.info.thumbTop;
+                }
             }
             v.bind(f);
             v.setAlpha(1f);
@@ -196,10 +209,9 @@ public final class FramesPage extends FrameLayout {
         }
 
         private int tileH() {
-            int viewport = FramesPage.this.getHeight();
-            if (viewport <= 0) viewport = Ui.u(540);
+            int page = viewport > 0 ? viewport : Ui.u(580);
             // Two rows fill the page; on tall screens tiles stay close to the square device's shape.
-            int h = (viewport - 2 * top() - gap()) / 2;
+            int h = Math.max(Ui.u(120), (page - 2 * top() - gap()) / 2);
             int max = Math.round(tileW(getWidthOrScreen()) * 0.83f);
             return Math.min(h, max);
         }

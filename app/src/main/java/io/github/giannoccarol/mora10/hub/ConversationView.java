@@ -27,14 +27,16 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.giannoccarol.mora10.App;
-import io.github.giannoccarol.mora10.Dock;
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.KeyButton;
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SwipeAway;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * One Hub entry opened: the conversation so far (or the full notification), the notification's
@@ -49,7 +51,8 @@ public final class ConversationView extends LinearLayout {
 
     private final HubStore store;
     private final Host host;
-    private final HubTheme theme;
+    private final Look look;
+    private final TextView avatar;
     private final TextView title;
     private final TextView subtitle;
     private final ListView list;
@@ -63,13 +66,13 @@ public final class ConversationView extends LinearLayout {
     private boolean overActions;
     private HubItem item;
 
-    public ConversationView(Context c, Host host, HubTheme theme) {
+    public ConversationView(Context c, Host host, Look look) {
         super(c);
         this.host = host;
-        this.theme = theme;
+        this.look = look;
         store = App.get().hub();
         setOrientation(VERTICAL);
-        setBackgroundColor(theme.bg);
+        setBackgroundColor(look.base);
         setClickable(true);
         swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
             @Override
@@ -90,29 +93,32 @@ public final class ConversationView extends LinearLayout {
             }
         });
 
+        // Header: back, who it is, open in the app.
         LinearLayout header = new LinearLayout(c);
         header.setOrientation(HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(theme.header);
-        Dock.Button back = new Dock.Button(c, Glyph.BACK).colors(theme.headerText, Ui.ACCENT).size(40);
+        Ui.pad(header, 14, 0, 14, 0);
+        KeyButton back = new KeyButton(c, look, Glyph.BACK).round();
         back.setContentDescription(c.getString(R.string.back));
         back.setOnClickListener(v -> host.closeConversation());
-        header.addView(back, new LayoutParams(Ui.u(80), LayoutParams.MATCH_PARENT));
+        header.addView(back, new LayoutParams(Ui.u(60), Ui.u(60)));
+        avatar = Ui.line(c, 26, 0xFFFFFFFF, Ui.semibold);
+        avatar.setGravity(Gravity.CENTER);
+        LayoutParams avlp = new LayoutParams(Ui.u(56), Ui.u(56));
+        avlp.setMargins(Ui.u(14), 0, Ui.u(14), 0);
+        header.addView(avatar, avlp);
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(VERTICAL);
-        title = Ui.line(c, 29, theme.headerText, Ui.semibold);
-        subtitle = Ui.line(c, 20, theme.textDim, Ui.regular);
+        title = Ui.line(c, 29, look.text, Ui.semibold);
+        subtitle = Ui.line(c, 21, look.textDim, Ui.regular);
         names.addView(title);
         names.addView(subtitle);
         header.addView(names, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        Dock.Button open = new Dock.Button(c, Glyph.OPEN).colors(theme.headerText, Ui.ACCENT).size(38);
+        KeyButton open = new KeyButton(c, look, Glyph.OPEN).round().glyphSize(28);
         open.setContentDescription(c.getString(R.string.open_in_app));
         open.setOnClickListener(v -> host.openInApp(item));
-        header.addView(open, new LayoutParams(Ui.u(84), LayoutParams.MATCH_PARENT));
-        addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(80)));
-        View accent = new View(c);
-        accent.setBackgroundColor(Ui.ACCENT);
-        addView(accent, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(3)));
+        header.addView(open, new LayoutParams(Ui.u(60), Ui.u(60)));
+        addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
 
         list = new ListView(c);
         list.setDivider(null);
@@ -120,42 +126,43 @@ public final class ConversationView extends LinearLayout {
         list.setStackFromBottom(true);
         list.setTranscriptMode(ListView.TRANSCRIPT_MODE_ALWAYS_SCROLL);
         list.setCacheColorHint(0);
+        list.setVerticalScrollBarEnabled(false);
+        list.setOverScrollMode(OVER_SCROLL_NEVER);
         list.setAdapter(adapter);
         list.setFocusable(false);
-        list.setPadding(0, Ui.u(10), 0, Ui.u(10));
+        list.setPadding(0, Ui.u(8), 0, Ui.u(8));
         list.setClipToPadding(false);
         addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         actions = new LinearLayout(c);
         actions.setOrientation(HORIZONTAL);
-        Ui.pad(actions, 12, 8, 12, 8);
+        Ui.pad(actions, 14, 6, 14, 6);
         actionScroll = new HorizontalScrollView(c);
         actionScroll.setHorizontalScrollBarEnabled(false);
-        actionScroll.setBackgroundColor(theme.bar);
+        actionScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         actionScroll.addView(actions);
         addView(actionScroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        View barLine = new View(c);
-        barLine.setBackgroundColor(theme.line);
-        addView(barLine, new LayoutParams(LayoutParams.MATCH_PARENT, Math.max(1, Ui.u(1.5f))));
+        // Reply: a long soft field and a round key to send.
         replyBar = new LinearLayout(c);
         replyBar.setOrientation(HORIZONTAL);
-        replyBar.setGravity(Gravity.CENTER_VERTICAL);
-        replyBar.setBackgroundColor(theme.bar);
+        replyBar.setGravity(Gravity.BOTTOM);
+        Ui.pad(replyBar, 14, 6, 14, 14);
         input = new EditText(c);
         input.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(27));
         input.setTypeface(Ui.regular);
-        input.setTextColor(theme.text);
-        input.setHintTextColor(theme.textFaint);
+        input.setTextColor(look.text);
+        input.setHintTextColor(look.textFaint);
         input.setHint(R.string.hub_reply_hint);
-        GradientDrawable field = Ui.rect(theme.input, 4);
-        field.setStroke(Math.max(1, Ui.u(1.5f)), theme.line);
+        GradientDrawable field = look.keycap(look.key, 32);
         input.setBackground(field);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         input.setMaxLines(3);
+        input.setMinHeight(Ui.u(64));
+        input.setGravity(Gravity.CENTER_VERTICAL);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        Ui.pad(input, 16, 12, 16, 12);
+        Ui.pad(input, 26, 12, 26, 12);
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 send();
@@ -172,19 +179,19 @@ public final class ConversationView extends LinearLayout {
             }
             return false;
         });
-        LayoutParams ilp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-        ilp.setMargins(Ui.u(12), Ui.u(10), 0, Ui.u(10));
-        replyBar.addView(input, ilp);
-        Dock.Button send = new Dock.Button(c, Glyph.SEND).colors(theme.barIcon, Ui.ACCENT).disc().size(34);
+        replyBar.addView(input, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        KeyButton send = new KeyButton(c, look, Glyph.SEND).round().primary().glyphSize(28);
         send.setContentDescription(c.getString(R.string.send));
         send.setOnClickListener(v -> send());
-        replyBar.addView(send, new LayoutParams(Ui.u(92), Ui.u(76)));
+        LayoutParams sendLp = new LayoutParams(Ui.u(64), Ui.u(64));
+        sendLp.leftMargin = Ui.u(10);
+        replyBar.addView(send, sendLp);
         addView(replyBar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        noReply = Ui.label(c, 22, theme.textDim, Ui.regular);
+        noReply = Ui.label(c, 22, look.textDim, Ui.regular);
         noReply.setText(R.string.hub_no_reply);
-        noReply.setBackgroundColor(theme.bar);
-        Ui.pad(noReply, 20, 16, 20, 16);
+        noReply.setGravity(Gravity.CENTER);
+        Ui.pad(noReply, 30, 10, 30, 22);
         addView(noReply, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
@@ -214,12 +221,18 @@ public final class ConversationView extends LinearLayout {
 
     public void show(HubItem it, boolean focusReply) {
         item = it;
-        title.setText(TextUtils.isEmpty(it.title) ? Accounts.label(getContext(), it.pkg) : it.title);
+        String name = TextUtils.isEmpty(it.title) ? Accounts.label(getContext(), it.pkg) : it.title;
+        title.setText(name);
         subtitle.setText(Accounts.label(getContext(), it.pkg));
+        avatar.setText(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.getDefault()));
+        avatar.setBackground(look.keycap(look.avatar(it.conv != null ? it.conv : name), 28));
         input.setText("");
         reload();
-        if (replyBar.getVisibility() == VISIBLE) input.requestFocus();
-        else if (actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
+        if (replyBar.getVisibility() == VISIBLE) {
+            if (focusReply || !isInTouchMode()) input.requestFocus();
+        } else if (actions.getChildCount() > 0 && !isInTouchMode()) {
+            actions.getChildAt(0).requestFocus();
+        }
     }
 
     /** Re-reads the conversation after the Hub changed. */
@@ -257,19 +270,15 @@ public final class ConversationView extends LinearLayout {
             for (final Notification.Action a : sbn.getNotification().actions) {
                 if (a == null || a.actionIntent == null || a.title == null) continue;
                 if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
-                TextView b = Ui.line(c, 23, 0xFFFFFFFF, Ui.semibold);
-                b.setText(a.title.toString());
-                b.setFocusable(true);
-                b.setClickable(true);
-                b.setBackground(Ui.selector(0xFF4A4A4A, Ui.ACCENT));
-                Ui.pad(b, 20, 14, 20, 14);
+                KeyButton b = new KeyButton(c, look, null).label(a.title.toString());
                 b.setOnClickListener(v -> {
                     if (!Replies.fire(c, a.actionIntent)) {
                         Toast.makeText(c, R.string.hub_action_failed, Toast.LENGTH_SHORT).show();
                     }
                 });
-                LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-                lp.setMargins(0, 0, Ui.u(10), 0);
+                int width = Math.round(Ui.uf(23) * 0.56f * a.title.length()) + Ui.u(56);
+                LayoutParams lp = new LayoutParams(width, Ui.u(58));
+                lp.setMargins(0, 0, Ui.u(8), 0);
                 actions.addView(b, lp);
             }
         }
@@ -292,6 +301,11 @@ public final class ConversationView extends LinearLayout {
         }
     }
 
+    /**
+     * Messages as bubbles. A run of messages from the same side sits close together; the name is
+     * shown once above a run when it is not the same person as the chat's title, the time once
+     * below it.
+     */
     private final class Bubbles extends BaseAdapter {
         private List<HubItem.Msg> msgs = new ArrayList<>();
 
@@ -321,38 +335,65 @@ public final class ConversationView extends LinearLayout {
             return false;
         }
 
+        private boolean sameSide(HubItem.Msg a, HubItem.Msg b) {
+            return a.outgoing == b.outgoing && TextUtils.equals(a.sender, b.sender);
+        }
+
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             Context c = parent.getContext();
             LinearLayout row = (LinearLayout) convertView;
+            TextView who;
             TextView body;
             TextView meta;
             if (row == null) {
                 row = new LinearLayout(c);
                 row.setOrientation(VERTICAL);
-                Ui.pad(row, 16, 6, 16, 6);
-                body = Ui.label(c, 26, theme.bubbleInText, Ui.regular);
+                who = Ui.line(c, 20, look.textDim, Ui.semibold);
+                Ui.pad(who, 14, 0, 14, 5);
+                body = Ui.label(c, 26, look.text, Ui.regular);
                 body.setLineSpacing(Ui.uf(3), 1f);
-                Ui.pad(body, 18, 12, 18, 12);
-                body.setMaxWidth(Math.round(Ui.screenW * 0.78f));
-                meta = Ui.line(c, 19, theme.textFaint, Ui.regular);
-                Ui.pad(meta, 4, 4, 4, 0);
+                Ui.pad(body, 22, 13, 22, 14);
+                body.setMaxWidth(Math.round(Ui.screenW * 0.76f));
+                meta = Ui.line(c, 19, look.textFaint, Ui.regular);
+                Ui.pad(meta, 14, 5, 14, 0);
+                row.addView(who, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
                 row.addView(body, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
                 row.addView(meta, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
             } else {
-                body = (TextView) row.getChildAt(0);
-                meta = (TextView) row.getChildAt(1);
+                who = (TextView) row.getChildAt(0);
+                body = (TextView) row.getChildAt(1);
+                meta = (TextView) row.getChildAt(2);
             }
             HubItem.Msg m = msgs.get(position);
+            boolean first = position == 0 || !sameSide(msgs.get(position - 1), m);
+            boolean lastOfRun = position == msgs.size() - 1 || !sameSide(msgs.get(position + 1), m);
             row.setGravity(m.outgoing ? Gravity.END : Gravity.START);
+            row.setPadding(Ui.u(16), Ui.u(first ? 12 : 3), Ui.u(16), 0);
+
+            boolean named = first && !m.outgoing && !TextUtils.isEmpty(m.sender)
+                    && item != null && !TextUtils.equals(m.sender, item.title);
+            who.setVisibility(named ? VISIBLE : GONE);
+            who.setText(m.sender);
+
             body.setText(m.text);
-            body.setTextColor(m.outgoing ? 0xFFFFFFFF : theme.bubbleInText);
-            body.setBackground(Ui.rect(m.outgoing ? theme.bubbleOut : theme.bubbleIn, 6));
+            body.setTextColor(m.outgoing ? look.onAccent : look.text);
+            // Wide corners, with the one nearest the speaker tightened on the last bubble of a run.
+            float big = Ui.uf(26);
+            float small = Ui.uf(8);
+            GradientDrawable bubble = new GradientDrawable();
+            bubble.setColor(m.outgoing ? look.accentFill : look.surface);
+            float bl = !m.outgoing && lastOfRun ? small : big;
+            float br = m.outgoing && lastOfRun ? small : big;
+            bubble.setCornerRadii(new float[] {big, big, big, big, br, br, bl, bl});
+            if (!m.outgoing && !look.dark) bubble.setStroke(Math.max(1, Ui.u(1.5f)), look.line);
+            body.setBackground(bubble);
+
             String when = m.time > 0 ? DateUtils.formatDateTime(c, m.time,
                     DateUtils.FORMAT_SHOW_TIME | (DateUtils.isToday(m.time) ? 0 : DateUtils.FORMAT_SHOW_DATE
                             | DateUtils.FORMAT_ABBREV_MONTH)) : "";
-            String who = m.outgoing ? c.getString(R.string.hub_you) : m.sender;
-            meta.setText(TextUtils.isEmpty(who) ? when : TextUtils.isEmpty(when) ? who : who + " · " + when);
+            meta.setVisibility(lastOfRun && !when.isEmpty() ? VISIBLE : GONE);
+            meta.setText(when);
             return row;
         }
     }

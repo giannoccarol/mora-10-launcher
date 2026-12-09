@@ -52,12 +52,13 @@
     <string name="hub_mark_unread">Segna come da leggere</string>
     <string name="hub_mark_all_read">Segna tutto come letto</string>
     <string name="hub_delete_all">Elimina tutto</string>
-    <string name="hub_hide_app">Nascondi %1$s dall\'Hub</string>
+    <string name="hub_hide_app">Nascondi %1$s</string>
     <string name="hub_settings">Impostazioni dell\'Hub</string>
     <string name="hub_access">Accesso alle notifiche</string>
     <string name="hub_allow_access">Consenti l\'accesso</string>
     <string name="hub_need_access">L\'Hub raccoglie messaggi e notifiche in un unico posto.\nPer farlo gli serve l\'accesso alle notifiche.</string>
     <string name="hub_empty">Ancora niente qui</string>
+    <string name="hub_tidy">Riordina</string>
     <string name="hub_not_in_build">Questa è la versione di prova: non può leggere le notifiche, quindi l\'Hub resta vuoto. La versione completa ha l\'Hub.</string>
     <string name="hub_no_results">Nessun risultato</string>
     <string name="search_hint">Cerca o scrivi un\'azione</string>
@@ -116,8 +117,8 @@
     <string name="set_dock_left">Scorciatoia in basso a sinistra</string>
     <string name="set_dock_right">Scorciatoia in basso a destra</string>
     <string name="set_dock_sum">Un\'app, un\'azione o un numero; si cambia anche tenendo premuta l\'icona nella home</string>
-    <string name="set_hub_theme">Aspetto dell\'Hub</string>
-    <string name="set_hub_theme_sum">Chiaro o scuro</string>
+    <string name="set_hub_theme">Aspetto</string>
+    <string name="set_hub_theme_sum">Chiaro o scuro, per l\'Hub, i menu e queste impostazioni</string>
     <string name="set_theme_system">Come il sistema</string>
     <string name="set_theme_light">Chiaro</string>
     <string name="set_theme_dark">Scuro</string>

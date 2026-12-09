@@ -26,6 +26,7 @@ import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Dock;
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
@@ -49,24 +50,39 @@ public final class SettingsActivity extends Activity {
     private LinearLayout list;
     private String section;
 
+    private Look look;
+    private LinearLayout group;
+    private final ArrayList<View> rows = new ArrayList<>();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         section = getIntent().getStringExtra(EXTRA_SECTION);
+        setUp();
+    }
+
+    /** Builds the screen's frame in the current look (light or dark). */
+    private void setUp() {
+        look = Look.get(this);
+        getWindow().setStatusBarColor(look.base);
+        getWindow().setNavigationBarColor(look.base);
+        getWindow().getDecorView().setSystemUiVisibility(look.dark ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setBackgroundColor(Ui.BG);
-        TextView title = Ui.line(this, 32, Ui.TEXT, Ui.semibold);
+        column.setBackgroundColor(look.base);
+        TextView title = Ui.line(this, 44, look.text, Ui.light);
         title.setText(SECTION_KEYS.equals(section) ? R.string.set_key_shortcuts : R.string.settings_title);
-        title.setBackgroundColor(Ui.PANEL);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.pad(title, 24, 0, 24, 0);
-        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(78)));
+        Ui.pad(title, 28, 6, 24, 0);
+        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(96)));
         ScrollView scroll = new ScrollView(this);
         scroll.setFocusable(false);
+        scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, 0, 0, Ui.u(20));
         scroll.addView(list);
         column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(column);
@@ -84,50 +100,71 @@ public final class SettingsActivity extends Activity {
     }
 
     private void build() {
+        if (Look.get(this).dark != look.dark) setUp();
         int focused = -1;
-        for (int i = 0; i < list.getChildCount(); i++) if (list.getChildAt(i).isFocused()) focused = i;
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).isFocused()) focused = i;
         list.removeAllViews();
-        if (SECTION_KEYS.equals(section)) buildKeys();
-        else buildMain();
-        if (focused >= 0 && focused < list.getChildCount()) list.getChildAt(focused).requestFocus();
+        rows.clear();
+        group = null;
+        if (SECTION_KEYS.equals(section)) {
+            header(0);
+            buildKeys();
+        } else {
+            buildMain();
+        }
+        if (focused >= 0 && focused < rows.size()) rows.get(focused).requestFocus();
     }
 
     // ---- rows ----------------------------------------------------------------------------
 
+    /** Starts a block of settings: a quiet name, then one soft-cornered surface for its rows. */
     private void header(int text) {
-        TextView t = Ui.line(this, 21, Ui.ACCENT, Ui.semibold);
-        t.setText(text);
-        t.setBackgroundColor(0xFF000000);
-        Ui.pad(t, 24, 12, 24, 10);
-        list.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (text != 0) {
+            TextView t = Ui.line(this, 23, look.textDim, Ui.regular);
+            t.setText(text);
+            Ui.pad(t, 28, 22, 24, 12);
+            list.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackground(look.keycap(look.surface, 24));
+        group.setClipToOutline(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Ui.u(14), 0, Ui.u(14), 0);
+        list.addView(group, lp);
     }
 
-    private void row(CharSequence title, CharSequence summary, CharSequence value, final Runnable onClick) {
+    private LinearLayout rowView(CharSequence title, CharSequence summary, final Runnable onClick) {
+        if (group == null) header(0);
+        if (group.getChildCount() > 0) {
+            View line = new View(this);
+            line.setBackgroundColor(look.line);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    Math.max(1, Ui.u(1.5f)));
+            llp.setMargins(Ui.u(24), 0, Ui.u(18), 0);
+            group.addView(line, llp);
+        }
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.selector(Ui.BG, Ui.ACCENT_DARK));
-        Ui.pad(row, 24, 16, 24, 16);
+        row.setBackground(Ui.selector(0x00000000, look.tonal));
+        row.setMinimumHeight(Ui.u(84));
+        Ui.pad(row, 24, 14, 20, 14);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        TextView t = Ui.label(this, 27, Ui.TEXT, Ui.regular);
+        TextView t = Ui.label(this, 27, look.text, Ui.regular);
         t.setText(title);
         texts.addView(t);
         if (summary != null && summary.length() > 0) {
-            TextView s = Ui.label(this, 21, Ui.TEXT_DIM, Ui.regular);
+            TextView s = Ui.label(this, 21, look.textDim, Ui.regular);
             s.setText(summary);
+            s.setLineSpacing(Ui.uf(2), 1f);
             s.setPadding(0, Ui.u(4), 0, 0);
             texts.addView(s);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (value != null) {
-            TextView v = Ui.line(this, 24, Ui.ACCENT, Ui.semibold);
-            v.setText(value);
-            v.setPadding(Ui.u(16), 0, 0, 0);
-            v.setMaxWidth(Ui.u(300));
-            row.addView(v);
-        }
         if (onClick != null) {
             row.setFocusable(true);
             row.setClickable(true);
@@ -141,20 +178,52 @@ public final class SettingsActivity extends Activity {
                 return false;
             });
         }
-        list.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        View line = new View(this);
-        line.setBackgroundColor(Ui.LINE);
-        list.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.u(1))));
+        rows.add(row);
+        return row;
+    }
+
+    private void row(CharSequence title, CharSequence summary, CharSequence value, final Runnable onClick) {
+        LinearLayout row = rowView(title, summary, onClick);
+        if (value != null && value.length() > 0) {
+            TextView v = Ui.line(this, 23, look.tonalText, Ui.semibold);
+            v.setText(value);
+            v.setBackground(look.keycap(look.tonal, 30));
+            Ui.pad(v, 16, 6, 16, 7);
+            v.setMaxWidth(Ui.u(270));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = Ui.u(14);
+            row.addView(v, lp);
+        }
     }
 
     private void toggle(int title, int summary, final String key, final boolean def) {
         final boolean on = Prefs.bool(this, key, def);
-        row(getString(title), summary == 0 ? null : getString(summary), getString(on ? R.string.on : R.string.off),
-                () -> {
-                    Prefs.put(this, key, !on);
-                    build();
-                });
+        LinearLayout row = rowView(getString(title), summary == 0 ? null : getString(summary), () -> {
+            Prefs.put(this, key, !on);
+            build();
+        });
+        row.setContentDescription(getString(title) + ", " + getString(on ? R.string.on : R.string.off));
+        // A switch: the track takes the accent when on.
+        final float w = Ui.uf(62);
+        final float h = Ui.uf(36);
+        View sw = new View(this) {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(android.graphics.Canvas c) {
+                paint.setColor(on ? look.accentFill : look.key);
+                c.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
+                paint.setColor(on ? look.onAccent : look.textFaint);
+                float r = h / 2f - Ui.uf(6);
+                c.drawCircle(on ? w - h / 2f : h / 2f, h / 2f, r, paint);
+            }
+        };
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(w), Math.round(h));
+        lp.leftMargin = Ui.u(14);
+        row.addView(sw, lp);
     }
 
     private String yesNo(boolean b) {

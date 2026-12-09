@@ -8,6 +8,10 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -23,8 +27,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The context menu that slides in from the right edge, as on BB10: a column of actions for the
- * thing that was long-pressed.
+ * The context menu that comes in from the right edge, as on BB10: a column of actions for the
+ * thing that was held. It is a floating panel; each action carries its icon on a small key.
  */
 public final class SideMenu extends FrameLayout {
     public static final class Action {
@@ -50,6 +54,8 @@ public final class SideMenu extends FrameLayout {
     private final LinearLayout panel;
     private final View restoreFocus;
     private final SwipeAway swipe;
+    private final ColorDrawable scrim;
+    private final int travel;
     private boolean closing;
 
     public static SideMenu current() {
@@ -68,15 +74,52 @@ public final class SideMenu extends FrameLayout {
     private SideMenu(Context c, CharSequence title, List<Action> actions, View restoreFocus) {
         super(c);
         this.restoreFocus = restoreFocus;
-        setBackgroundColor(0x8C000000);
+        final Look look = Look.get(c);
+        scrim = new ColorDrawable(look.scrim);
+        setBackground(scrim);
         setOnClickListener(v -> dismiss());
         setFocusable(false);
+        travel = Ui.u(380);
+
+        panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(look.sheet());
+        panel.setElevation(Ui.uf(20));
+        panel.setClickable(true);
+        Ui.pad(panel, 0, 10, 0, 12);
+        if (title != null && title.length() > 0) {
+            TextView t = Ui.line(c, 30, look.text, Ui.light);
+            t.setText(title);
+            Ui.pad(t, 28, 16, 24, 10);
+            panel.addView(t, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        }
+        LinearLayout rows = new LinearLayout(c);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        for (final Action a : actions) {
+            Row r = new Row(c, a, look);
+            r.setOnClickListener(v -> {
+                dismiss();
+                a.run.run();
+            });
+            rows.addView(r, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
+        }
+        ScrollView sv = new ScrollView(c);
+        sv.setFocusable(false);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(OVER_SCROLL_NEVER);
+        sv.addView(rows);
+        panel.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        // As tall as its actions need, never taller than the screen; anchored to the right edge.
+        LayoutParams lp = new LayoutParams(Ui.u(372), LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL);
+        lp.setMargins(0, Ui.u(14), Ui.u(14), Ui.u(14));
+        addView(panel, lp);
+
         swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
             @Override
             public void onDrag(float distance) {
                 panel.animate().cancel();
                 panel.setTranslationX(distance);
-                getBackground().setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
+                scrim.setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
             }
 
             @Override
@@ -89,52 +132,22 @@ public final class SideMenu extends FrameLayout {
                 if (dismiss) {
                     dismiss();
                 } else {
-                    getBackground().setAlpha(255);
+                    scrim.setAlpha(255);
                     panel.animate().translationX(0).setDuration(140).start();
                 }
             }
         });
-
-        panel = new LinearLayout(c);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Ui.PANEL);
-        panel.setClickable(true);
-        if (title != null && title.length() > 0) {
-            TextView t = Ui.line(c, 23, Ui.TEXT_DIM, Ui.regular);
-            t.setText(title);
-            Ui.pad(t, 22, 18, 22, 14);
-            panel.addView(t, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-            View line = new View(c);
-            line.setBackgroundColor(Ui.LINE);
-            panel.addView(line, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.max(1, Ui.u(1.5f))));
-        }
-        LinearLayout rows = new LinearLayout(c);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        for (final Action a : actions) {
-            Row r = new Row(c, a);
-            r.setOnClickListener(v -> {
-                dismiss();
-                a.run.run();
-            });
-            rows.addView(r, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
-        }
-        ScrollView sv = new ScrollView(c);
-        sv.setFocusable(false);
-        sv.addView(rows);
-        panel.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
-        LayoutParams lp = new LayoutParams(Ui.u(330), LayoutParams.MATCH_PARENT, Gravity.END);
-        addView(panel, lp);
     }
 
     private void enter() {
         setAlpha(0f);
-        animate().alpha(1f).setDuration(140).start();
-        panel.setTranslationX(Ui.u(330));
-        panel.animate().translationX(0).setDuration(200).setInterpolator(new DecelerateInterpolator(2f)).start();
+        animate().alpha(1f).setDuration(150).start();
+        panel.setTranslationX(travel);
+        panel.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2.4f)).start();
         post(() -> {
             ArrayList<View> f = new ArrayList<>();
             panel.addFocusables(f, FOCUS_DOWN);
-            if (!f.isEmpty()) f.get(0).requestFocus();
+            if (!f.isEmpty() && !isInTouchMode()) f.get(0).requestFocus();
         });
     }
 
@@ -142,11 +155,13 @@ public final class SideMenu extends FrameLayout {
         if (closing) return;
         closing = true;
         if (current == this) current = null;
-        panel.animate().translationX(Ui.u(330)).setDuration(160).start();
-        animate().alpha(0f).setDuration(160).withEndAction(() -> {
+        panel.animate().translationX(travel).setDuration(170).start();
+        animate().alpha(0f).setDuration(170).withEndAction(() -> {
             ViewGroup p = (ViewGroup) getParent();
             if (p != null) p.removeView(this);
-            if (restoreFocus != null && restoreFocus.isAttachedToWindow()) restoreFocus.requestFocus();
+            if (restoreFocus != null && restoreFocus.isAttachedToWindow() && !restoreFocus.isInTouchMode()) {
+                restoreFocus.requestFocus();
+            }
         }).start();
     }
 
@@ -159,18 +174,16 @@ public final class SideMenu extends FrameLayout {
     public boolean onTouchEvent(MotionEvent e) {
         boolean was = swipe.dragging();
         if (swipe.touch(e)) {
-            if (!was) cancelOwnTouch(e);
+            if (!was) {
+                // The drag took over: the tap that was building up on the scrim must not fire.
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.onTouchEvent(cancel);
+                cancel.recycle();
+            }
             return true;
         }
         return super.onTouchEvent(e);
-    }
-
-    /** The drag took over: the tap that was building up on this view must not fire. */
-    private void cancelOwnTouch(MotionEvent e) {
-        MotionEvent cancel = MotionEvent.obtain(e);
-        cancel.setAction(MotionEvent.ACTION_CANCEL);
-        super.onTouchEvent(cancel);
-        cancel.recycle();
     }
 
     @Override
@@ -182,6 +195,13 @@ public final class SideMenu extends FrameLayout {
             return true;
         }
         if (code == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+        if (!panel.hasFocus() && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP)) {
+            // First trackpad move after a touch: start from the top action.
+            ArrayList<View> f = new ArrayList<>();
+            panel.addFocusables(f, FOCUS_DOWN);
+            if (!f.isEmpty() && event.getAction() == KeyEvent.ACTION_DOWN) f.get(0).requestFocus();
+            return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -195,19 +215,24 @@ public final class SideMenu extends FrameLayout {
         return focused;
     }
 
+    /** One action: its icon on a small key, then its name. The whole row lights up when chosen. */
     private static final class Row extends View {
         private final Action action;
+        private final Look look;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
+        private final RectF rect = new RectF();
 
-        Row(Context c, Action a) {
+        Row(Context c, Action a, Look look) {
             super(c);
             action = a;
+            this.look = look;
             setFocusable(true);
             setClickable(true);
             setContentDescription(a.label);
-            paint.setTypeface(Ui.regular);
-            paint.setTextSize(Ui.uf(26));
+            tp.setTypeface(Ui.regular);
+            tp.setTextSize(Ui.uf(27));
         }
 
         @Override
@@ -218,25 +243,32 @@ public final class SideMenu extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas c) {
+            int w = getWidth();
+            int h = getHeight();
             boolean active = isFocused() || isPressed();
             paint.setStyle(Paint.Style.FILL);
             if (active) {
-                paint.setColor(Ui.ACCENT);
-                c.drawRect(0, 0, getWidth(), getHeight(), paint);
+                rect.set(Ui.uf(10), Ui.uf(4), w - Ui.uf(10), h - Ui.uf(4));
+                paint.setColor(look.accentFill);
+                c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
             }
-            int color = active ? 0xFFFFFFFF : action.danger ? 0xFFFF6B5E : Ui.TEXT;
-            paint.setColor(color);
-            float s = Ui.uf(34);
+            float chip = Ui.uf(50);
             float left = Ui.uf(22);
+            float top = (h - chip) / 2f;
+            rect.set(left, top, left + chip, top + chip);
+            paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
+                    : action.danger ? look.dangerTonal : look.key);
+            c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+            int ink = active ? look.onAccent : action.danger ? look.danger : look.text;
+            paint.setColor(ink);
             if (action.glyph != null) {
-                Glyph.draw(c, action.glyph, left, (getHeight() - s) / 2f, s, paint, 1.8f, scratch);
+                float g = Ui.uf(28);
+                Glyph.draw(c, action.glyph, left + (chip - g) / 2f, top + (chip - g) / 2f, g, paint, 1.9f, scratch);
             }
-            paint.setStyle(Paint.Style.FILL);
-            String label = android.text.TextUtils.ellipsize(action.label, new android.text.TextPaint(paint),
-                    getWidth() - left - s - Ui.uf(34), android.text.TextUtils.TruncateAt.END).toString();
-            c.drawText(label, left + s + Ui.uf(18), getHeight() / 2f + Ui.uf(9), paint);
-            paint.setColor(Ui.LINE);
-            c.drawRect(0, getHeight() - 1, getWidth(), getHeight(), paint);
+            tp.setColor(ink);
+            float x = left + chip + Ui.uf(18);
+            String label = TextUtils.ellipsize(action.label, tp, w - x - Ui.uf(24), TextUtils.TruncateAt.END).toString();
+            c.drawText(label, x, h / 2f + Ui.uf(9), tp);
         }
 
         @Override

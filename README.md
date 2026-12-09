@@ -88,10 +88,10 @@ fill the screen (a setting turns this off).
   attaches to its notifications.
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
   to stay on the home, keep going to open the Hub.
-- **Instant delete** at the right end of every row.
+- **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
+  quickly; it is off the rest of the time.
 - **Nothing gets stuck.** The account list, an open conversation and the side menus are pushed
   away with a swipe, as well as with Back.
-- **Light or dark** follows the system theme.
 
 ### Search
 
@@ -112,6 +112,20 @@ lines become instant actions:
 | `map trieste` · `note buy milk` · `web …` | map, note, web search |
 
 The Italian verbs work too: `chiama`, `messaggio`, `sveglia`, `mappa`, `nota`, `cerca`.
+
+### Look
+
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="270" alt="A side menu">
+  <img src="docs/screenshots/hub-light.png" width="270" alt="The Hub in the light theme">
+  <img src="docs/screenshots/settings.png" width="270" alt="Launcher settings">
+</p>
+
+The way BB10 works, drawn for today. Everything that opens over the home (menus, the Hub,
+conversations, search, settings) shares one look that comes from the icon: panels float clear of
+the screen edges with wide corners, things to press are shaped like the keys of the berry, and one
+accent, the blue of its leaves, marks what is new or primary. Light or dark follows the system
+theme, or can be fixed in the settings.
 
 ## Keyboard and trackpad
 

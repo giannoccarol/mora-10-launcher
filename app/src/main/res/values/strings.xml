@@ -52,12 +52,13 @@
     <string name="hub_mark_unread">Mark as unread</string>
     <string name="hub_mark_all_read">Mark all as read</string>
     <string name="hub_delete_all">Delete all</string>
-    <string name="hub_hide_app">Hide %1$s from the Hub</string>
+    <string name="hub_hide_app">Hide %1$s</string>
     <string name="hub_settings">Hub settings</string>
     <string name="hub_access">Notification access</string>
     <string name="hub_allow_access">Allow access</string>
     <string name="hub_need_access">The Hub collects your messages and notifications in one place.\nIt needs notification access to do so.</string>
     <string name="hub_empty">Nothing here yet</string>
+    <string name="hub_tidy">Tidy up</string>
     <string name="hub_not_in_build">This is the preview build: it cannot read notifications, so the Hub stays empty. The full build has the Hub.</string>
     <string name="hub_no_results">No results</string>
     <string name="search_hint">Search or type an action</string>
@@ -116,8 +117,8 @@
     <string name="set_dock_left">Bottom-left shortcut</string>
     <string name="set_dock_right">Bottom-right shortcut</string>
     <string name="set_dock_sum">An app, an action or a number; holding the icon on the home changes it too</string>
-    <string name="set_hub_theme">Hub appearance</string>
-    <string name="set_hub_theme_sum">Light or dark</string>
+    <string name="set_hub_theme">Appearance</string>
+    <string name="set_hub_theme_sum">Light or dark, for the Hub, the menus and these settings</string>
     <string name="set_theme_system">As the system</string>
     <string name="set_theme_light">Light</string>
     <string name="set_theme_dark">Dark</string>

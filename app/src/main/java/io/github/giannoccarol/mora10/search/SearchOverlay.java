@@ -26,21 +26,28 @@ import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
-import io.github.giannoccarol.mora10.Dock;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.KeyButton;
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** The search screen that opens as soon as a key is typed on the home. */
+/**
+ * The search screen that opens as soon as a key is typed on the home. The first line is what
+ * Enter runs, so it is marked; the trackpad moves through the rest.
+ */
 public final class SearchOverlay extends LinearLayout {
+    private static final int ROW_H = 84;
+    private static final int SECTION_H = 52;
+
     private final HomeActivity home;
+    private final Look look;
     private final EditText field;
     private final ListView list;
     private final Rows adapter = new Rows();
@@ -51,48 +58,52 @@ public final class SearchOverlay extends LinearLayout {
     public SearchOverlay(Context c) {
         super(c);
         home = (HomeActivity) c;
+        look = Look.get(c);
         setOrientation(VERTICAL);
-        setBackgroundColor(0xF50C0C0C);
+        setBackgroundColor(Ui.withAlpha(look.base, 0.97f));
         setClickable(true);
 
+        // The field is one long key: search mark, text, close.
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setBackgroundColor(Ui.PANEL);
+        top.setBackground(look.keycap(look.key, 38));
         View icon = new View(c);
-        icon.setBackground(new Glyph(Glyph.SEARCH, Ui.TEXT_DIM));
-        LayoutParams ilp = new LayoutParams(Ui.u(36), Ui.u(36));
-        ilp.setMargins(Ui.u(22), 0, Ui.u(6), 0);
+        icon.setBackground(new Glyph(Glyph.SEARCH, look.textDim));
+        LayoutParams ilp = new LayoutParams(Ui.u(34), Ui.u(34));
+        ilp.setMargins(Ui.u(26), 0, Ui.u(4), 0);
         top.addView(icon, ilp);
         field = new EditText(c);
         field.setSingleLine(true);
-        field.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(31));
+        field.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(30));
         field.setTypeface(Ui.regular);
-        field.setTextColor(Ui.TEXT);
-        field.setHintTextColor(Ui.TEXT_FAINT);
+        field.setTextColor(look.text);
+        field.setHintTextColor(look.textFaint);
         field.setHint(R.string.search_hint);
         field.setBackground(null);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        Ui.pad(field, 10, 18, 10, 18);
+        Ui.pad(field, 10, 14, 10, 14);
         top.addView(field, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        Dock.Button close = new Dock.Button(c, Glyph.CLOSE);
+        KeyButton close = new KeyButton(c, look, Glyph.CLOSE).round().bare().glyphSize(26);
         close.setContentDescription(c.getString(R.string.close));
         close.setFocusable(false);
         close.setOnClickListener(v -> home.closeSearch());
-        top.addView(close, new LayoutParams(Ui.u(84), LayoutParams.MATCH_PARENT));
-        addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(84)));
+        LayoutParams clp = new LayoutParams(Ui.u(60), Ui.u(60));
+        clp.rightMargin = Ui.u(8);
+        top.addView(close, clp);
+        LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76));
+        tlp.setMargins(Ui.u(14), Ui.u(14), Ui.u(14), Ui.u(4));
+        addView(top, tlp);
 
         list = new ListView(c);
-        list.setDivider(new ColorDrawable(Ui.LINE));
-        list.setDividerHeight(Math.max(1, Ui.u(1)));
-        list.setSelector(new ColorDrawable(Ui.withAlpha(Ui.ACCENT, 0.5f)));
+        list.setDivider(null);
+        list.setSelector(new ColorDrawable(0));
         list.setVerticalScrollBarEnabled(false);
         list.setOverScrollMode(OVER_SCROLL_NEVER);
+        list.setCacheColorHint(0);
         list.setAdapter(adapter);
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            run(rows.get(position), view);
-        });
+        list.setOnItemClickListener((parent, view, position, id) -> run(rows.get(position)));
         addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         field.addTextChangedListener(new TextWatcher() {
@@ -111,6 +122,7 @@ public final class SearchOverlay extends LinearLayout {
             runFirst();
             return true;
         });
+        field.setOnFocusChangeListener((v, has) -> adapter.notifyDataSetChanged());
         field.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
@@ -201,10 +213,10 @@ public final class SearchOverlay extends LinearLayout {
     }
 
     private void runFirst() {
-        if (!rows.isEmpty()) run(rows.get(0), null);
+        if (!rows.isEmpty()) run(rows.get(0));
     }
 
-    private void run(SearchEngine.Result r, View source) {
+    private void run(SearchEngine.Result r) {
         if (r.type == SearchEngine.GRANT) {
             home.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, HomeActivity.REQ_CONTACTS);
             return;
@@ -239,29 +251,31 @@ public final class SearchOverlay extends LinearLayout {
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             Row r = convertView instanceof Row ? (Row) convertView : new Row(parent.getContext());
-            r.bind(rows.get(position), headers.get(position));
+            r.bind(rows.get(position), headers.get(position), position == 0 && field.hasFocus());
             return r;
         }
     }
 
-    private static final class Row extends View {
-        SearchEngine.Result result;
+    /** One result: its icon (or a line icon on a key), a name and, when there is one, a detail. */
+    private final class Row extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
-        private final RectF dst = new RectF();
-
+        private final RectF rect = new RectF();
+        private SearchEngine.Result result;
         private String header;
+        private boolean enterRunsThis;
 
         Row(Context c) {
             super(c);
-            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(88)));
+            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
         }
 
-        void bind(SearchEngine.Result r, String sectionTitle) {
+        void bind(SearchEngine.Result r, String sectionTitle, boolean first) {
             result = r;
             header = sectionTitle;
-            int height = Ui.u(88) + (header != null ? Ui.u(40) : 0);
+            enterRunsThis = first;
+            int height = Ui.u(ROW_H) + (header != null ? Ui.u(SECTION_H) : 0);
             if (getLayoutParams().height != height) {
                 getLayoutParams().height = height;
                 requestLayout();
@@ -270,46 +284,64 @@ public final class SearchOverlay extends LinearLayout {
         }
 
         @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             if (result == null) return;
-            int band = header != null ? Ui.u(40) : 0;
+            int w = getWidth();
+            int band = header != null ? Ui.u(SECTION_H) : 0;
             if (header != null) {
-                // The section title sits on top of the first row of its section.
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFF000000);
-                c.drawRect(0, 0, getWidth(), band, paint);
-                tp.setTypeface(Ui.semibold);
-                tp.setTextSize(Ui.uf(20));
-                tp.setColor(Ui.ACCENT);
-                c.drawText(header, Ui.uf(22), Ui.uf(27), tp);
+                tp.setTypeface(Ui.regular);
+                tp.setTextSize(Ui.uf(22));
+                tp.setColor(look.textDim);
+                c.drawText(header, Ui.uf(30), band - Ui.uf(14), tp);
             }
             c.save();
             c.translate(0, band);
             int h = getHeight() - band;
-            float s = Ui.uf(56);
-            float left = Ui.uf(22);
-            paint.setColor(0xFFFFFFFF);
+            boolean active = isSelected() || isPressed();
+            paint.setStyle(Paint.Style.FILL);
+            if (active || enterRunsThis) {
+                rect.set(Ui.uf(14), Ui.uf(3), w - Ui.uf(14), h - Ui.uf(3));
+                paint.setColor(active ? look.accentFill : look.tonal);
+                c.drawRoundRect(rect, Ui.uf(22), Ui.uf(22), paint);
+            }
+            int ink = active ? look.onAccent : look.text;
+            int inkDim = active ? look.onAccent : look.textDim;
+            float s = Ui.uf(54);
+            float left = Ui.uf(28);
+            float top = (h - s) / 2f;
             if (result.icon != null) {
-                dst.set(left, (h - s) / 2f, left + s, (h + s) / 2f);
-                c.drawBitmap(result.icon, null, dst, paint);
+                rect.set(left, top, left + s, top + s);
+                paint.setColor(0xFFFFFFFF);
+                c.drawBitmap(result.icon, null, rect, paint);
             } else if (result.glyph != null) {
-                float g = Ui.uf(38);
-                paint.setColor(result.type == SearchEngine.ACTION ? Ui.ACCENT : Ui.TEXT_DIM);
-                Glyph.draw(c, result.glyph, left + (s - g) / 2, (h - g) / 2f, g, paint, 1.8f, scratch);
+                rect.set(left, top, left + s, top + s);
+                paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
+                        : enterRunsThis ? look.surface : look.key);
+                c.drawRoundRect(rect, Ui.uf(17), Ui.uf(17), paint);
+                float g = Ui.uf(30);
+                paint.setColor(active ? look.onAccent : result.type == SearchEngine.ACTION ? look.accent : look.text);
+                Glyph.draw(c, result.glyph, left + (s - g) / 2f, top + (s - g) / 2f, g, paint, 1.9f, scratch);
+                paint.setStyle(Paint.Style.FILL);
             }
             float x = left + s + Ui.uf(20);
-            float width = getWidth() - x - Ui.uf(20);
+            float width = w - x - Ui.uf(30);
             boolean two = !TextUtils.isEmpty(result.subtitle);
             tp.setTypeface(Ui.regular);
             tp.setTextSize(Ui.uf(28));
-            tp.setColor(Ui.TEXT);
+            tp.setColor(ink);
             c.drawText(TextUtils.ellipsize(result.title, tp, width, TextUtils.TruncateAt.END).toString(), x,
                     two ? Ui.uf(38) : h / 2f + Ui.uf(10), tp);
             if (two) {
                 tp.setTextSize(Ui.uf(22));
-                tp.setColor(Ui.TEXT_DIM);
+                tp.setColor(inkDim);
                 c.drawText(TextUtils.ellipsize(result.subtitle.replace('\n', ' '), tp, width, TextUtils.TruncateAt.END)
-                        .toString(), x, Ui.uf(68), tp);
+                        .toString(), x, Ui.uf(67), tp);
             }
             c.restore();
         }

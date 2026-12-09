@@ -159,7 +159,15 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private void applyLook() {
         root.setBackgroundColor(dimColor());
         // The strip behind the status bar gets the same tint, so the wallpaper reads as one surface.
-        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, hubProgress));
+        tintStatusBar(hubProgress);
+    }
+
+    private void tintStatusBar(float p) {
+        Look look = Look.get(this);
+        getWindow().setStatusBarColor(Ui.blend(dimColor(), look.base, p));
+        // Dark status icons over a light Hub.
+        getWindow().getDecorView().setSystemUiVisibility(!look.dark && p > 0.5f
+                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
     }
 
     /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
@@ -192,7 +200,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         applyLook();
         dock.refresh();
-        if (hub.dark() != io.github.giannoccarol.mora10.hub.HubTheme.get(this).dark) buildHub();
+        if (hub.dark() != Look.get(this).dark) buildHub();
         if (!HubService.connected() && HubService.granted(this)) {
             // The listener is enabled but the system has not bound it (after an update, for instance).
             try {
@@ -935,7 +943,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
         hub.setTranslationX((p - 1f) * w);
         content.setTranslationX(p * w);
-        getWindow().setStatusBarColor(Ui.blend(dimColor(), 0xFF000000, p));
+        tintStatusBar(p);
         indicator.setPosition(pagerPosition - p);
         root.invalidate();
     }

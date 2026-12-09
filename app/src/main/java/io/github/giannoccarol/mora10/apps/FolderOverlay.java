@@ -34,17 +34,20 @@ public final class FolderOverlay extends FrameLayout {
     public FolderOverlay(Context c) {
         super(c);
         home = (HomeActivity) c;
-        setBackgroundColor(0xB3000000);
+        setBackgroundColor(0xB8000000);
         setOnClickListener(v -> home.closeFolder());
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.rect(0xF21A1A1A, 8));
+        android.graphics.drawable.GradientDrawable sheet = Ui.rect(0xF5141822, 30);
+        sheet.setStroke(Math.max(1, Ui.u(1.5f)), 0x1FFFFFFF);
+        panel.setBackground(sheet);
+        panel.setElevation(Ui.uf(20));
         panel.setClickable(true);
         name = new EditText(c);
         name.setSingleLine(true);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(30));
-        name.setTypeface(Ui.semibold);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(34));
+        name.setTypeface(Ui.light);
         name.setTextColor(Ui.TEXT);
         name.setHintTextColor(Ui.TEXT_FAINT);
         name.setHint(R.string.folder_name_hint);
@@ -52,7 +55,7 @@ public final class FolderOverlay extends FrameLayout {
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         name.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         name.setSelectAllOnFocus(true);
-        Ui.pad(name, 26, 20, 26, 12);
+        Ui.pad(name, 30, 22, 26, 8);
         name.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -72,7 +75,7 @@ public final class FolderOverlay extends FrameLayout {
         });
         panel.addView(name, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         View line = new View(c);
-        line.setBackgroundColor(Ui.ACCENT);
+        line.setBackgroundColor(0x00000000);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(3));
         llp.setMargins(Ui.u(26), 0, Ui.u(26), Ui.u(8));
         panel.addView(line, llp);

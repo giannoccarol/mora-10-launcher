@@ -100,7 +100,8 @@ public final class SettingsActivity extends Activity {
     }
 
     private void build() {
-        if (Look.get(this).dark != look.dark) setUp();
+        Look now = Look.get(this);
+        if (now.dark != look.dark || now.black != look.black) setUp();
         int focused = -1;
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).isFocused()) focused = i;
         list.removeAllViews();

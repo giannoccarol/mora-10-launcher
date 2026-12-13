@@ -6,18 +6,26 @@ package io.github.giannoccarol.mora10;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * The look of everything that opens over the home: menus, the Hub, conversations, search.
  *
  * It grows out of the launcher's icon. Panels float clear of the screen edges with wide corners;
  * things one can press are shaped like the keys of the berry; one accent, the blue of its leaves,
- * marks what is new or primary. Light or dark follows the system unless the user fixed one.
+ * marks what is new or primary. Light or dark follows the system unless the user fixed one; dark
+ * turns black where LineageOS's black theme ("Pure black") is on.
  */
 public final class Look {
     public final boolean dark;
+    /** Dark with LineageOS's black theme: black behind and on panels, neutral grey keys. */
+    public final boolean black;
     /** Behind everything. */
     public final int base;
     /** Panels and grouped lists. */
@@ -40,11 +48,28 @@ public final class Look {
     public final int dangerTonal;
     public final int scrim;
 
-    private Look(boolean dark) {
+    private Look(boolean dark, boolean black) {
         this.dark = dark;
+        this.black = dark && black;
         accentFill = 0xFF19B8F0;
         onAccent = 0xFF04121A;
-        if (dark) {
+        if (this.black) {
+            // The same values as the shade of the bb2droid ROM with the black theme
+            // (blackshade/ of its Android 11 device tree).
+            base = 0xFF000000;
+            surface = 0xFF000000;
+            key = 0xFF1A1A1A;
+            text = 0xFFEEEEEE;
+            textDim = 0xFFA0A0A0;
+            textFaint = 0xFF707070;
+            line = 0x24FFFFFF;
+            accent = 0xFF2BC2F5;
+            tonal = 0xFF10384C;
+            tonalText = 0xFF7FDCFB;
+            danger = 0xFFFF6B5E;
+            dangerTonal = 0xFF3B1C1E;
+            scrim = 0xCC000000;
+        } else if (dark) {
             base = 0xFF080A10;
             surface = 0xFF141822;
             key = 0xFF232939;
@@ -77,10 +102,52 @@ public final class Look {
 
     public static Look get(Context c) {
         int mode = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
-        if (mode == 1) return new Look(false);
-        if (mode == 2) return new Look(true);
+        if (mode == 1) return new Look(false, false);
+        if (mode == 2) return new Look(true, blackTheme(c));
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return new Look(night == Configuration.UI_MODE_NIGHT_YES);
+        boolean dark = night == Configuration.UI_MODE_NIGHT_YES;
+        return new Look(dark, dark && blackTheme(c));
+    }
+
+    /** LineageOS keeps its settings in a provider of its own; elsewhere there is none. */
+    private static final Uri LINEAGE_SETTINGS = Uri.parse("content://lineagesettings");
+    private static final String BLACK_THEME = "berry_black_theme";
+    /** The last value read, null until read or after the setting changed. */
+    private static volatile Boolean sBlackTheme;
+    private static boolean sWatching;
+
+    /**
+     * Whether LineageOS's black theme is on (LineageSettings.System.BERRY_BLACK_THEME), read with
+     * the provider's own get call, which any app may make. False on systems without it. Turning it
+     * on or off also switches an overlay of the framework, so the activities start again and read
+     * the new value.
+     */
+    static boolean blackTheme(Context c) {
+        Boolean cached = sBlackTheme;
+        if (cached != null) return cached;
+        boolean on = false;
+        try {
+            Bundle b = c.getContentResolver().call(LINEAGE_SETTINGS, "GET_system", BLACK_THEME, null);
+            on = b != null && "1".equals(b.getString("value"));
+            watch(c.getApplicationContext());
+        } catch (RuntimeException e) {
+            // no LineageOS settings provider (another system), or it refused the call
+        }
+        sBlackTheme = on;
+        return on;
+    }
+
+    private static synchronized void watch(Context app) {
+        if (sWatching) return;
+        sWatching = true;
+        app.getContentResolver().registerContentObserver(
+                Uri.parse("content://lineagesettings/system/" + BLACK_THEME), false,
+                new ContentObserver(new Handler(Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        sBlackTheme = null;
+                    }
+                });
     }
 
     /** A floating panel: wide corners and a hairline that separates it from what is behind. */

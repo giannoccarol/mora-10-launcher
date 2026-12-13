@@ -231,7 +231,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         applyLook();
         dock.refresh();
-        if (hub.dark() != Look.get(this).dark) buildHub();
+        Look now = Look.get(this);
+        if (hub.dark() != now.dark || hub.black() != now.black) buildHub();
         if (!HubService.connected() && HubService.granted(this)) {
             // The listener is enabled but the system has not bound it (after an update, for instance).
             try {

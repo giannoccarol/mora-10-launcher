@@ -288,6 +288,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         return look.dark;
     }
 
+    public boolean black() {
+        return look.black;
+    }
+
     /** Detaches from the store; call before throwing the panel away. */
     public void destroy() {
         store.removeListener(onStoreChanged);

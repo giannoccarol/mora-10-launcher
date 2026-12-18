@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page opened from another: it comes in from the right, over the page it leaves. -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromXDelta="100%" android:toXDelta="0" android:duration="340"
+    android:interpolator="@interpolator/motion_out" android:zAdjustment="top" />

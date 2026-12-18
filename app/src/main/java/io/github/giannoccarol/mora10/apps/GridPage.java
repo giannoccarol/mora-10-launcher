@@ -8,9 +8,9 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -73,8 +73,8 @@ public final class GridPage extends ViewGroup {
                 if (from != null && (from[0] != v.getLeft() || from[1] != v.getTop())) {
                     v.setTranslationX(from[0] - v.getLeft());
                     v.setTranslationY(from[1] - v.getTop());
-                    v.animate().translationX(0).translationY(0).setDuration(180)
-                            .setInterpolator(new DecelerateInterpolator()).start();
+                    v.animate().translationX(0).translationY(0).setDuration(Motion.MOVE)
+                            .setInterpolator(Motion.OUT).start();
                 }
             }
             if (it == focused) v.requestFocus();

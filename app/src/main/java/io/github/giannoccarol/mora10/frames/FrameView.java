@@ -23,6 +23,7 @@ import android.view.View;
 
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Ui;
 
 /**
@@ -54,6 +55,8 @@ public final class FrameView extends View {
         super(context);
         home = (HomeActivity) context;
         setFocusable(true);
+        // It shows the focus itself: none of Android's own grey rectangle over it.
+        setDefaultFocusHighlightEnabled(false);
         setClickable(true);
         text.setTypeface(Ui.regular);
         text.setTextSize(Ui.uf(23));
@@ -65,6 +68,31 @@ public final class FrameView extends View {
     /** Height of the strip under the picture. */
     public static int footer() {
         return Ui.u(46);
+    }
+
+    /** A frame this short (one of the half frames of a full page) has no room for a line of text. */
+    private static boolean roomForText(int body) {
+        return body >= Ui.u(150);
+    }
+
+    /** Side of the app's icon in the picture part of a frame of that height. */
+    private static int artSize(int body, boolean withText) {
+        return Math.max(Ui.u(28), Math.min(Ui.u(withText ? 72 : 100), Math.round(body * 0.72f)));
+    }
+
+    /**
+     * Where a frame draws its app's icon when it stands in a slot with these bounds, or the
+     * middle of the slot's picture when the frame shows a picture of the app instead.
+     *
+     * @param picture the frame has a picture of the app
+     * @param hasText the frame shows a line from the Hub under the icon
+     */
+    public static void artIn(Rect slot, boolean picture, boolean hasText, Rect out) {
+        int body = slot.height() - footer();
+        boolean text = hasText && !picture && roomForText(body);
+        int s = artSize(body, text);
+        int top = text ? Ui.u(20) : (body - s) / 2;
+        out.set(slot.left + (slot.width() - s) / 2, slot.top + top, slot.left + (slot.width() + s) / 2, slot.top + top + s);
     }
 
     public void bind(FrameInfo f) {
@@ -88,10 +116,22 @@ public final class FrameView extends View {
         }
     }
 
+    private final Motion.Level press = Motion.Level.press(this);
+    private final Motion.Level glow = Motion.Level.lift(this);
+
     @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
+        press.set(isPressed() && !closeArmed);
+        glow.set(isFocused());
         invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        press.jump(false);
+        glow.jump(isFocused());
     }
 
     @Override
@@ -101,7 +141,12 @@ public final class FrameView extends View {
         int foot = footer();
         int body = h - foot;
         if (info == null) return;
-        boolean active = isFocused() || isPressed();
+        // No colour marks a frame: under a finger the tile gives a little, with the trackpad on
+        // it, it grows over its neighbours.
+        final boolean active = false;
+        float sink = (1f - 0.035f * press.get()) * (1f + 0.06f * glow.get());
+        c.save();
+        c.scale(sink, sink, w / 2f, h / 2f);
 
         // A soft shadow lifts the tile off the wallpaper.
         paint.setStyle(Paint.Style.FILL);
@@ -123,8 +168,8 @@ public final class FrameView extends View {
         } else {
             paint.setColor(info.app != null ? info.app.tint : 0xFF202020);
             c.drawRect(0, 0, w, body, paint);
-            boolean hasText = snippet != null && snippet.length() > 0;
-            int s = Ui.u(hasText ? 72 : 100);
+            boolean hasText = snippet != null && snippet.length() > 0 && roomForText(body);
+            int s = artSize(body, hasText);
             float top = hasText ? Ui.uf(20) : (body - s) / 2f;
             if (info.app != null && info.app.icon != null) {
                 Bitmap icon = info.app.icon;
@@ -164,7 +209,8 @@ public final class FrameView extends View {
         }
         int ink = active ? 0xFFFFFFFF : 0xFF2B2B2B;
         float x = Ui.uf(8);
-        if (info.app != null && info.app.icon != null && info.thumb != null) {
+        // The app's own small icon stands before its name, whatever the picture above shows.
+        if (info.app != null && info.app.icon != null) {
             float is = foot - Ui.uf(12);
             dst.set(x, body + Ui.uf(6), x + is, body + Ui.uf(6) + is);
             paint.setColor(0xFFFFFFFF);
@@ -205,11 +251,12 @@ public final class FrameView extends View {
 
         // A hairline all round; the frame with the focus gets the accent colour instead.
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(active ? Ui.uf(3) : Math.max(1f, Ui.uf(1.2f)));
-        paint.setColor(active ? Ui.ACCENT : 0x8C000000);
+        paint.setStrokeWidth(Math.max(1f, Ui.uf(1.2f)));
+        paint.setColor(0x8C000000);
         float in = paint.getStrokeWidth() / 2f;
         c.drawRect(in, in, w - in, h - in, paint);
         paint.setStyle(Paint.Style.FILL);
+        c.restore();
     }
 
     private boolean onClose(float x, float y) {

@@ -6,22 +6,24 @@ package io.github.giannoccarol.mora10.settings;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,9 +31,15 @@ import android.widget.TextView;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
 import io.github.giannoccarol.mora10.Dock;
+import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Haptics;
+import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
@@ -39,6 +47,7 @@ import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.HubService;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.priv.Priv;
+import io.github.giannoccarol.mora10.search.SearchEngine;
 import io.github.giannoccarol.mora10.setup.SetupActivity;
 
 import java.util.ArrayList;
@@ -46,44 +55,97 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** The launcher's own settings, as one scrolling list of flat rows. */
+/**
+ * The launcher's own settings. The first page is an index: the launcher's card, one tile for
+ * each part of it (what it says under its name is how that part is set now) and the choice of
+ * light or dark. A tile opens the page of its part, a list of flat rows grouped by what they are
+ * about. What has to be chosen is asked in a {@link Sheet}.
+ */
 public final class SettingsActivity extends Activity {
     public static final String EXTRA_SECTION = "section";
-    private static final String SECTION_KEYS = "keys";
+    private static final String HOME = "home";
+    private static final String KEYBOARD = "keyboard";
+    private static final String FRAMES = "frames";
+    private static final String HUB = "hub";
+    private static final String ACCESS = "access";
+    private static final String ABOUT = "about";
     private static final int REQ_HOME = 3;
+    /** The colours of the guide's cards (tools/setup_art.py), one for each part. */
+    private static final int AZURE = 0xFFA9D4FF;
+    private static final int YELLOW = 0xFFFFD95A;
+    private static final int PINK = 0xFFF79AC0;
+    private static final int MINT = 0xFF8FE3C0;
+    private static final int LILAC = 0xFFC9BBFF;
+    private static final int PEACH = 0xFFFFC08A;
 
     private LinearLayout list;
     private String section;
+    private boolean wide;
 
     private Look look;
     private LinearLayout group;
     private final ArrayList<View> rows = new ArrayList<>();
+    /** The value each row showed when the page was last built, by the row's name. */
+    private final java.util.HashMap<String, String> shown = new java.util.HashMap<>();
+    private boolean arrived;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
         section = getIntent().getStringExtra(EXTRA_SECTION);
+        // The name this page had when it was the only other one.
+        if ("keys".equals(section)) section = KEYBOARD;
         setUp();
+    }
+
+    private int titleOf(String s) {
+        if (s == null) return R.string.settings_title;
+        switch (s) {
+            case HOME:
+                return R.string.set_sec_home;
+            case KEYBOARD:
+                return R.string.set_sec_keyboard;
+            case FRAMES:
+                return R.string.frames_title;
+            case HUB:
+                return R.string.hub_title;
+            case ACCESS:
+                return R.string.set_sec_permissions;
+            default:
+                return R.string.set_sec_about;
+        }
     }
 
     /** Builds the screen's frame in the current look (light or dark). */
     private void setUp() {
         look = Look.get(this);
+        wide = Ui.screenW >= Ui.screenH * 0.9f;
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setBackgroundColor(look.base);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        Ui.pad(top, section == null ? 28 : 12, 6, 24, 0);
+        if (section != null) {
+            KeyButton back = new KeyButton(this, look, Glyph.BACK).round().bare();
+            back.setContentDescription(getString(R.string.back));
+            back.setOnClickListener(v -> finish());
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.u(60), Ui.u(60));
+            blp.rightMargin = Ui.u(6);
+            top.addView(back, blp);
+        }
         TextView title = Ui.line(this, 44, look.text, Ui.light);
-        title.setText(SECTION_KEYS.equals(section) ? R.string.set_key_shortcuts : R.string.settings_title);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.pad(title, 28, 6, 24, 0);
-        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(96)));
+        title.setText(titleOf(section));
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        column.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(96)));
         ScrollView scroll = new ScrollView(this);
         scroll.setFocusable(false);
         scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, 0, 0, Ui.u(20));
+        list.setPadding(0, 0, 0, Ui.u(24));
         scroll.addView(list);
         column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(Bars.wrap(this, column));
@@ -109,13 +171,47 @@ public final class SettingsActivity extends Activity {
         list.removeAllViews();
         rows.clear();
         group = null;
-        if (SECTION_KEYS.equals(section)) {
-            header(0);
-            buildKeys();
+        if (section == null) {
+            buildIndex();
         } else {
-            buildMain();
+            switch (section) {
+                case HOME:
+                    buildHome();
+                    break;
+                case KEYBOARD:
+                    buildKeyboard();
+                    break;
+                case FRAMES:
+                    buildFrames();
+                    break;
+                case HUB:
+                    buildHub();
+                    break;
+                case ACCESS:
+                    buildAccess();
+                    break;
+                default:
+                    buildAbout();
+                    break;
+            }
         }
         if (focused >= 0 && focused < rows.size()) rows.get(focused).requestFocus();
+        if (!arrived) {
+            arrived = true;
+            // The index comes in piece by piece; a page of it slides in whole (see openSection).
+            if (section == null) Motion.riseAll(list);
+        }
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        // On the page of the keyboard a letter of the real keyboard is the key to set.
+        if (KEYBOARD.equals(section) && keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z
+                && !event.isCanceled() && event.hasNoModifiers()) {
+            chooseShortcut((char) ('a' + keyCode - KeyEvent.KEYCODE_A));
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
     }
 
     // ---- rows ----------------------------------------------------------------------------
@@ -135,7 +231,7 @@ public final class SettingsActivity extends Activity {
         group.setClipToOutline(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(Ui.u(14), 0, Ui.u(14), 0);
+        lp.setMargins(Ui.u(14), text == 0 ? Ui.u(6) : 0, Ui.u(14), 0);
         list.addView(group, lp);
     }
 
@@ -170,6 +266,8 @@ public final class SettingsActivity extends Activity {
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (onClick != null) {
             row.setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            row.setDefaultFocusHighlightEnabled(false);
             row.setClickable(true);
             row.setOnClickListener(v -> onClick.run());
             row.setOnKeyListener((v, keyCode, event) -> {
@@ -199,34 +297,76 @@ public final class SettingsActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = Ui.u(14);
             row.addView(v, lp);
+            // A value that is not what it was a moment ago shows it.
+            String before = shown.put(title.toString(), value.toString());
+            if (before != null && !before.equals(value.toString())) Motion.pop(v);
         }
     }
 
-    private void toggle(int title, int summary, final String key, final boolean def) {
-        final boolean on = Prefs.bool(this, key, def);
-        LinearLayout row = rowView(getString(title), summary == 0 ? null : getString(summary), () -> {
-            Prefs.put(this, key, !on);
-            build();
+    private void toggle(final int title, int summary, final String key, final boolean def) {
+        final boolean[] on = {Prefs.bool(this, key, def)};
+        final Switch sw = new Switch(this, look, on[0]);
+        final LinearLayout[] made = new LinearLayout[1];
+        made[0] = rowView(getString(title), summary == 0 ? null : getString(summary), () -> {
+            // Only the switch changes: it turns where it is, and the page stays as it was.
+            on[0] = !on[0];
+            Prefs.put(this, key, on[0]);
+            sw.turn(on[0]);
+            Haptics.toggle(sw, on[0]);
+            made[0].setContentDescription(getString(title) + ", " + getString(on[0] ? R.string.on : R.string.off));
         });
-        row.setContentDescription(getString(title) + ", " + getString(on ? R.string.on : R.string.off));
-        // A switch: the track takes the accent when on.
-        final float w = Ui.uf(62);
-        final float h = Ui.uf(36);
-        View sw = new View(this) {
-            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-            @Override
-            protected void onDraw(android.graphics.Canvas c) {
-                paint.setColor(on ? look.accentFill : look.key);
-                c.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
-                paint.setColor(on ? look.onAccent : look.textFaint);
-                float r = h / 2f - Ui.uf(6);
-                c.drawCircle(on ? w - h / 2f : h / 2f, h / 2f, r, paint);
-            }
-        };
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(w), Math.round(h));
+        made[0].setContentDescription(getString(title) + ", " + getString(on[0] ? R.string.on : R.string.off));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.u(62), Ui.u(36));
         lp.leftMargin = Ui.u(14);
-        row.addView(sw, lp);
+        made[0].addView(sw, lp);
+    }
+
+    /** A switch: the knob crosses with a small spring and the track takes the accent as it goes. */
+    private static final class Switch extends View {
+        private final Look look;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Motion.Level knob = Motion.Level.press(this);
+        private boolean on;
+
+        Switch(Context c, Look look, boolean on) {
+            super(c);
+            this.look = look;
+            this.on = on;
+            knob.jump(on);
+        }
+
+        void turn(boolean to) {
+            on = to;
+            knob.set(to);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            knob.jump(on);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth();
+            float h = getHeight();
+            float k = knob.get();
+            float fill = Math.max(0f, Math.min(1f, k));
+            paint.setColor(Ui.blend(look.key, look.accentFill, fill));
+            c.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
+            paint.setColor(Ui.blend(look.textFaint, look.onAccent, fill));
+            c.drawCircle(h / 2f + (w - h) * k, h / 2f, h / 2f - Ui.uf(6), paint);
+        }
+    }
+
+    /** A few quiet lines under a block, to say what it is for. */
+    private void hint(CharSequence words) {
+        TextView t = Ui.label(this, 21, look.textDim, Ui.regular);
+        t.setText(words);
+        t.setLineSpacing(Ui.uf(3), 1f);
+        Ui.pad(t, 28, 12, 28, 2);
+        list.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private String yesNo(boolean b) {
@@ -270,71 +410,508 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    // ---- main list -----------------------------------------------------------------------
+    private void openSection(String s) {
+        startActivity(new Intent(this, SettingsActivity.class).putExtra(EXTRA_SECTION, s));
+        overridePendingTransition(R.anim.page_open_enter, R.anim.page_open_exit);
+    }
 
-    private void buildMain() {
-        final Context c = this;
-        if (!isDefaultHome()) {
-            // Installed from the store and opened from the app list: the one thing still to do.
-            header(R.string.set_sec_start);
-            row(getString(R.string.set_make_home), getString(R.string.set_make_home_sum), null, this::askForHome);
+    @Override
+    public void finish() {
+        super.finish();
+        // A page goes back to the right, where it came from; the index sinks back to the home.
+        if (section != null) overridePendingTransition(R.anim.page_close_enter, R.anim.page_close_exit);
+        else overridePendingTransition(R.anim.stay, R.anim.rise_exit);
+    }
+
+    private String version() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
         }
-        header(R.string.set_sec_home);
-        final int cols = Prefs.cols(c);
-        final int rows = Prefs.rows(c);
-        row(getString(R.string.set_grid_cols), getString(R.string.set_grid_sum), String.valueOf(cols),
-                () -> chooseNumber(R.string.set_grid_cols, 3, 7, Prefs.COLS, false));
-        boolean autoRows = Prefs.get(c).getInt(Prefs.ROWS, 0) <= 0;
-        row(getString(R.string.set_grid_rows), getString(R.string.set_grid_sum),
-                autoRows ? getString(R.string.set_auto, rows) : String.valueOf(rows),
-                () -> chooseNumber(R.string.set_grid_rows, 2, 7, Prefs.ROWS, true));
-        final int percent = Prefs.iconPercent(c);
-        row(getString(R.string.set_icon_size), getString(R.string.set_icon_size_sum), percent + " %", () -> {
-            String[] names = new String[Prefs.ICON_SIZES.length];
-            for (int i = 0; i < names.length; i++) names[i] = Prefs.ICON_SIZES[i] + " %";
-            new AlertDialog.Builder(c).setTitle(R.string.set_icon_size).setItems(names, (d, which) -> {
-                Prefs.put(c, Prefs.ICON_SIZE, Prefs.ICON_SIZES[which]);
+    }
+
+    // ---- the index ---------------------------------------------------------------------------
+
+    private void buildIndex() {
+        final Context c = this;
+        list.addView(card(), cardParams());
+
+        // One tile for each part of the launcher, saying how it is set now.
+        int shortcuts = 0;
+        for (char ch = 'a'; ch <= 'z'; ch++) if (Shortcuts.forKey(c, ch) != null) shortcuts++;
+        boolean privileged = Priv.canListTasks(c);
+        boolean usage = Priv.usageAccess(c);
+        boolean hub = HubService.declared(c) && HubService.granted(c);
+        int granted = (isDefaultHome() ? 1 : 0) + (hub ? 1 : 0) + (privileged || usage ? 1 : 0)
+                + (SearchEngine.contactsAllowed(c) ? 1 : 0)
+                + (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED ? 1 : 0);
+        Tile[] tiles = {
+                new Tile(HOME, Glyph.HOME, YELLOW, getString(R.string.set_sec_home),
+                        getString(R.string.set_sum_home, Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c))),
+                new Tile(KEYBOARD, Glyph.KEY, LILAC, getString(R.string.set_sec_keyboard),
+                        getString(R.string.set_sum_keyboard, shortcuts)),
+                new Tile(FRAMES, Glyph.FRAMES, MINT, getString(R.string.frames_title),
+                        getString(privileged ? R.string.set_frames_priv : usage ? R.string.set_frames_usage
+                                : R.string.set_frames_basic)),
+                new Tile(HUB, Glyph.MAIL, PINK, getString(R.string.hub_title),
+                        getString(hub ? R.string.set_sum_hub_on : R.string.set_sum_hub_off)),
+                new Tile(ACCESS, Glyph.LOCK, AZURE, getString(R.string.set_sec_permissions),
+                        getString(R.string.set_sum_access, granted, 5)),
+                new Tile(ABOUT, Glyph.INFO, PEACH, getString(R.string.set_sec_about),
+                        getString(R.string.set_sum_about, version())),
+        };
+        int columns = wide ? 3 : 2;
+        LinearLayout line = null;
+        for (int i = 0; i < tiles.length; i++) {
+            if (i % columns == 0) {
+                line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                llp.setMargins(Ui.u(9), Ui.u(i == 0 ? 12 : 0), Ui.u(9), 0);
+                list.addView(line, llp);
+            }
+            final Tile t = tiles[i];
+            View v = tileView(t);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            lp.setMargins(Ui.u(5), Ui.u(5), Ui.u(5), Ui.u(5));
+            line.addView(v, lp);
+            rows.add(v);
+        }
+
+        // Light or dark, for everything the launcher draws over the home.
+        header(R.string.set_hub_theme);
+        final int theme = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
+        final int[] names = {R.string.set_theme_system, R.string.set_theme_light, R.string.set_theme_dark};
+        LinearLayout keys = new LinearLayout(this);
+        keys.setOrientation(LinearLayout.HORIZONTAL);
+        Ui.pad(keys, 12, 14, 12, 14);
+        for (int i = 0; i < names.length; i++) {
+            final int value = i;
+            KeyButton k = new KeyButton(this, look, null).label(getString(names[i]));
+            k.setContentDescription(getString(names[i]));
+            k.setSelected(i == theme);
+            k.setOnClickListener(v -> {
+                if (value == theme) return;
+                Haptics.tick(v);
+                Prefs.put(c, Prefs.HUB_THEME, value);
                 build();
-            }).show();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.u(64), i == 0 ? 1.5f : 1f);
+            lp.leftMargin = lp.rightMargin = Ui.u(5);
+            keys.addView(k, lp);
+            rows.add(k);
+        }
+        group.addView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        hint(getString(R.string.set_hub_theme_sum));
+    }
+
+    private LinearLayout.LayoutParams cardParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Ui.u(14), Ui.u(4), Ui.u(14), 0);
+        return lp;
+    }
+
+    /**
+     * The launcher's card, in the colour and with the picture of the guide's welcome: its name,
+     * its version, and whether it is the home app (with the key to make it so when it is not).
+     */
+    private View card() {
+        final int ink = Picture.INK;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(look.keycap(AZURE, 36));
+        card.setClipToOutline(true);
+        Ui.pad(card, 8, 8, 24, 8);
+        int side = Ui.u(wide ? 170 : 176);
+        card.addView(new Picture(this, Picture.WELCOME).calm(), new LinearLayout.LayoutParams(side, side));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.u(8), 0, 0, 0);
+        TextView name = Ui.label(this, 34, ink, Ui.regular);
+        name.setText(R.string.app_name);
+        col.addView(name);
+        TextView ver = Ui.line(this, 22, Ui.withAlpha(ink, 0.72f), Ui.regular);
+        ver.setText(getString(R.string.set_sum_about, version()));
+        ver.setPadding(0, Ui.u(2), 0, 0);
+        col.addView(ver);
+        if (isDefaultHome()) {
+            LinearLayout chip = new LinearLayout(this);
+            chip.setOrientation(LinearLayout.HORIZONTAL);
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setBackground(look.keycap(0x8CFFFFFF, 20));
+            Ui.pad(chip, 12, 7, 16, 8);
+            chip.addView(new Mark(this, Glyph.CHECK, ink), new LinearLayout.LayoutParams(Ui.u(24), Ui.u(24)));
+            TextView t = Ui.line(this, 21, ink, Ui.semibold);
+            t.setText(R.string.set_is_home);
+            t.setPadding(Ui.u(7), 0, 0, 0);
+            chip.addView(t);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = Ui.u(14);
+            col.addView(chip, clp);
+        } else {
+            // Installed from the store and opened from the app list: the one thing still to do.
+            KeyButton k = new KeyButton(this, look, Glyph.HOME).label(getString(R.string.setup_home_action))
+                    .tone(ink, 0xFFFFFFFF);
+            k.setContentDescription(getString(R.string.set_make_home));
+            k.setOnClickListener(v -> askForHome());
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    Ui.u(62));
+            klp.topMargin = Ui.u(14);
+            col.addView(k, klp);
+            rows.add(k);
+        }
+        card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return card;
+    }
+
+    private static final class Tile {
+        final String section;
+        final String glyph;
+        final int colour;
+        final String name;
+        final String state;
+
+        Tile(String section, String glyph, int colour, String name, String state) {
+            this.section = section;
+            this.glyph = glyph;
+            this.colour = colour;
+            this.name = name;
+            this.state = state;
+        }
+    }
+
+    private StateListDrawable tileBackground() {
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_pressed}, look.keycap(look.tonal, 30));
+        d.addState(new int[] {android.R.attr.state_focused}, look.keycap(look.tonal, 30));
+        d.addState(new int[] {}, look.keycap(look.surface, 30));
+        return d;
+    }
+
+    private View tileView(final Tile t) {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setBackground(tileBackground());
+        v.setFocusable(true);
+        // It shows the focus itself: none of Android's own grey rectangle over it.
+        v.setDefaultFocusHighlightEnabled(false);
+        v.setClickable(true);
+        v.setContentDescription(t.name + ", " + t.state);
+        Ui.pad(v, 20, 18, 16, 18);
+        Motion.pressable(v, 0.965f);
+        v.setOnClickListener(x -> openSection(t.section));
+        v.setOnKeyListener((x, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_UP
+                    && (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER)) {
+                openSection(t.section);
+                return true;
+            }
+            return false;
         });
+        v.addView(new Sticker(this, t.glyph, t.colour), new LinearLayout.LayoutParams(Ui.u(66), Ui.u(66)));
+        // One line that does not scroll sideways, or the text would never be told it is too wide.
+        TextView name = Ui.label(this, 28, look.text, Ui.regular);
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setText(t.name);
+        name.setPadding(0, Ui.u(12), 0, 0);
+        // A long name on a narrow tile is set smaller rather than cut ("Active Fra…").
+        name.setAutoSizeTextTypeUniformWithConfiguration(Ui.u(19), Ui.u(28), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
+        v.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView state = Ui.label(this, 21, look.textDim, Ui.regular);
+        state.setText(t.state);
+        state.setMaxLines(2);
+        state.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        state.setLineSpacing(Ui.uf(2), 1f);
+        state.setPadding(0, Ui.u(3), 0, 0);
+        v.addView(state);
+        return v;
+    }
+
+    /**
+     * A line icon on a coloured key with the ink outline and the hard shadow of the launcher's
+     * pictures: the mark of a part of the settings.
+     */
+    private static final class Sticker extends View {
+        private final String glyph;
+        private final int colour;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path scratch = new Path();
+        private final RectF rect = new RectF();
+
+        Sticker(Context c, String glyph, int colour) {
+            super(c);
+            this.glyph = glyph;
+            this.colour = colour;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float stroke = Ui.uf(2.8f);
+            float drop = Ui.uf(4);
+            float side = Math.min(getWidth(), getHeight()) - drop - stroke;
+            float r = side * 0.3f;
+            float o = stroke / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Picture.INK);
+            rect.set(o + drop, o + drop, o + drop + side, o + drop + side);
+            c.drawRoundRect(rect, r, r, paint);
+            rect.set(o, o, o + side, o + side);
+            paint.setColor(colour);
+            c.drawRoundRect(rect, r, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(Picture.INK);
+            c.drawRoundRect(rect, r, r, paint);
+            paint.setStyle(Paint.Style.FILL);
+            float g = side * 0.56f;
+            Glyph.draw(c, glyph, o + (side - g) / 2f, o + (side - g) / 2f, g, paint, 2.1f, scratch);
+        }
+    }
+
+    /** A line icon alone. */
+    private static final class Mark extends View {
+        private final String glyph;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path scratch = new Path();
+
+        Mark(Context c, String glyph, int colour) {
+            super(c);
+            this.glyph = glyph;
+            paint.setColor(colour);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float s = Math.min(getWidth(), getHeight());
+            Glyph.draw(c, glyph, (getWidth() - s) / 2f, (getHeight() - s) / 2f, s, paint, 2.6f, scratch);
+        }
+    }
+
+    // ---- home --------------------------------------------------------------------------------
+
+    private void buildHome() {
+        final Context c = this;
+        header(R.string.set_grp_grid);
+        row(getString(R.string.set_grid), getString(R.string.set_grid_sum),
+                getString(R.string.set_grid_value, Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c)),
+                this::chooseGrid);
         toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
-        row(getString(R.string.set_dock_left), getString(R.string.set_dock_sum),
-                Shortcuts.describe(c, Dock.action(c, Dock.LEFT)), () -> chooseDock(Dock.LEFT));
-        row(getString(R.string.set_dock_right), getString(R.string.set_dock_sum),
-                Shortcuts.describe(c, Dock.action(c, Dock.RIGHT)), () -> chooseDock(Dock.RIGHT));
-        toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
-        final boolean qs = Prefs.bool(c, Prefs.SWIPE_DOWN_PANEL, false);
-        row(getString(R.string.set_swipe_down), null,
-                getString(qs ? R.string.set_swipe_quick : R.string.set_swipe_notifications), () -> {
-                    Prefs.put(c, Prefs.SWIPE_DOWN_PANEL, !qs);
-                    build();
-                });
-        row(getString(R.string.set_wallpaper), null, null,
+
+        header(R.string.set_grp_corners);
+        row(getString(R.string.set_dock_left), null, Shortcuts.describe(c, Dock.action(c, Dock.LEFT)),
+                () -> chooseDock(Dock.LEFT));
+        row(getString(R.string.set_dock_right), null, Shortcuts.describe(c, Dock.action(c, Dock.RIGHT)),
+                () -> chooseDock(Dock.RIGHT));
+        hint(getString(R.string.set_dock_sum));
+
+        header(R.string.set_wallpaper);
+        row(getString(R.string.set_wallpaper_choose), null, null,
                 () -> open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null)));
         row(getString(R.string.set_wallpaper_own), getString(R.string.set_wallpaper_own_sum), null,
                 () -> Wallpapers.apply(c));
+        toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
+
+        header(R.string.set_grp_apps);
+        final boolean qs = Prefs.bool(c, Prefs.SWIPE_DOWN_PANEL, false);
+        row(getString(R.string.set_swipe_down), null,
+                getString(qs ? R.string.set_swipe_quick : R.string.set_swipe_notifications), () -> {
+                    Sheet s = new Sheet(c, getString(R.string.set_swipe_down));
+                    s.choice(Glyph.BELL, null, getString(R.string.set_swipe_notifications), null, !qs, () -> {
+                        Prefs.put(c, Prefs.SWIPE_DOWN_PANEL, false);
+                        build();
+                    });
+                    s.choice(Glyph.GEAR, null, getString(R.string.set_swipe_quick), null, qs, () -> {
+                        Prefs.put(c, Prefs.SWIPE_DOWN_PANEL, true);
+                        build();
+                    });
+                    s.show();
+                });
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
         toggle(R.string.set_search_hidden, R.string.set_search_hidden_sum, Prefs.SEARCH_HIDDEN, true);
         row(getString(R.string.set_default_home), getString(R.string.set_default_home_sum), null,
                 () -> open(new Intent(Settings.ACTION_HOME_SETTINGS)));
+    }
 
-        header(R.string.set_sec_keyboard);
-        final boolean type = Prefs.bool(c, Prefs.TYPE_TO_SEARCH, true);
-        row(getString(R.string.set_typing), getString(R.string.set_typing_sum),
-                getString(type ? R.string.dock_search : R.string.set_typing_shortcuts), () -> {
-                    Prefs.put(c, Prefs.TYPE_TO_SEARCH, !type);
+    /**
+     * Columns, rows and the size of the icons in one panel, with a small phone that shows the
+     * grid as it is being chosen. Every key takes effect at once.
+     */
+    private void chooseGrid() {
+        final Context c = this;
+        final Sheet s = new Sheet(c, getString(R.string.set_grid));
+        final GridPreview preview = new GridPreview(c);
+        final Runnable show = () -> preview.set(Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c),
+                Prefs.bool(c, Prefs.ICON_LABELS, true));
+        show.run();
+        if (s.wide()) {
+            // Beside each other where the screen is no taller than wide.
+            LinearLayout both = new LinearLayout(c);
+            both.setOrientation(LinearLayout.HORIZONTAL);
+            both.setGravity(Gravity.CENTER_VERTICAL);
+            both.addView(preview, new LinearLayout.LayoutParams(Ui.u(200), Ui.u(214)));
+            LinearLayout col = new LinearLayout(c);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(Ui.u(14), 0, 0, 0);
+            both.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            s.view(both, ViewGroup.LayoutParams.WRAP_CONTENT);
+            s.into(col);
+        } else {
+            s.view(preview, Ui.u(250));
+        }
+
+        final String[] cols = {"3", "4", "5", "6", "7"};
+        s.keys(getString(R.string.set_grid_cols), cols, Prefs.cols(c) - 3, i -> {
+            Prefs.put(c, Prefs.COLS, 3 + i);
+            show.run();
+        });
+        final String[] rowNames = {getString(R.string.set_auto_short), "2", "3", "4", "5", "6", "7"};
+        int chosenRows = Prefs.get(c).getInt(Prefs.ROWS, 0);
+        s.keys(getString(R.string.set_grid_rows), rowNames, chosenRows <= 0 ? 0 : chosenRows - 1, i -> {
+            // Zero means "as many as fit the screen".
+            Prefs.put(c, Prefs.ROWS, i == 0 ? 0 : i + 1);
+            show.run();
+        });
+        final String[] sizes = new String[Prefs.ICON_SIZES.length];
+        int size = 0;
+        for (int i = 0; i < sizes.length; i++) {
+            sizes[i] = String.valueOf(Prefs.ICON_SIZES[i]);
+            if (Prefs.ICON_SIZES[i] == Prefs.iconPercent(c)) size = i;
+        }
+        s.keys(getString(R.string.set_icon_size_percent), sizes, size, i -> {
+            Prefs.put(c, Prefs.ICON_SIZE, Prefs.ICON_SIZES[i]);
+            show.run();
+        });
+        s.into(null);
+        s.key(getString(R.string.done), true, false, null);
+        s.onClosed(this::build);
+        s.show();
+    }
+
+    private void chooseHiddenApps() {
+        final List<AppInfo> all = App.get().apps().all();
+        final HashSet<String> hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>()));
+        Sheet s = new Sheet(this, getString(R.string.set_hidden_apps));
+        s.note(getString(R.string.set_hidden_apps_note));
+        for (final AppInfo a : all) {
+            s.toggle(a.icon, a.label, hidden.contains(a.key), on -> {
+                if (on) hidden.add(a.key);
+                else hidden.remove(a.key);
+            });
+        }
+        s.key(getString(R.string.done), true, false, null);
+        s.onClosed(() -> {
+            Prefs.get(this).edit().putStringSet(Prefs.HIDDEN_APPS, hidden).apply();
+            App.get().apps().reload();
+            build();
+        });
+        s.show();
+    }
+
+    private void chooseDock(final int which) {
+        Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
+                Dock.action(this, which), action -> {
+                    Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
                     build();
                 });
-        row(getString(R.string.set_key_shortcuts), getString(R.string.set_key_shortcuts_sum), null,
-                () -> startActivity(new Intent(c, SettingsActivity.class).putExtra(EXTRA_SECTION, SECTION_KEYS)));
+    }
 
-        header(R.string.frames_title);
+    // ---- keyboard ----------------------------------------------------------------------------
+
+    private void buildKeyboard() {
+        final Context c = this;
+        header(0);
+        final boolean type = Prefs.bool(c, Prefs.TYPE_TO_SEARCH, true);
+        row(getString(R.string.set_typing), getString(R.string.set_typing_hold),
+                getString(type ? R.string.dock_search : R.string.set_typing_shortcuts), () -> {
+                    Sheet s = new Sheet(c, getString(R.string.set_typing));
+                    s.note(getString(R.string.set_typing_hold));
+                    s.choice(Glyph.SEARCH, null, getString(R.string.dock_search),
+                            getString(R.string.set_typing_search_sum), type, () -> {
+                                Prefs.put(c, Prefs.TYPE_TO_SEARCH, true);
+                                build();
+                            });
+                    s.choice(Glyph.KEY, null, getString(R.string.set_typing_shortcuts),
+                            getString(R.string.set_typing_shortcuts_sum), !type, () -> {
+                                Prefs.put(c, Prefs.TYPE_TO_SEARCH, false);
+                                build();
+                            });
+                    s.show();
+                });
+
+        // The shortcuts, on the keyboard they belong to.
+        header(R.string.set_key_shortcuts);
+        KeysView keys = new KeysView(this, look, this::chooseShortcut);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.setMargins(Ui.u(14), Ui.u(18), Ui.u(14), Ui.u(18));
+        group.addView(keys, klp);
+        rows.add(keys);
+        hint(getString(R.string.set_keys_hint));
+
+        // The same by name, for the keys that have one.
+        boolean any = false;
+        for (char ch = 'a'; ch <= 'z'; ch++) {
+            final char letter = ch;
+            String action = Shortcuts.forKey(this, letter);
+            if (action == null) continue;
+            if (!any) {
+                header(R.string.set_keys_set);
+                any = true;
+            }
+            row(String.valueOf(Character.toUpperCase(letter)), null, Shortcuts.describe(this, action),
+                    () -> chooseShortcut(letter));
+        }
+    }
+
+    private void chooseShortcut(final char letter) {
+        Shortcuts.choose(this, getString(R.string.set_key_title, String.valueOf(Character.toUpperCase(letter))), true,
+                Shortcuts.forKey(this, letter), action -> {
+                    Shortcuts.set(this, letter, action);
+                    build();
+                });
+    }
+
+    // ---- Active Frames -----------------------------------------------------------------------
+
+    private void buildFrames() {
+        final Context c = this;
+        header(0);
         toggle(R.string.set_launch_frames, R.string.set_launch_frames_sum, Prefs.LAUNCH_VIA_FRAMES, true);
+        final int chosen = Prefs.get(c).getInt(Prefs.FRAME_COLS, 0);
+        row(getString(R.string.set_frames_cols), getString(Prefs.frameCols(c) == 3 ? R.string.set_frames_cols_3_sum
+                : R.string.set_frames_cols_2_sum),
+                chosen == 2 || chosen == 3 ? String.valueOf(chosen) : getString(R.string.set_auto, Prefs.frameCols(c)),
+                () -> {
+                    Sheet s = new Sheet(c, getString(R.string.set_frames_cols));
+                    final int[] values = {0, 2, 3};
+                    final String[] names = {getString(R.string.set_auto_short), "2", "3"};
+                    final int[] sums = {R.string.set_frames_cols_auto_sum, R.string.set_frames_cols_2_sum,
+                            R.string.set_frames_cols_3_sum};
+                    for (int i = 0; i < values.length; i++) {
+                        final int v = values[i];
+                        s.choice(Glyph.FRAMES, null, names[i], getString(sums[i]), v == (chosen == 2 || chosen == 3
+                                ? chosen : 0), () -> {
+                                    Prefs.put(c, Prefs.FRAME_COLS, v);
+                                    build();
+                                });
+                    }
+                    s.show();
+                });
         boolean privileged = Priv.canListTasks(c);
         boolean usage = Priv.usageAccess(c);
+        header(R.string.set_grp_frames_show);
         row(getString(R.string.set_frames_mode),
                 getString(privileged ? R.string.set_frames_priv_sum
                         : usage ? R.string.set_frames_usage_sum : R.string.set_frames_basic_sum),
@@ -347,81 +924,6 @@ public final class SettingsActivity extends Activity {
             toggle(R.string.set_frames_limit, R.string.set_frames_limit_sum, Prefs.FRAME_LIMIT_CLOSE, true);
             row(getString(R.string.set_priv_details), privDetails(), null, null);
         }
-
-        header(R.string.hub_title);
-        if (HubService.declared(c)) {
-            row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum), yesNo(HubService.granted(c)),
-                    () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        } else {
-            row(getString(R.string.hub_access), getString(R.string.hub_not_in_build), yesNo(false), null);
-        }
-        final int hubTheme = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
-        final int[] themeNames = {R.string.set_theme_system, R.string.set_theme_light, R.string.set_theme_dark};
-        row(getString(R.string.set_hub_theme), getString(R.string.set_hub_theme_sum), getString(themeNames[hubTheme]),
-                () -> {
-                    Prefs.put(c, Prefs.HUB_THEME, (hubTheme + 1) % 3);
-                    build();
-                });
-        toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
-        toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
-        final int days = Prefs.get(c).getInt(Prefs.HUB_KEEP_DAYS, 30);
-        row(getString(R.string.set_hub_keep), null, getString(R.string.set_hub_days, days), () -> {
-            int next = days == 7 ? 30 : days == 30 ? 90 : 7;
-            Prefs.put(c, Prefs.HUB_KEEP_DAYS, next);
-            build();
-        });
-        final HubStore store = App.get().hub();
-        row(getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_sum),
-                String.valueOf(store.hiddenPackages().size()), this::chooseHubHidden);
-        row(getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_sum), null,
-                () -> new AlertDialog.Builder(c).setMessage(R.string.set_hub_clear_confirm)
-                        .setPositiveButton(R.string.delete, (d, w) -> store.deleteAll(store.items()))
-                        .setNegativeButton(android.R.string.cancel, null).show());
-
-        header(R.string.set_sec_permissions);
-        final boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
-        row(getString(R.string.sec_contacts), getString(R.string.set_contacts_sum), yesNo(contacts), () -> {
-            if (!contacts) requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 1);
-        });
-        final boolean call = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
-        row(getString(R.string.set_direct_call), getString(R.string.set_direct_call_sum), yesNo(call), () -> {
-            if (!call) requestPermissions(new String[] {Manifest.permission.CALL_PHONE}, 2);
-        });
-
-        header(R.string.set_sec_about);
-        String version = "";
-        try {
-            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            version = pi.versionName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // Cannot happen for the running package.
-        }
-        row(getString(R.string.app_name), getString(R.string.about_text), version, null);
-        row(getString(R.string.about_source), "github.com/giannoccarol/mora-10-launcher", null,
-                () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/giannoccarol/mora-10-launcher"))));
-        row(getString(R.string.about_guide), getString(R.string.about_guide_sum), null,
-                () -> open(new Intent(this, SetupActivity.class)));
-        row(getString(R.string.about_privacy), getString(R.string.about_privacy_sum), null,
-                () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl()))));
-        row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);
-    }
-
-    /** The privacy policy on the project's site, in Italian when the phone is. */
-    private String privacyUrl() {
-        boolean it = "it".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
-        return "https://giannoccarol.github.io/mora-10-launcher/" + (it ? "it/" : "") + "privacy";
-    }
-
-    private void chooseNumber(int title, final int min, int max, final String key, final boolean auto) {
-        final int first = auto ? 1 : 0;
-        String[] names = new String[max - min + 1 + first];
-        if (auto) names[0] = getString(R.string.set_auto, Prefs.autoRows());
-        for (int i = first; i < names.length; i++) names[i] = String.valueOf(min + i - first);
-        new AlertDialog.Builder(this).setTitle(title).setItems(names, (d, which) -> {
-            // Zero means "fit the screen".
-            Prefs.put(this, key, auto && which == 0 ? 0 : min + which - first);
-            build();
-        }).show();
     }
 
     private String privDetails() {
@@ -440,65 +942,115 @@ public final class SettingsActivity extends Activity {
         return b.toString();
     }
 
-    private void chooseHiddenApps() {
-        final List<AppInfo> all = App.get().apps().all();
-        final HashSet<String> hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>()));
-        String[] names = new String[all.size()];
-        boolean[] checked = new boolean[all.size()];
-        for (int i = 0; i < all.size(); i++) {
-            names[i] = all.get(i).label;
-            checked[i] = hidden.contains(all.get(i).key);
+    // ---- Hub ---------------------------------------------------------------------------------
+
+    private void hubAccessRow() {
+        if (HubService.declared(this)) {
+            row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum),
+                    yesNo(HubService.granted(this)),
+                    () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        } else {
+            row(getString(R.string.hub_access), getString(R.string.hub_not_in_build), yesNo(false), null);
         }
-        new AlertDialog.Builder(this).setTitle(R.string.set_hidden_apps)
-                .setMultiChoiceItems(names, checked, (d, which, isChecked) -> {
-                    if (isChecked) hidden.add(all.get(which).key);
-                    else hidden.remove(all.get(which).key);
-                }).setPositiveButton(android.R.string.ok, (d, w) -> {
-                    Prefs.get(this).edit().putStringSet(Prefs.HIDDEN_APPS, hidden).apply();
-                    App.get().apps().reload();
+    }
+
+    private void buildHub() {
+        final Context c = this;
+        header(0);
+        hubAccessRow();
+
+        header(R.string.set_grp_hub_list);
+        toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
+        toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
+        final HubStore store = App.get().hub();
+        row(getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_sum),
+                String.valueOf(store.hiddenPackages().size()), this::chooseHubHidden);
+
+        header(R.string.set_grp_hub_history);
+        final int days = Prefs.get(c).getInt(Prefs.HUB_KEEP_DAYS, 30);
+        row(getString(R.string.set_hub_keep), null, getString(R.string.set_hub_days, days), () -> {
+            Sheet s = new Sheet(c, getString(R.string.set_hub_keep));
+            for (final int d : new int[] {7, 30, 90}) {
+                s.choice(Glyph.CLOCK, null, getString(R.string.set_hub_days, d), null, d == days, () -> {
+                    Prefs.put(c, Prefs.HUB_KEEP_DAYS, d);
                     build();
-                }).setNegativeButton(android.R.string.cancel, null).show();
+                });
+            }
+            s.show();
+        });
+        row(getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_sum), null,
+                () -> Sheet.confirm(c, getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_confirm),
+                        getString(R.string.delete), true, () -> store.deleteAll(store.items())));
     }
 
     private void chooseHubHidden() {
         final HubStore store = App.get().hub();
         final ArrayList<String> pkgs = new ArrayList<>(store.hiddenPackages());
         if (pkgs.isEmpty()) {
-            new AlertDialog.Builder(this).setMessage(R.string.set_hub_hidden_none)
-                    .setPositiveButton(android.R.string.ok, null).show();
+            Sheet.tell(this, getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_none));
             return;
         }
-        String[] names = new String[pkgs.size()];
-        for (int i = 0; i < pkgs.size(); i++) names[i] = Accounts.label(this, pkgs.get(i));
-        new AlertDialog.Builder(this).setTitle(R.string.set_hub_hidden_show).setItems(names, (d, which) -> {
-            store.setHidden(pkgs.get(which), false);
-            build();
-        }).show();
-    }
-
-    // ---- key shortcuts -------------------------------------------------------------------
-
-    private void buildKeys() {
-        for (char ch = 'a'; ch <= 'z'; ch++) {
-            final char letter = ch;
-            String action = Shortcuts.forKey(this, letter);
-            row(String.valueOf(Character.toUpperCase(letter)), null, Shortcuts.describe(this, action),
-                    () -> chooseShortcut(letter));
+        Sheet s = new Sheet(this, getString(R.string.set_hub_hidden_show));
+        for (final String pkg : pkgs) {
+            s.choice(Glyph.MAIL, null, Accounts.label(this, pkg), null, false, () -> {
+                store.setHidden(pkg, false);
+                build();
+            });
         }
+        s.show();
     }
 
-    private void chooseShortcut(final char letter) {
-        Shortcuts.choose(this, String.valueOf(Character.toUpperCase(letter)), true, action -> {
-            Shortcuts.set(this, letter, action);
-            build();
+    // ---- what the launcher may see -----------------------------------------------------------
+
+    private void buildAccess() {
+        final Context c = this;
+        hint(getString(R.string.set_access_hint));
+        header(0);
+        row(getString(R.string.set_default_home), getString(R.string.set_default_home_sum), yesNo(isDefaultHome()),
+                () -> {
+                    if (isDefaultHome()) open(new Intent(Settings.ACTION_HOME_SETTINGS));
+                    else askForHome();
+                });
+        hubAccessRow();
+        if (!Priv.canListTasks(c)) {
+            row(getString(R.string.set_usage_access), getString(R.string.set_usage_access_sum),
+                    yesNo(Priv.usageAccess(c)), () -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        }
+        final boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        row(getString(R.string.sec_contacts), getString(R.string.set_contacts_sum), yesNo(contacts), () -> {
+            if (!contacts) requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 1);
+            else appDetails();
+        });
+        final boolean call = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+        row(getString(R.string.set_direct_call), getString(R.string.set_direct_call_sum), yesNo(call), () -> {
+            if (!call) requestPermissions(new String[] {Manifest.permission.CALL_PHONE}, 2);
+            else appDetails();
         });
     }
 
-    private void chooseDock(final int which) {
-        Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
-                action -> {
-                    Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
-                    build();
-                });
+    /** The system's page of this app, where a permission that was given can be taken back. */
+    private void appDetails() {
+        open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+    }
+
+    // ---- about -------------------------------------------------------------------------------
+
+    private void buildAbout() {
+        header(0);
+        row(getString(R.string.app_name), getString(R.string.about_text), version(), null);
+        row(getString(R.string.about_guide), getString(R.string.about_guide_sum), null,
+                () -> open(new Intent(this, SetupActivity.class)));
+        header(R.string.set_grp_about_more);
+        row(getString(R.string.about_source), "github.com/giannoccarol/mora-10-launcher", null,
+                () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/giannoccarol/mora-10-launcher"))));
+        row(getString(R.string.about_privacy), getString(R.string.about_privacy_sum), null,
+                () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl()))));
+        row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);
+    }
+
+    /** The privacy policy on the project's site, in Italian when the phone is. */
+    private String privacyUrl() {
+        boolean it = "it".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+        return "https://giannoccarol.github.io/mora-10-launcher/" + (it ? "it/" : "") + "privacy";
     }
 }

@@ -22,6 +22,7 @@ import android.view.ViewConfiguration;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -64,6 +65,17 @@ public final class IconView extends View {
     private final boolean labels;
     private boolean singleLine;
 
+    /** How far the icon is pressed, lifted (under the trackpad) and marked (picked up with it). */
+    private final Motion.Level press = Motion.Level.press(this);
+    private final Motion.Level glow = Motion.Level.lift(this);
+    private final Motion.Level mark = Motion.Level.lift(this);
+    /** How much this icon is where a carried one would join it. */
+    private final Motion.Level aim = Motion.Level.press(this);
+    /** The badge and the bin of edit mode pop in and out. */
+    private final Motion.Level badgeIn = Motion.Level.pop(this);
+    private final Motion.Level binIn = Motion.Level.pop(this);
+    private int badgeShown;
+
     private final Runnable longPress = new Runnable() {
         @Override
         public void run() {
@@ -81,6 +93,8 @@ public final class IconView extends View {
         labels = Prefs.bool(context, Prefs.ICON_LABELS, true);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setFocusable(true);
+        // It shows the focus itself: none of Android's own grey rectangle over it.
+        setDefaultFocusHighlightEnabled(false);
         text.setTypeface(Ui.regular);
         text.setTextSize(Ui.uf(22));
         text.setColor(Ui.TEXT);
@@ -113,21 +127,58 @@ public final class IconView extends View {
 
     public void setBadge(int count) {
         if (badge != count) {
+            // A count that changes pops again; one that goes keeps its number while it leaves.
+            if (count > 0) {
+                badgeShown = count;
+                if (isAttachedToWindow() && badge > 0) badgeIn.jump(false);
+            }
             badge = count;
+            badgeIn.set(count > 0 && !edit);
             invalidate();
         }
+    }
+
+    @Override
+    protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        press.set(isPressed());
+        glow.set(isFocused());
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // A view that is being put on the page shows its state as it is; only changes move.
+        press.jump(isPressed());
+        glow.jump(isFocused());
+        mark.jump(picked);
+        aim.jump(dropTarget);
+        badgeIn.jump(badge > 0 && !edit);
+        binIn.jump(edit && deletable());
+    }
+
+    /** The icon swells and settles: something was dropped on it or into it. */
+    public void pop() {
+        press.jump(true);
+        press.set(false);
     }
 
     public void setEdit(boolean on) {
         if (edit != on) {
             edit = on;
-            if (!on) picked = false;
+            if (!on) {
+                picked = false;
+                mark.set(false);
+            }
+            binIn.set(on && deletable());
+            badgeIn.set(badge > 0 && !on);
             invalidate();
         }
     }
 
     public void setPicked(boolean on) {
         picked = on;
+        mark.set(picked);
         invalidate();
     }
 
@@ -138,6 +189,7 @@ public final class IconView extends View {
     public void setDropTarget(boolean on) {
         if (dropTarget != on) {
             dropTarget = on;
+            aim.set(on);
             invalidate();
         }
     }
@@ -265,29 +317,23 @@ public final class IconView extends View {
         float left = (w - s) / 2f;
         float top = iconTop();
 
-        boolean active = isFocused() || isPressed() || picked;
-        if (active || dropTarget) {
-            float in = Ui.uf(5);
-            rect.set(in, in, w - in, h - in);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(Ui.ACCENT, picked ? 0.55f : dropTarget ? 0.30f : 0.36f));
-            c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Ui.uf(3));
-            paint.setColor(Ui.ACCENT);
-            c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
-            paint.setStyle(Paint.Style.FILL);
-        }
         if (hole) return;
 
-        float pulse = 1f;
+        // The artwork gives under the finger and springs back; in edit mode it breathes.
+        // No highlight of any colour. Under a finger the icon gives; with the trackpad on it, it
+        // grows, and more when it has been picked up to be moved; an icon that a carried one
+        // would join grows to take it.
+        float pulse = (1f - 0.085f * press.get())
+                * (1f + 0.2f * glow.get() + 0.1f * mark.get() + 0.15f * aim.get());
+        float bin = binIn.get();
         if (edit) {
             double t = ((SystemClock.uptimeMillis() + phase) % 900) / 900.0;
-            pulse = 0.955f + 0.045f * (float) Math.cos(t * 2 * Math.PI);
+            pulse *= 1f - 0.045f * Math.min(1f, Math.max(0f, bin)) * (0.5f - 0.5f * (float) Math.cos(t * 2 * Math.PI));
             postInvalidateOnAnimation();
         }
         c.save();
-        c.scale(pulse, pulse, w / 2f, top + s / 2f);
+        // It grows mostly upwards, so that it does not come down over its name.
+        c.scale(pulse, pulse, w / 2f, top + s * (pulse > 1f ? 0.72f : 0.5f));
         paint.setColor(0xFFFFFFFF);
         drawArt(c, left, top, s);
         c.restore();
@@ -302,25 +348,26 @@ public final class IconView extends View {
             if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
         }
 
-        if (badge > 0 && !edit) {
-            float r = Ui.uf(17);
+        float pop = badgeIn.get();
+        if (pop > 0.01f && badgeShown > 0) {
+            float r = Ui.uf(17) * pop;
             float cx = left + s - Ui.uf(6);
             float cy = top + Ui.uf(8);
             paint.setColor(Ui.DANGER);
             c.drawCircle(cx, cy, r, paint);
             Paint.Align old = text.getTextAlign();
             float size = text.getTextSize();
-            text.setTextSize(Ui.uf(20));
+            text.setTextSize(Ui.uf(20) * pop);
             text.setTypeface(Ui.semibold);
             text.clearShadowLayer();
-            c.drawText(badge > 99 ? "99+" : String.valueOf(badge), cx, cy + Ui.uf(7), text);
+            c.drawText(badgeShown > 99 ? "99+" : String.valueOf(badgeShown), cx, cy + Ui.uf(7) * pop, text);
             text.setTextSize(size);
             text.setTypeface(Ui.regular);
             text.setTextAlign(old);
             text.setShadowLayer(Ui.uf(4), 0, Ui.uf(1.5f), 0xE6000000);
         }
-        if (edit && deletable()) {
-            float r = Ui.uf(18);
+        if (bin > 0.01f && deletable()) {
+            float r = Ui.uf(18) * bin;
             float cx = left + Ui.uf(6);
             float cy = top + Ui.uf(8);
             paint.setColor(0xF0181818);

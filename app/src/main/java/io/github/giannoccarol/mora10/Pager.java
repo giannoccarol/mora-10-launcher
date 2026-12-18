@@ -68,7 +68,7 @@ public final class Pager extends ViewGroup {
     }
 
     public void setCurrent(int page, boolean animate) {
-        setCurrent(page, animate, 320);
+        setCurrent(page, animate, 380);
     }
 
     public void setCurrent(int page, boolean animate, int millis) {
@@ -228,7 +228,11 @@ public final class Pager extends ViewGroup {
         else target = Math.round(pos);
         // One page per gesture.
         target = Math.max(current - 1, Math.min(current + 1, target));
-        setCurrent(target, true);
+        target = Math.max(0, Math.min(getChildCount() - 1, target));
+        // The further there is still to go, the longer it takes: a page let go near its place
+        // settles at once, one thrown from the far side crosses the screen.
+        float left = Math.abs(target - pos);
+        setCurrent(target, true, Math.round(220 + 200 * Math.min(1f, left)));
     }
 
     private void track(MotionEvent e) {

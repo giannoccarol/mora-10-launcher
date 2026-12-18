@@ -27,7 +27,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -38,10 +37,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SideMenu;
 import io.github.giannoccarol.mora10.SwipeAway;
@@ -75,9 +77,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final EditText search;
     private final ListView list;
     private final Rows adapter = new Rows();
-    private final LinearLayout emptyBox;
-    private final TextView emptyText;
-    private final KeyButton emptyButton;
+    private final EmptyState emptyBox;
+    /** Everything but the conversation and the accounts: it gives way when a conversation opens. */
+    private final View main;
+    private final View listBox;
+    private int unreadShown = -1;
+    /** Set when the next refresh shows another list (an account, a search), not the same one changed. */
+    private boolean otherList;
     private final DrawerLayer drawerLayer;
     private final ColorDrawable drawerScrim;
     private final LinearLayout drawer;
@@ -105,9 +111,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         setBackgroundColor(look.base);
         setClickable(true);
 
-        LinearLayout column = new LinearLayout(c);
+        final LinearLayout column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
         addView(column, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        main = column;
 
         // Header: the current account, large; touching it shows the accounts.
         LinearLayout header = new LinearLayout(c);
@@ -155,6 +162,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             @Override
             public void afterTextChanged(Editable s) {
                 filter = AppInfo.fold(s.toString());
+                otherList = true;
                 refresh();
             }
         });
@@ -170,7 +178,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         slp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(4));
         column.addView(search, slp);
 
-        FrameLayout body = new FrameLayout(c);
+        final FrameLayout body = new FrameLayout(c);
+        listBox = body;
         list = new ListView(c);
         list.setDivider(null);
         // Rows draw their own highlight, so that it follows the rounded block.
@@ -201,19 +210,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         });
         body.addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        emptyBox = new LinearLayout(c);
-        emptyBox.setOrientation(LinearLayout.VERTICAL);
-        emptyBox.setGravity(Gravity.CENTER);
-        Ui.pad(emptyBox, 56, 0, 56, 0);
-        emptyText = Ui.label(c, 28, look.textDim, Ui.light);
-        emptyText.setGravity(Gravity.CENTER);
-        emptyText.setLineSpacing(Ui.uf(4), 1f);
-        emptyBox.addView(emptyText);
-        emptyButton = new KeyButton(c, look, null).label(c.getString(R.string.hub_allow_access)).primary();
-        emptyButton.setOnClickListener(v -> openAccessSettings());
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.u(300), Ui.u(70));
-        blp.topMargin = Ui.u(28);
-        emptyBox.addView(emptyButton, blp);
+        emptyBox = new EmptyState(c, look);
         body.addView(emptyBox, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         column.addView(body, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -272,7 +269,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     }
 
     private KeyButton barKey(String glyph, int name, boolean labelled, final int which) {
-        KeyButton b = new KeyButton(getContext(), look, glyph);
+        // The Hub's icons are the filled ones, where an icon has that form.
+        KeyButton b = new KeyButton(getContext(), look, Glyph.solid(glyph));
         String text = getContext().getString(name);
         b.setContentDescription(text);
         if (labelled) b.label(text);
@@ -317,29 +315,40 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             lastDay = day;
             visible.add(it);
         }
+        settleRows();
         adapter.notifyDataSetChanged();
         int unread = 0;
         for (HubItem it : visible) if (it.unread) unread++;
         title.setText(account.label);
         counter.setText(String.valueOf(unread));
         counter.setVisibility(unread > 0 ? VISIBLE : INVISIBLE);
+        // A count that changes while the Hub is in sight shows it.
+        if (unreadShown >= 0 && unread != unreadShown && unread > 0 && getVisibility() == VISIBLE) Motion.pop(counter);
+        unreadShown = unread;
         unreadButton.setSelected(account.type == Accounts.UNREAD);
 
-        boolean granted = HubService.granted(getContext());
-        if (!HubService.declared(getContext())) {
-            emptyText.setText(R.string.hub_not_in_build);
-            emptyButton.setVisibility(GONE);
-            emptyBox.setVisibility(visible.isEmpty() ? VISIBLE : GONE);
-        } else if (!granted) {
-            emptyText.setText(R.string.hub_need_access);
-            emptyButton.setVisibility(VISIBLE);
-            emptyBox.setVisibility(VISIBLE);
-        } else if (visible.isEmpty()) {
-            emptyText.setText(filter.length() > 0 ? R.string.hub_no_results : R.string.hub_empty);
-            emptyButton.setVisibility(GONE);
-            emptyBox.setVisibility(VISIBLE);
-        } else {
+        final Context c = getContext();
+        if (!visible.isEmpty()) {
             emptyBox.setVisibility(GONE);
+        } else {
+            if (!HubService.declared(c)) {
+                emptyBox.set(Picture.SPOT_INBOX, c.getString(R.string.hub_not_in_build_title),
+                        c.getString(R.string.hub_not_in_build));
+                emptyBox.action(null, null);
+            } else if (!HubService.granted(c)) {
+                emptyBox.set(Picture.SPOT_HUB, c.getString(R.string.setup_hub_title), c.getString(R.string.hub_need_access));
+                emptyBox.action(c.getString(R.string.hub_allow_access), this::openAccessSettings);
+            } else if (filter.length() > 0) {
+                emptyBox.set(Picture.SPOT_SEARCH, c.getString(R.string.hub_no_results),
+                        c.getString(R.string.hub_no_results_text, search.getText().toString().trim()));
+                emptyBox.action(null, null);
+            } else {
+                boolean all = account.type == Accounts.ALL;
+                emptyBox.set(Picture.SPOT_INBOX, c.getString(all ? R.string.hub_empty : R.string.hub_empty_here),
+                        c.getString(all ? R.string.hub_empty_text : R.string.hub_empty_here_text));
+                emptyBox.action(null, null);
+            }
+            emptyBox.setVisibility(VISIBLE);
         }
         if (selected != null) {
             int i = visible.indexOf(selected);
@@ -350,6 +359,63 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             else closeConversation();
         }
         if (drawerOpen) buildDrawer();
+    }
+
+    /**
+     * Called before the list is told its content changed: once it is laid out again, every row
+     * that stays slides from where it was to where it is, and a row that is new comes in from
+     * above. A removed row leaves the others to close over it. Another list altogether (an
+     * account, a search) simply clears in.
+     */
+    private void settleRows() {
+        if (!Motion.on() || getVisibility() != VISIBLE || list.getWidth() == 0) {
+            otherList = false;
+            return;
+        }
+        if (otherList) {
+            otherList = false;
+            list.setAlpha(0f);
+            list.animate().alpha(1f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+            return;
+        }
+        final java.util.HashMap<String, Integer> before = new java.util.HashMap<>();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (v instanceof ItemRow && ((ItemRow) v).item != null) {
+                before.put(same(((ItemRow) v).item), ((ItemRow) v).entryTop() + Math.round(v.getTranslationY()));
+            }
+        }
+        if (before.isEmpty()) return;
+        Motion.beforeDraw(list, () -> {
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View v = list.getChildAt(i);
+                if (!(v instanceof ItemRow) || ((ItemRow) v).item == null) continue;
+                Integer was = before.get(same(((ItemRow) v).item));
+                v.animate().cancel();
+                v.setAlpha(1f);
+                v.setTranslationZ(0f);
+                if (was != null) {
+                    int dy = was - ((ItemRow) v).entryTop();
+                    v.setTranslationY(dy);
+                    if (dy != 0) {
+                        // A conversation that comes back to the top passes over the rows it overtakes.
+                        final View row = v;
+                        if (dy > v.getHeight() / 2) v.setTranslationZ(Ui.uf(6));
+                        v.animate().translationY(0f).setDuration(dy > v.getHeight() / 2 ? Motion.ENTER : Motion.MOVE)
+                                .setInterpolator(Motion.OUT).withEndAction(() -> row.setTranslationZ(0f)).start();
+                    }
+                } else {
+                    v.setAlpha(0f);
+                    v.setTranslationY(-v.getHeight() * 0.4f);
+                    v.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+                }
+            }
+        });
+    }
+
+    /** What makes two entries the same row across a change: the conversation, or else the entry. */
+    private static String same(HubItem it) {
+        return it.conv != null ? "c" + it.pkg + it.conv : "i" + it.id;
     }
 
     private String dayLabel(long time) {
@@ -385,8 +451,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     }
 
     private void focusList() {
-        if (emptyBox.getVisibility() == VISIBLE && emptyButton.getVisibility() == VISIBLE) {
-            emptyButton.requestFocus();
+        if (emptyBox.getVisibility() == VISIBLE && emptyBox.hasAction()) {
+            emptyBox.key().requestFocus();
             return;
         }
         list.requestFocus();
@@ -422,7 +488,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         conversation.show(it, focusReply);
         conversation.setVisibility(VISIBLE);
         conversation.setTranslationX(getWidth());
-        conversation.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2.2f)).start();
+        conversation.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
         store.setRead(it, true);
     }
 
@@ -438,15 +504,27 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         if (!conversationOpen) return;
         conversationOpen = false;
         home.hideKeyboard(conversation);
-        conversation.animate().translationX(getWidth()).setDuration(190)
+        conversation.animate().translationX(getWidth()).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
                 .withEndAction(() -> conversation.setVisibility(GONE)).start();
         focusList();
+    }
+
+    /**
+     * The conversation moved: {@code away} is 1 when it is off to the right and 0 when it covers
+     * the list, which shifts a little to the left and dims as it is covered.
+     */
+    @Override
+    public void onConversationMoved(float away) {
+        float in = 1f - Math.max(0f, Math.min(1f, away));
+        main.setTranslationX(-0.2f * getWidth() * in);
+        main.setAlpha(1f - 0.5f * in);
     }
 
     private void closeConversationNow() {
         conversationOpen = false;
         conversation.animate().cancel();
         conversation.setVisibility(GONE);
+        onConversationMoved(1f);
         home.hideKeyboard(conversation);
     }
 
@@ -460,16 +538,16 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void showItemMenu(final HubItem it) {
         Context c = getContext();
         ArrayList<SideMenu.Action> a = new ArrayList<>();
-        a.add(new SideMenu.Action(Glyph.OPEN, c.getString(R.string.open_in_app), () -> openInApp(it)));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.OPEN), c.getString(R.string.open_in_app), () -> openInApp(it)));
         if (store.replyFor(it) != null) {
-            a.add(new SideMenu.Action(Glyph.REPLY, c.getString(R.string.hub_reply), () -> openItem(it, true)));
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.REPLY), c.getString(R.string.hub_reply), () -> openItem(it, true)));
         }
         a.add(new SideMenu.Action(it.unread ? Glyph.READ : Glyph.UNREAD,
                 c.getString(it.unread ? R.string.hub_mark_read : R.string.hub_mark_unread),
                 () -> store.setRead(it, it.unread)));
-        a.add(new SideMenu.Action(Glyph.EYE_OFF, c.getString(R.string.hub_hide_app, Accounts.label(c, it.pkg)),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.EYE_OFF), c.getString(R.string.hub_hide_app, Accounts.label(c, it.pkg)),
                 () -> store.setHidden(it.pkg, true)));
-        a.add(new SideMenu.Action(Glyph.TRASH, c.getString(R.string.delete), () -> store.delete(it)).danger());
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.delete), () -> store.delete(it)).danger());
         SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title, a);
     }
 
@@ -482,6 +560,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 break;
             case 1:
                 account = account.type == Accounts.UNREAD ? Accounts.all(getContext()) : unreadAccount();
+                otherList = true;
                 refresh();
                 break;
             case 2:
@@ -504,7 +583,21 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     }
 
     private void toggleSearch(boolean on) {
+        final int was = listBox.getTop();
         search.setVisibility(on ? VISIBLE : GONE);
+        if (Motion.on() && getVisibility() == VISIBLE) {
+            // The list slides to its new place instead of jumping; the field clears in above it.
+            Motion.beforeDraw(listBox, () -> {
+                listBox.animate().cancel();
+                listBox.setTranslationY(was - listBox.getTop());
+                listBox.animate().translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+            });
+            if (on) {
+                search.setAlpha(0f);
+                search.setTranslationY(-Ui.uf(20));
+                search.animate().alpha(1f).translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+            }
+        }
         if (on) {
             search.requestFocus();
             home.showKeyboard(search);
@@ -518,13 +611,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void showCompose() {
         final Context c = getContext();
         ArrayList<SideMenu.Action> a = new ArrayList<>();
-        a.add(new SideMenu.Action(Glyph.SMS, c.getString(R.string.hub_text_message),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.SMS), c.getString(R.string.hub_text_message),
                 () -> home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), null)));
-        a.add(new SideMenu.Action(Glyph.MAIL, c.getString(R.string.hub_email),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.MAIL), c.getString(R.string.hub_email),
                 () -> home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), null)));
         for (final Accounts.Account acc : Accounts.build(c, store)) {
             if (acc.type != Accounts.APP) continue;
-            a.add(new SideMenu.Action(Glyph.COMPOSE, acc.label, () -> {
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.COMPOSE), acc.label, () -> {
                 Intent i = c.getPackageManager().getLaunchIntentForPackage(acc.pkg);
                 if (i != null) home.startSafely(i, null);
             }));
@@ -535,12 +628,12 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void showMore() {
         final Context c = getContext();
         ArrayList<SideMenu.Action> a = new ArrayList<>();
-        a.add(new SideMenu.Action(Glyph.CHECK, c.getString(R.string.hub_mark_all_read),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.CHECK), c.getString(R.string.hub_mark_all_read),
                 () -> store.markAllRead(visible)));
-        a.add(new SideMenu.Action(Glyph.BELL, c.getString(R.string.hub_access), this::openAccessSettings));
-        a.add(new SideMenu.Action(Glyph.GEAR, c.getString(R.string.hub_settings),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.BELL), c.getString(R.string.hub_access), this::openAccessSettings));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.GEAR), c.getString(R.string.hub_settings),
                 () -> c.startActivity(new Intent(c, SettingsActivity.class))));
-        a.add(new SideMenu.Action(Glyph.TRASH, c.getString(R.string.hub_delete_all),
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.hub_delete_all),
                 () -> store.deleteAll(visible)).danger());
         SideMenu.show(home.root(), account.label, a);
     }
@@ -558,9 +651,19 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             drawerScrim.setAlpha(255);
             drawerLayer.setVisibility(VISIBLE);
             drawerLayer.setAlpha(0f);
-            drawerLayer.animate().alpha(1f).setDuration(150).start();
+            drawerLayer.animate().alpha(1f).setDuration(Motion.QUICK).start();
             drawer.setTranslationX(-w);
-            drawer.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2.4f)).start();
+            drawer.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            // The accounts follow the panel in, one after the other.
+            if (Motion.on()) {
+                for (int i = 0; i < drawerRows.getChildCount(); i++) {
+                    View r = drawerRows.getChildAt(i);
+                    r.setAlpha(0f);
+                    r.setTranslationX(-Ui.uf(34));
+                    r.animate().alpha(1f).translationX(0f).setStartDelay(40 + (long) Motion.STEP * Math.min(i, 8))
+                            .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+                }
+            }
             post(() -> {
                 if (isInTouchMode()) return;
                 for (int i = 0; i < drawerRows.getChildCount(); i++) {
@@ -572,8 +675,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 }
             });
         } else {
-            drawer.animate().translationX(-w).setDuration(170).start();
-            drawerLayer.animate().alpha(0f).setDuration(170).withEndAction(() -> drawerLayer.setVisibility(GONE)).start();
+            drawer.animate().translationX(-w).setDuration(Motion.EXIT).setInterpolator(Motion.IN).start();
+            drawerLayer.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(() -> drawerLayer.setVisibility(GONE))
+                    .start();
             focusList();
         }
     }
@@ -737,7 +841,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         DrawerLayer(Context c) {
             super(c);
-            swipe = new SwipeAway(c, SwipeAway.TO_LEFT, this);
+            swipe = new SwipeAway(c, SwipeAway.TO_LEFT, this).feel(this);
         }
 
         @Override
@@ -758,7 +862,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 setDrawer(false);
             } else {
                 drawerScrim.setAlpha(255);
-                drawer.animate().translationX(0).setDuration(140).start();
+                drawer.animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
             }
         }
 
@@ -804,6 +908,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             ItemRow r = convertView instanceof ItemRow ? (ItemRow) convertView : new ItemRow(parent.getContext());
+            // A row taken up again starts where it stands, whatever it was doing when it left.
+            r.animate().cancel();
+            r.setTranslationY(0f);
+            r.setTranslationZ(0f);
+            r.setAlpha(1f);
             boolean last = position == visible.size() - 1 || headers.get(position + 1) != null;
             r.bind(visible.get(position), headers.get(position), last);
             return r;
@@ -831,6 +940,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         ItemRow(Context c) {
             super(c);
             setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
+        }
+
+        /**
+         * Where the entry itself begins in the list: under the name of the day, when this row
+         * carries it. A row that gains or loses that name keeps its entry where it was.
+         */
+        int entryTop() {
+            return getTop() + (header != null ? Ui.u(DAY_H) : 0);
         }
 
         void bind(HubItem it, String dayHeader, boolean lastOfDay) {
@@ -918,7 +1035,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 c.drawBitmap(icon, null, rect, paint);
             } else {
                 paint.setColor(look.textDim);
-                Glyph.draw(c, Glyph.BELL, ax + disc * 0.2f, ay + disc * 0.2f, disc * 0.6f, paint, 1.8f, scratch);
+                Glyph.draw(c, Glyph.BELL_SOLID, ax + disc * 0.2f, ay + disc * 0.2f, disc * 0.6f, paint, 1.8f, scratch);
                 paint.setStyle(Paint.Style.FILL);
             }
 
@@ -986,6 +1103,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             this.current = current;
             this.look = look;
             setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            setDefaultFocusHighlightEnabled(false);
             setClickable(true);
             setContentDescription(a.label);
         }

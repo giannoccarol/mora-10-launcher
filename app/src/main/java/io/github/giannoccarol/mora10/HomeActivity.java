@@ -14,6 +14,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
@@ -23,7 +24,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -160,6 +160,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         apps.addListener(this);
         tasks.addListener(this);
         hubStore.addListener(onHubChanged);
+        // Until the apps are listed there is only the page of the frames, and it would say that
+        // nothing is open: the pages stay out of sight until they have something to show.
+        if (!apps.isLoaded() && Motion.on()) pager.setAlpha(0f);
         if (apps.isLoaded()) onAppsChanged();
         onFramesChanged(tasks.frames());
         // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
@@ -229,6 +232,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         applyLook();
         dock.refresh();
+        // Animations stop while the launcher is out of sight (an app opened over it half way
+        // through one): what they were bringing in is simply there when it comes back.
+        framesPage.animate().cancel();
+        framesPage.setAlpha(1f);
+        framesPage.relayout();
         Look now = Look.get(this);
         if (hub.dark() != now.dark || hub.black() != now.black) buildHub();
         if (!HubService.connected() && HubService.granted(this)) {
@@ -448,6 +456,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (startOnApps && !grids.isEmpty()) {
             startOnApps = false;
             pager.setCurrent(1, false);
+            // A cold start: the pages were kept out of sight until there were apps to show, and
+            // come forward now.
+            if (pager.getAlpha() < 1f) {
+                pager.setScaleX(0.95f);
+                pager.setScaleY(0.95f);
+                pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT)
+                        .start();
+            }
         }
         dock.refresh();
         if (folder != null) {
@@ -721,14 +737,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     // ---- folders -------------------------------------------------------------------------
 
     public void openFolder(Layout.Item it, boolean rename) {
-        if (folder == null) {
+        boolean fresh = folder == null;
+        if (fresh) {
             folder = new FolderOverlay(this);
             root.addView(folder, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
-            folder.setAlpha(0f);
-            folder.animate().alpha(1f).setDuration(150).start();
         }
         folder.bind(it, apps, editMode, rename);
+        if (fresh) folder.enter(iconRect(viewFor(it)));
     }
 
     public void closeFolder() {
@@ -738,13 +754,35 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         folder = null;
         hideKeyboard(f);
         saveLayout();
-        f.animate().alpha(0f).setDuration(130).withEndAction(() -> root.removeView(f)).start();
         syncPages(false);
+        // Back into its icon, wherever that is now; the icon takes it with a small swell.
+        final IconView icon = viewFor(item);
+        f.leave(pager.current() == 0 ? null : iconRect(icon), () -> {
+            root.removeView(f);
+            if (icon != null && icon.isAttachedToWindow()) icon.pop();
+        });
         if (!root.isInTouchMode()) {
-            IconView v = viewFor(item);
-            if (v != null) v.requestFocus();
+            if (icon != null) icon.requestFocus();
             else focusCurrentPage();
         }
+    }
+
+    /** The artwork of an icon in the root's coordinates, or null when the icon is not on screen. */
+    private Rect iconRect(IconView v) {
+        if (v == null || !v.isAttachedToWindow() || v.getWidth() == 0) return null;
+        int[] a = new int[2];
+        int[] b = new int[2];
+        v.getLocationOnScreen(a);
+        root.getLocationOnScreen(b);
+        Rect r = new Rect();
+        v.iconBounds(r);
+        r.offset(a[0] - b[0], a[1] - b[1]);
+        return r;
+    }
+
+    /** The view of a layout entry on the home pages, or null. */
+    public IconView iconFor(Layout.Item it) {
+        return it == null ? null : viewFor(it);
     }
 
     public boolean folderContains(float x, float y) {
@@ -766,7 +804,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             return;
         }
         if (launchingFrame != null) return;
-        if (search != null) closeSearch();
+        if (search != null) closeSearch(false);
         if (editMode) setEditMode(false);
         if (hubProgress > 0) settleHub(false, false);
         noteExternalLaunch(app.pkg);
@@ -790,14 +828,56 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         while (order.size() > TaskSource.MAX_FRAMES) order.remove(order.size() - 1);
 
         final FrameInfo target = frame;
+        final ArrayList<FrameInfo> shown = order;
         launchingFrame = target;
-        boolean wasOnFrames = pager.current() == 0;
-        showFramesNow();
-        if (!wasOnFrames) {
-            framesPage.setAlpha(0.25f);
-            framesPage.animate().alpha(1f).setDuration(170).start();
+        final boolean wasOnFrames = pager.current() == 0;
+        // The icon that was touched, where it is now: it flies from here into its frame.
+        Bitmap sprite = null;
+        Rect from = null;
+        if (source instanceof IconView && source.isAttachedToWindow() && source.getWidth() > 0) {
+            sprite = ((IconView) source).snapshot();
+            from = sourceRect(source);
         }
-        framesPage.bind(order, true);
+        // A picture of the page of icons as it is, without the icon that flies: it is left
+        // where the page was and clears away, so the page is not simply cut off the screen.
+        Bitmap leaving = null;
+        Rect leavingAt = null;
+        View page = pager.currentView();
+        if (!wasOnFrames && Motion.on() && page != null && page.getWidth() > 0 && page.getHeight() > 0) {
+            boolean hole = source instanceof IconView && ((IconView) source).parentFolder == null;
+            if (hole) ((IconView) source).setHole(true);
+            try {
+                leaving = Bitmap.createBitmap(page.getWidth() / 2, page.getHeight() / 2, Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas c = new android.graphics.Canvas(leaving);
+                c.scale(0.5f, 0.5f);
+                page.draw(c);
+                int[] at = new int[2];
+                pager.getLocationOnScreen(at);
+                leavingAt = new Rect(at[0], at[1], at[0] + page.getWidth(), at[1] + page.getHeight());
+            } catch (RuntimeException | OutOfMemoryError e) {
+                leaving = null;
+            }
+            if (hole) ((IconView) source).setHole(false);
+        }
+        showFramesNow();
+        framesPage.bind(shown, true);
+        if (!wasOnFrames && Motion.on()) {
+            framesPage.animate().cancel();
+            framesPage.setAlpha(0f);
+            framesPage.animate().alpha(1f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+            if (leaving != null) root.leave(leaving, leavingAt, Motion.QUICK);
+        }
+        if (sprite != null && framesPage.getWidth() > 0) {
+            Rect slot = new Rect();
+            Rect to = new Rect();
+            framesPage.slotOnScreen(0, slot);
+            // The frames are a page to the left of the one in sight: where the slot will be.
+            if (!wasOnFrames) slot.offset(pager.getScrollX(), 0);
+            boolean picture = target.thumb != null;
+            String line = picture ? null : hubSnippetFor(target.pkg);
+            FrameView.artIn(slot, picture, line != null && line.length() > 0, to);
+            root.fly(sprite, from, to, picture, wasOnFrames ? Motion.MOVE : Motion.ENTER);
+        }
         // Long enough to see the frame arrive, short enough not to feel like waiting.
         root.postDelayed(() -> {
             if (launchingFrame != target) return;
@@ -806,7 +886,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 launchingFrame = null;
                 tasks.refresh();
             }
-        }, wasOnFrames ? 200 : 260);
+        }, wasOnFrames ? 220 : 320);
     }
 
     public void noteExternalLaunch(String pkg) {
@@ -820,8 +900,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
             startActivity(intent, launchOptions(source));
+            // A screen of the launcher itself rises over the home, which stays where it is.
+            if (intent.getComponent() != null && getPackageName().equals(intent.getComponent().getPackageName())) {
+                overridePendingTransition(R.anim.rise_enter, R.anim.stay);
+            }
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
+            Haptics.refuse(root);
             toast(R.string.app_not_found);
             return false;
         }
@@ -890,8 +975,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         v.setTranslationY(-v.getTop());
         v.setTranslationZ(Ui.u(8));
         v.setAlpha(0.6f);
-        v.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).alpha(1f).setDuration(330)
-                .setInterpolator(new DecelerateInterpolator(2.2f)).withEndAction(() -> v.setTranslationZ(0)).start();
+        v.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).alpha(1f).setDuration(Motion.ENTER + 40)
+                .setInterpolator(Motion.OUT).withEndAction(() -> v.setTranslationZ(0)).start();
     }
 
     public void openFrame(FrameView v) {
@@ -928,7 +1013,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void closeFrame(final FrameView v) {
         final FrameInfo f = v.info;
-        v.animate().scaleX(0.82f).scaleY(0.82f).alpha(0f).setDuration(150)
+        Haptics.tick(v);
+        v.animate().scaleX(0.82f).scaleY(0.82f).alpha(0f).setDuration(Motion.QUICK).setInterpolator(Motion.IN)
                 .withEndAction(() -> tasks.close(f)).start();
     }
 
@@ -1020,8 +1106,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             return;
         }
         ValueAnimator va = ValueAnimator.ofFloat(hubProgress, target);
-        va.setDuration(Math.max(90, Math.round(260 * Math.abs(target - hubProgress))));
-        va.setInterpolator(new DecelerateInterpolator(1.8f));
+        va.setDuration(Math.max(140, Math.round(Motion.ENTER * 1.1f * Math.abs(target - hubProgress))));
+        va.setInterpolator(Motion.OUT);
         va.addUpdateListener(a -> setHubProgress((float) a.getAnimatedValue()));
         va.addListener(new AnimatorListenerAdapter() {
             private boolean cancelled;
@@ -1084,7 +1170,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             search.setAlpha(0f);
-            search.animate().alpha(1f).setStartDelay(wait).setDuration(120).start();
+            search.animate().alpha(1f).setStartDelay(wait).setDuration(Motion.QUICK).start();
             if (field != null) search.flyFrom(field, wait);
         }
         search.open(initial);
@@ -1097,15 +1183,30 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void closeSearch() {
+        closeSearch(true);
+    }
+
+    /**
+     * @param back true to see the search go back where it came from: its bar closes into a ball
+     *     that drops onto the page marks, which spread out again. False when something else is
+     *     about to take the screen (an app that the search opens), and it should simply clear.
+     */
+    private void closeSearch(boolean back) {
         if (search == null) return;
         final SearchOverlay s = search;
         search = null;
         armedKey = 0;
         tintStatusBar(hubProgress);
-        indicator.endSearch();
         onSearchCards(false);
         hideKeyboard(s);
-        s.animate().alpha(0f).setStartDelay(0).setDuration(110).withEndAction(() -> root.removeView(s)).start();
+        if (back && Motion.on() && hubProgress == 0f && indicator.isShown() && s.getWidth() > 0) {
+            indicator.hideField();
+            s.leave(indicator.markOnScreen(), indicator::endSearch, () -> root.removeView(s));
+        } else {
+            indicator.endSearch();
+            s.animate().alpha(0f).translationY(Ui.uf(18)).setStartDelay(0).setDuration(Motion.QUICK)
+                    .setInterpolator(Motion.IN).withEndAction(() -> root.removeView(s)).start();
+        }
         if (!root.isInTouchMode()) focusCurrentPage();
         // The home takes its own size again once the keyboard has gone; at the latest, soon.
         if (root.getHeight() >= content.getHeight()) unpinContent();
@@ -1118,7 +1219,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      * show through between one card and the next. The wallpaper is left as it is.
      */
     public void onSearchCards(boolean shown) {
-        pager.animate().alpha(shown ? 0.28f : 1f).setDuration(shown ? 200 : 160).start();
+        pager.animate().alpha(shown ? 0.28f : 1f).setDuration(shown ? Motion.MOVE : Motion.EXIT).setInterpolator(Motion.OUT)
+                .start();
     }
 
     /**
@@ -1163,7 +1265,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onDockConfigure(final int which) {
         Shortcuts.choose(this, getString(which == Dock.LEFT ? R.string.set_dock_left : R.string.set_dock_right), false,
-                action -> {
+                Dock.action(this, which), action -> {
                     Prefs.put(this, which == Dock.LEFT ? Dock.PREF_LEFT : Dock.PREF_RIGHT, action);
                     dock.refresh();
                 });

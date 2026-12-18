@@ -27,6 +27,22 @@
         <item name="android:colorAccent">@color/accent</item>
     </style>
 
+    <!-- A panel of the launcher's own in place of a system dialog (Sheet.java): the window is the
+         whole screen and see-through; the panel and what dims the screen are drawn by the launcher. -->
+    <style name="Sheet" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:textColorHighlight">#660C9FE0</item>
+    </style>
+
     <style name="Settings" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">#000000</item>

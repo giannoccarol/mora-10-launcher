@@ -22,12 +22,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.LinearInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -36,8 +32,11 @@ import android.widget.TextView;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
@@ -178,7 +177,7 @@ public final class SetupActivity extends Activity {
         waitingFor = -1;
         if (back == step && stepDone(step)) {
             // Back from the system with the access granted: say so, then on to the next step.
-            chrome.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            Haptics.done(chrome);
             show(step, 0);
             chrome.postDelayed(() -> {
                 if (step == back) go(step + 1);
@@ -202,7 +201,7 @@ public final class SetupActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (SearchEngine.contactsAllowed(this)) chrome.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        if (SearchEngine.contactsAllowed(this)) Haptics.done(chrome);
         show(step, 0);
     }
 
@@ -248,17 +247,11 @@ public final class SetupActivity extends Activity {
     // ---- screen --------------------------------------------------------------------------
 
     /** Ink and paper of the pictures (tools/setup_art.py), used for everything on a card. */
-    private static final int INK = 0xFF15171E;
+    private static final int INK = Picture.INK;
     private static final int PAPER = 0xFFFFFFFF;
     /** One colour for each step's card, the same as in tools/setup_art.py. */
     private static final int[] CARD = {0xFFA9D4FF, 0xFFFFD95A, 0xFFF79AC0, 0xFF8FE3C0, 0xFFC9BBFF};
-    private static final int[][] ART = {
-            {R.drawable.setup_welcome_back, R.drawable.setup_welcome_main, R.drawable.setup_welcome_float},
-            {R.drawable.setup_home_back, R.drawable.setup_home_main, R.drawable.setup_home_float},
-            {R.drawable.setup_hub_back, R.drawable.setup_hub_main, R.drawable.setup_hub_float},
-            {R.drawable.setup_more_back, R.drawable.setup_more_main, R.drawable.setup_more_float},
-            {R.drawable.setup_done_back, R.drawable.setup_done_main, R.drawable.setup_done_float},
-    };
+    private static final int[][] ART = {Picture.WELCOME, Picture.HOME, Picture.HUB, Picture.MORE, Picture.DONE};
 
     /**
      * The parts that stay while the steps change: "Back" and "Skip" at the top, the coloured card
@@ -279,6 +272,8 @@ public final class SetupActivity extends Activity {
         skipKey.setGravity(Gravity.CENTER);
         skipKey.setBackground(Ui.selector(0x00000000, look.tonal));
         skipKey.setFocusable(true);
+        // It shows the focus itself: none of Android's own grey rectangle over it.
+        skipKey.setDefaultFocusHighlightEnabled(false);
         skipKey.setClickable(true);
         Ui.pad(skipKey, 18, 8, 18, 8);
         skipKey.setOnClickListener(v -> {
@@ -323,8 +318,8 @@ public final class SetupActivity extends Activity {
         // The cards slide past each other like pages, each in its own colour.
         float shift = (stage.getWidth() + Ui.uf(24)) * dir;
         next.setTranslationX(shift);
-        next.animate().translationX(0f).setDuration(420).setInterpolator(new DecelerateInterpolator(2.2f));
-        old.animate().translationX(-shift).setDuration(420).setInterpolator(new DecelerateInterpolator(2.2f))
+        next.animate().translationX(0f).setDuration(Motion.SETTLE).setInterpolator(Motion.OUT);
+        old.animate().translationX(-shift).setDuration(Motion.SETTLE).setInterpolator(Motion.OUT)
                 .withEndAction(() -> stage.removeView(old));
     }
 
@@ -369,7 +364,7 @@ public final class SetupActivity extends Activity {
         key.tone(look.dark ? 0xFFF4F6FA : INK, look.dark ? INK : PAPER);
         key.setContentDescription(key.getLabel());
         key.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            Haptics.tap(v);
             action.run();
         });
         // With a keyboard or a trackpad the first Enter belongs to this key, not to "Skip".
@@ -398,7 +393,7 @@ public final class SetupActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         boolean done = stepDone(s);
-        Hero hero = new Hero(this, s, done);
+        Picture hero = new Picture(this, ART[s]).stamp(done).minHeight(s == MORE ? 150 : 170);
         if (wide) {
             Ui.pad(col, 4, 12, 24, 4);
             LinearLayout row = new LinearLayout(this);
@@ -529,8 +524,8 @@ public final class SetupActivity extends Activity {
         row.setScaleX(0.7f);
         row.setScaleY(0.7f);
         row.setAlpha(0f);
-        row.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(150).setDuration(420)
-                .setInterpolator(new OvershootInterpolator(2.2f));
+        row.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(150).setDuration(Motion.SETTLE)
+                .setInterpolator(Motion.BOUNCE);
     }
 
     /** An optional access on paper: its sign, name and why, and a key that asks for it or a check. */
@@ -562,7 +557,7 @@ public final class SetupActivity extends Activity {
             KeyButton b = new KeyButton(this, look, null).label(getString(R.string.setup_allow)).tone(INK, PAPER);
             b.setContentDescription(getString(R.string.setup_allow) + ": " + getString(title));
             b.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                Haptics.tap(v);
                 ask.run();
             });
             row.addView(b, new LinearLayout.LayoutParams(Ui.u(wide ? 96 : 128), Ui.u(wide ? 50 : 56)));
@@ -631,191 +626,6 @@ public final class SetupActivity extends Activity {
      * things pop in after it and keep bobbing, the back drifts the other way. A tap makes the
      * subject jump. A done step gets a check stamped on its corner.
      */
-    private final class Hero extends View {
-        private final int kind;
-        private final boolean done;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final Path scratch = new Path();
-        private final Bitmap[] layers = new Bitmap[3];
-        private final ValueAnimator enter = ValueAnimator.ofFloat(0f, 1f);
-        private final ValueAnimator loop = ValueAnimator.ofFloat(0f, 1f);
-        private final ValueAnimator pop = ValueAnimator.ofFloat(0f, 1f);
-        private float tap;
-        private float side;
-        private int generation;
-        private boolean entered;
-
-        Hero(Context c, int kind, boolean done) {
-            super(c);
-            this.kind = kind;
-            this.done = done;
-            enter.setDuration(1000);
-            enter.setInterpolator(new LinearInterpolator());
-            enter.addUpdateListener(a -> invalidate());
-            loop.setDuration(3600);
-            loop.setRepeatCount(ValueAnimator.INFINITE);
-            loop.setInterpolator(new LinearInterpolator());
-            loop.addUpdateListener(a -> invalidate());
-            pop.setDuration(520);
-            pop.setStartDelay(350);
-            pop.setInterpolator(new LinearInterpolator());
-            pop.addUpdateListener(a -> invalidate());
-            setOnClickListener(v -> jump());
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        @Override
-        protected void onMeasure(int widthSpec, int heightSpec) {
-            // As tall as it is given, and at least this much where the page has to scroll.
-            int min = Ui.u(kind == MORE ? 150 : 170);
-            setMeasuredDimension(getDefaultSize(0, widthSpec), resolveSize(min, heightSpec));
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            float s = Math.min(Math.min(w, h), Ui.uf(600));
-            if (s <= 0 || Math.abs(s - side) < 1f) return;
-            side = s;
-            final int px = Math.max(1, Math.round(s));
-            final int gen = ++generation;
-            final Context c = getContext();
-            // Drawing the vectors takes a moment: off the main thread, so the page is up at once
-            // and the picture comes in when it is ready.
-            App.IO.execute(() -> {
-                final Bitmap[] made = new Bitmap[3];
-                for (int i = 0; i < 3; i++) {
-                    Drawable d = c.getDrawable(ART[kind][i]);
-                    made[i] = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-                    d.setBounds(0, 0, px, px);
-                    d.draw(new Canvas(made[i]));
-                }
-                App.MAIN.post(() -> {
-                    if (gen != generation) {
-                        for (Bitmap m : made) m.recycle();
-                        return;
-                    }
-                    for (int i = 0; i < 3; i++) {
-                        if (layers[i] != null) layers[i].recycle();
-                        layers[i] = made[i];
-                    }
-                    if (isAttachedToWindow() && !enter.isStarted() && !entered) begin();
-                    invalidate();
-                });
-            });
-        }
-
-        /** The picture is ready and on screen: let it in. */
-        private void begin() {
-            entered = true;
-            enter.start();
-            loop.start();
-            if (done) pop.start();
-        }
-
-        private void jump() {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            ValueAnimator b = ValueAnimator.ofFloat(1f, 0f);
-            b.setDuration(700);
-            b.setInterpolator(new DecelerateInterpolator());
-            b.addUpdateListener(a -> {
-                tap = (float) a.getAnimatedValue();
-                invalidate();
-            });
-            b.start();
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            if (layers[1] != null && !entered) begin();
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            generation++;
-            enter.cancel();
-            loop.cancel();
-            pop.cancel();
-            super.onDetachedFromWindow();
-        }
-
-        private float clamp(float v) {
-            return Math.max(0f, Math.min(1f, v));
-        }
-
-        /** Goes a little past 1 and settles, for things that land. */
-        private float spring(float t) {
-            if (t <= 0f) return 0f;
-            if (t >= 1f) return 1f;
-            return 1f - (float) (Math.exp(-6.5f * t) * Math.cos(11f * t));
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            if (layers[1] == null || !entered) return;
-            float e = (float) enter.getAnimatedValue();
-            float phase = (float) loop.getAnimatedValue();
-            float wave = (float) Math.sin(phase * 2 * Math.PI);
-            float left = (getWidth() - side) / 2f;
-            float top = (getHeight() - side) / 2f;
-            float cx = left + side / 2f;
-
-            // Back: fades in and drifts a little against the rest.
-            float eb = clamp(e * 2.2f);
-            paint.setAlpha(Math.round(255 * eb));
-            c.save();
-            c.translate(0, -wave * side * 0.006f);
-            c.scale(0.9f + 0.1f * eb, 0.9f + 0.1f * eb, cx, top + side / 2f);
-            c.drawBitmap(layers[0], left, top, paint);
-            c.restore();
-
-            // The subject: grows from its foot with a bounce; a tap squashes it and lets it wobble.
-            float em = spring(clamp(e * 1.5f));
-            float squash = (float) Math.sin(tap * Math.PI) * 0.1f;
-            paint.setAlpha(Math.round(255 * clamp(e * 5f)));
-            c.save();
-            c.translate(0, wave * side * 0.008f);
-            c.rotate((1f - em) * -9f + (float) Math.sin(tap * Math.PI * 3) * 5f * tap, cx, top + side * 0.85f);
-            c.scale((0.55f + 0.45f * em) * (1f + squash), (0.55f + 0.45f * em) * (1f - squash), cx, top + side * 0.85f);
-            c.drawBitmap(layers[1], left, top, paint);
-            c.restore();
-
-            // The small things: pop in after the subject, then bob.
-            float ef = spring(clamp((e - 0.3f) * 1.9f));
-            if (ef > 0f) {
-                paint.setAlpha(Math.round(255 * clamp((e - 0.3f) * 6f)));
-                c.save();
-                c.translate(0, -wave * side * 0.02f - tap * side * 0.03f);
-                c.rotate(wave * 1.6f, cx, top + side / 2f);
-                c.scale(0.7f + 0.3f * ef, 0.7f + 0.3f * ef, cx, top + side / 2f);
-                c.drawBitmap(layers[2], left, top, paint);
-                c.restore();
-            }
-            paint.setAlpha(255);
-
-            if (done) {
-                // The stamp: a check on paper with the pictures' outline and hard shadow.
-                float p = spring(clamp((float) pop.getAnimatedValue()));
-                if (p > 0f) {
-                    float r = side * 0.105f * p;
-                    float bx = left + side * 0.83f;
-                    float by = top + side * 0.8f;
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(INK);
-                    c.drawCircle(bx + side * 0.012f, by + side * 0.016f, r, paint);
-                    paint.setColor(0xFF4FD1A1);
-                    c.drawCircle(bx, by, r, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(side * 0.0135f);
-                    paint.setColor(INK);
-                    c.drawCircle(bx, by, r, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    float g = r * 1.25f;
-                    Glyph.draw(c, Glyph.CHECK, bx - g / 2f, by - g / 2f, g, paint, 3.2f, scratch);
-                }
-            }
-        }
-    }
 
     /** A sign on an ink disc; mint with a check once its access is given. */
     private final class Badge extends View {

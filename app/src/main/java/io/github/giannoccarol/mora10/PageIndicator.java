@@ -12,7 +12,6 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -86,6 +85,8 @@ public final class PageIndicator extends View {
     /** Where the field grows from: the mark that was under the finger, and how high it stood. */
     private float pillX;
     private float pillRise;
+    /** The search bar is closing by itself: see {@link #hideField()}. */
+    private boolean fieldHidden;
 
     public PageIndicator(Context context) {
         super(context);
@@ -107,6 +108,7 @@ public final class PageIndicator extends View {
             touching = false;
             scrubbing = false;
             searching = true;
+            fieldHidden = false;
         }
         // Whoever asked opens the search screen: no call back.
         holdSent = true;
@@ -129,6 +131,29 @@ public final class PageIndicator extends View {
             holdSent = false;
             invalidate();
         }
+    }
+
+    /**
+     * The search bar is closing into a ball of its own, which will drop onto the marks: this
+     * field is no longer drawn, and the marks stay gathered until {@link #endSearch()}.
+     */
+    public void hideField() {
+        fieldHidden = true;
+        invalidate();
+    }
+
+    /**
+     * Where the marks are gathered while the search is open, on the screen: the place the search
+     * field grew out of, and where the ball it closes into lands. As large as the current page's
+     * mark.
+     */
+    public Rect markOnScreen() {
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        float r = Ui.uf(DISC);
+        float cx = at[0] + pillX;
+        float cy = at[1] + getHeight() / 2f;
+        return new Rect(Math.round(cx - r), Math.round(cy - r), Math.round(cx + r), Math.round(cy + r));
     }
 
     public void setListener(Listener l) {
@@ -184,7 +209,7 @@ public final class PageIndicator extends View {
         wake = approach(wake, wakeTarget, dt, wakeTarget > wake ? 0.06f : 0.17f);
         zoom = approach(zoom, zoomTarget, dt, zoomTarget > zoom ? 0.05f : 0.11f);
         float gatherTarget = searching ? 1f : 0f;
-        gather = approach(gather, gatherTarget, dt, searching ? 0.07f : 0.10f);
+        gather = approach(gather, gatherTarget, dt, searching ? 0.07f : fieldHidden ? 0.085f : 0.10f);
 
         float step = step();
         float x0 = startX();
@@ -199,7 +224,8 @@ public final class PageIndicator extends View {
             drawSlot(c, slot, x0, step, spread);
         }
         if (zoom > 0f) drawSlot(c, nearest, x0, step, spread);
-        if (gather > 0f) drawField(c);
+        if (gather <= 0f) fieldHidden = false;
+        if (gather > 0f && !fieldHidden) drawField(c);
         paint.clearShadowLayer();
         if (searching && !holdSent && gather > 0.8f) {
             holdSent = true;
@@ -297,7 +323,7 @@ public final class PageIndicator extends View {
                     int slot = Math.round(finger);
                     if (slot != scrubSlot) {
                         scrubSlot = slot;
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        Haptics.tickFast(this);
                         // The Hub is not shown while sliding by: it opens when the finger lifts there.
                         if (slot >= 1 && listener != null) listener.onIndicatorScrub(slot - 1);
                     }
@@ -327,11 +353,12 @@ public final class PageIndicator extends View {
     /** The finger has stayed where it came down: the marks become a search field. */
     private void onHold() {
         if (!touching || scrubbing || listener == null) return;
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Haptics.hold(this);
         pillX = startX() + finger * step();
         pillRise = Ui.uf(RISE) * zoom;
         touching = false;
         searching = true;
+        fieldHidden = false;
         holdSent = false;
         invalidate();
     }

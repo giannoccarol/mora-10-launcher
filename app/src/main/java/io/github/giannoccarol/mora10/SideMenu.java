@@ -17,7 +17,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -52,6 +51,7 @@ public final class SideMenu extends FrameLayout {
     private static SideMenu current;
 
     private final LinearLayout panel;
+    private final LinearLayout rows;
     private final View restoreFocus;
     private final SwipeAway swipe;
     private final ColorDrawable scrim;
@@ -94,7 +94,7 @@ public final class SideMenu extends FrameLayout {
             Ui.pad(t, 28, 16, 24, 10);
             panel.addView(t, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
-        LinearLayout rows = new LinearLayout(c);
+        rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
         for (final Action a : actions) {
             Row r = new Row(c, a, look);
@@ -134,17 +134,28 @@ public final class SideMenu extends FrameLayout {
                     dismiss();
                 } else {
                     scrim.setAlpha(255);
-                    panel.animate().translationX(0).setDuration(140).start();
+                    panel.animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
                 }
             }
         });
     }
 
     private void enter() {
+        swipe.feel(this);
         setAlpha(0f);
-        animate().alpha(1f).setDuration(150).start();
+        animate().alpha(1f).setDuration(Motion.QUICK).start();
         panel.setTranslationX(travel);
-        panel.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2.4f)).start();
+        panel.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+        // The actions follow the panel in, one after the other.
+        if (Motion.on()) {
+            for (int i = 0; i < rows.getChildCount(); i++) {
+                View r = rows.getChildAt(i);
+                r.setAlpha(0f);
+                r.setTranslationX(Ui.uf(34));
+                r.animate().alpha(1f).translationX(0f).setStartDelay(40 + (long) Motion.STEP * Math.min(i, 8))
+                        .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            }
+        }
         post(() -> {
             ArrayList<View> f = new ArrayList<>();
             panel.addFocusables(f, FOCUS_DOWN);
@@ -156,8 +167,8 @@ public final class SideMenu extends FrameLayout {
         if (closing) return;
         closing = true;
         if (current == this) current = null;
-        panel.animate().translationX(travel).setDuration(170).start();
-        animate().alpha(0f).setDuration(170).withEndAction(() -> {
+        panel.animate().translationX(travel).setDuration(Motion.EXIT).setInterpolator(Motion.IN).start();
+        animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(() -> {
             ViewGroup p = (ViewGroup) getParent();
             if (p != null) p.removeView(this);
             if (restoreFocus != null && restoreFocus.isAttachedToWindow() && !restoreFocus.isInTouchMode()) {
@@ -224,12 +235,15 @@ public final class SideMenu extends FrameLayout {
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
+        private final Motion.Level glow = Motion.Level.glow(this);
 
         Row(Context c, Action a, Look look) {
             super(c);
             action = a;
             this.look = look;
             setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            setDefaultFocusHighlightEnabled(false);
             setClickable(true);
             setContentDescription(a.label);
             tp.setTypeface(Ui.regular);
@@ -239,28 +253,35 @@ public final class SideMenu extends FrameLayout {
         @Override
         protected void drawableStateChanged() {
             super.drawableStateChanged();
+            glow.set(isFocused() || isPressed());
             invalidate();
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            glow.jump(isFocused() || isPressed());
         }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth();
             int h = getHeight();
-            boolean active = isFocused() || isPressed();
+            float lit = Math.max(0f, Math.min(1f, glow.get()));
             paint.setStyle(Paint.Style.FILL);
-            if (active) {
+            if (lit > 0f) {
                 rect.set(Ui.uf(10), Ui.uf(4), w - Ui.uf(10), h - Ui.uf(4));
-                paint.setColor(look.accentFill);
+                paint.setColor(Ui.withAlpha(look.accentFill, lit));
                 c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
             }
             float chip = Ui.uf(50);
             float left = Ui.uf(22);
             float top = (h - chip) / 2f;
             rect.set(left, top, left + chip, top + chip);
-            paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
-                    : action.danger ? look.dangerTonal : look.key);
+            paint.setColor(Ui.blend(action.danger ? look.dangerTonal : look.key,
+                    Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit));
             c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
-            int ink = active ? look.onAccent : action.danger ? look.danger : look.text;
+            int ink = Ui.blend(action.danger ? look.danger : look.text, look.onAccent, lit);
             paint.setColor(ink);
             if (action.glyph != null) {
                 float g = Ui.uf(28);

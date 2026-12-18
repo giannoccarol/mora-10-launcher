@@ -9,12 +9,15 @@ import android.graphics.Rect;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Picture;
+import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -22,12 +25,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-/** The Active Frames page: open apps as a two-column grid, newest first, up to eight. */
+/** The Active Frames page: open apps as a grid of two or three in a row, newest first, up to eight. */
 public final class FramesPage extends FrameLayout {
     private final HomeActivity home;
     private final ScrollView scroll;
     private final Grid grid;
-    private final TextView empty;
+    private final EmptyState empty;
     private List<FrameInfo> frames = new ArrayList<>();
     private int viewport;
 
@@ -43,16 +46,19 @@ public final class FramesPage extends FrameLayout {
         scroll.addView(grid, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        empty = Ui.label(context, 26, 0xB3FFFFFF, Ui.light);
-        empty.setText(R.string.frames_empty);
-        empty.setGravity(Gravity.CENTER);
-        empty.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xCC000000);
-        Ui.pad(empty, 60, 0, 60, 0);
-        addView(empty, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        empty = new EmptyState(context, null);
+        empty.set(Picture.SPOT_FRAMES, context.getString(R.string.frames_empty),
+                context.getString(R.string.frames_empty_text));
+        addView(empty, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
     public List<FrameInfo> frames() {
         return frames;
+    }
+
+    /** The number of frames in a row may have been changed in the settings: lay them out again. */
+    public void relayout() {
+        grid.requestLayout();
     }
 
     @Override
@@ -126,13 +132,13 @@ public final class FramesPage extends FrameLayout {
                     v.setAlpha(0f);
                     v.setScaleX(0.82f);
                     v.setScaleY(0.82f);
-                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190)
-                            .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.ENTER)
+                            .setInterpolator(Motion.OUT).start();
                 } else if (from[0] != v.getLeft() || from[1] != v.getTop()) {
                     v.setTranslationX(from[0] - v.getLeft());
                     v.setTranslationY(from[1] - v.getTop());
-                    v.animate().translationX(0).translationY(0).setDuration(220)
-                            .setInterpolator(new DecelerateInterpolator()).start();
+                    v.animate().translationX(0).translationY(0).setDuration(Motion.MOVE)
+                            .setInterpolator(Motion.OUT).start();
                 }
             }
         }
@@ -184,21 +190,32 @@ public final class FramesPage extends FrameLayout {
     public void slotOnScreen(int index, Rect out) {
         int[] loc = new int[2];
         grid.getLocationOnScreen(loc);
-        grid.slot(index, out);
+        grid.slot(index, Math.max(index + 1, grid.getChildCount()), out);
         out.offset(loc[0], loc[1]);
     }
 
+    /**
+     * The frames, laid out as BB10 did. Two in a row: four fill a page and the rest is reached by
+     * scrolling, as on its phones. Three in a row: everything stays on one page of two rows, as on
+     * its wide square one; a seventh and an eighth frame are made room for by halving the height
+     * of the last places, so that eight frames are four whole ones and four half ones.
+     */
     private final class Grid extends ViewGroup {
         Grid(Context context) {
             super(context);
             setClipChildren(false);
         }
 
+        private int cols() {
+            return Prefs.frameCols(getContext());
+        }
+
         private int gap() {
-            return Ui.u(18);
+            return Ui.u(cols() == 3 ? 12 : 18);
         }
 
         private int side() {
+            if (cols() == 3) return Ui.u(Ui.widthUnits() < 620 ? 12 : 18);
             return Ui.widthUnits() < 620 ? Ui.u(18) : Ui.u(40);
         }
 
@@ -211,14 +228,16 @@ public final class FramesPage extends FrameLayout {
         }
 
         private int tileW(int w) {
-            return (w - 2 * side() - gap()) / 2;
+            int n = cols();
+            return (w - 2 * side() - (n - 1) * gap()) / n;
         }
 
         private int tileH() {
             int page = viewport > 0 ? viewport : Ui.u(580);
-            // Two rows fill the page; on tall screens tiles stay close to the square device's shape.
+            // Two rows fill the page. With two in a row the tiles stay close to the shape of the
+            // square device's; with three they are upright, as on the wide one.
             int h = Math.max(Ui.u(120), (page - 2 * top() - gap()) / 2);
-            int max = Math.round(tileW(getWidthOrScreen()) * 0.83f);
+            int max = Math.round(tileW(getWidthOrScreen()) * (cols() == 3 ? 1.35f : 0.83f));
             return Math.min(h, max);
         }
 
@@ -226,26 +245,52 @@ public final class FramesPage extends FrameLayout {
             return getWidth() > 0 ? getWidth() : Ui.screenW;
         }
 
-        void slot(int index, Rect out) {
+        /** Where frame {@code index} of {@code count} stands. */
+        void slot(int index, int count, Rect out) {
+            int n = cols();
             int w = getWidthOrScreen();
             int tw = tileW(w);
             int th = tileH();
-            int col = index % 2;
-            int row = index / 2;
+            int place = index;
+            int half = 0;
+            if (n == 3) {
+                int places = n * 2;
+                // So many of the last places hold two frames, one above the other.
+                int split = Math.max(0, Math.min(count, places * 2) - places);
+                int whole = places - split;
+                if (index >= whole + split) {
+                    place = index - split;
+                    half = 2;
+                } else if (index >= whole) {
+                    half = 1;
+                }
+                place = Math.min(place, places - 1);
+            }
+            int col = place % n;
+            int row = place / n;
             int left = side() + col * (tw + gap());
             int top = top() + row * (th + gap());
-            out.set(left, top, left + tw, top + th);
+            if (half == 0) {
+                out.set(left, top, left + tw, top + th);
+            } else {
+                int hh = (th - gap()) / 2;
+                if (half == 1) out.set(left, top, left + tw, top + hh);
+                else out.set(left, top + th - hh, left + tw, top + th);
+            }
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int w = MeasureSpec.getSize(widthMeasureSpec);
-            int rows = (getChildCount() + 1) / 2;
+            int n = cols();
+            int count = getChildCount();
+            int rows = n == 3 ? Math.min(2, (count + n - 1) / n) : (count + 1) / 2;
             int th = tileH();
-            int tw = tileW(w);
-            for (int i = 0; i < getChildCount(); i++) {
-                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(tw, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(th, MeasureSpec.EXACTLY));
+            Rect rc = new Rect();
+            for (int i = 0; i < count; i++) {
+                slot(i, count, rc);
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
             }
             setMeasuredDimension(w, rows == 0 ? 0 : 2 * top() + rows * th + (rows - 1) * gap());
         }
@@ -253,8 +298,9 @@ public final class FramesPage extends FrameLayout {
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             Rect rc = new Rect();
-            for (int i = 0; i < getChildCount(); i++) {
-                slot(i, rc);
+            int count = getChildCount();
+            for (int i = 0; i < count; i++) {
+                slot(i, count, rc);
                 View v = getChildAt(i);
                 v.measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
@@ -262,11 +308,53 @@ public final class FramesPage extends FrameLayout {
             }
         }
 
+        /** The frame nearest to {@code from} in a direction, by where the frames stand; null at the edge. */
+        private View nearest(View from, int direction) {
+            float fx = from.getLeft() + from.getWidth() / 2f;
+            float fy = from.getTop() + from.getHeight() / 2f;
+            View best = null;
+            float bestCost = Float.MAX_VALUE;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v == from) continue;
+                float dx = v.getLeft() + v.getWidth() / 2f - fx;
+                float dy = v.getTop() + v.getHeight() / 2f - fy;
+                boolean sideways = direction == FOCUS_LEFT || direction == FOCUS_RIGHT;
+                float along = direction == FOCUS_LEFT ? -dx : direction == FOCUS_RIGHT ? dx
+                        : direction == FOCUS_UP ? -dy : dy;
+                float across = Math.abs(sideways ? dy : dx);
+                // It has to lie that way, and more that way than off to the side.
+                if (along <= from.getWidth() * 0.2f || across > along * 1.6f) continue;
+                float cost = along + across * 2.2f;
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = v;
+                }
+            }
+            return best;
+        }
+
         @Override
         public View focusSearch(View focused, int direction) {
             int i = indexOfChild(focused);
             int n = getChildCount();
             if (i < 0) return super.focusSearch(focused, direction);
+            if (cols() == 3) {
+                View next = nearest(focused, direction);
+                if (next != null) return next;
+                int col = Math.max(0, Math.min(2, focused.getLeft() / Math.max(1, tileW(getWidthOrScreen()) + gap())));
+                switch (direction) {
+                    case FOCUS_LEFT:
+                        home.openHub(true);
+                        return focused;
+                    case FOCUS_RIGHT:
+                        return home.focusFromFramesEdge(focused);
+                    case FOCUS_DOWN:
+                        return home.focusDock(col, 3, focused);
+                    default:
+                        return focused;
+                }
+            }
             switch (direction) {
                 case FOCUS_LEFT:
                     if (i % 2 == 1) return getChildAt(i - 1);

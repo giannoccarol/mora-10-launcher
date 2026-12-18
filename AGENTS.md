@@ -66,13 +66,40 @@ margins) is worked out from the size of the view, never from a device name.
 
 - Java on the framework alone: no AndroidX, no Kotlin, no other library.
 - Views are drawn by hand; colours come from `Look`, icons from `Glyph`, buttons are `KeyButton`.
+  Icons are line icons on the keys of menus and panels, and filled ones (`Glyph.solid`) on the
+  bottom row of the home and in the Hub. `python3 tools/glyph_preview.py out.png` draws them all.
 - Strings live in `tools/strings.py` (English and Italian); run it after changing them.
-- The pictures of the first-launch guide (`setup/SetupActivity`) are drawn in `tools/setup_art.py`,
-  which writes the vector drawables `res/drawable/setup_*.xml`: edit the drawing there and run
-  it. Give it a directory to get SVG previews. The guide has its own ink-and-paper colours on
-  coloured cards; everything else keeps to `Look`.
+- The pictures are drawn in `tools/setup_art.py`, which writes the vector drawables: those of
+  the first-launch guide (`res/drawable/setup_*.xml`, for the coloured card of their step) and
+  the spot pictures of empty pages (`spot_*.xml`, on a disc of their own, for any background).
+  Edit the drawing there and run it; give it a directory to get SVG previews. `Picture` shows
+  one (three layers, animated), `EmptyState` is a picture with its words and one key. The guide
+  has its own ink-and-paper colours on coloured cards; everything else keeps to `Look`.
+- A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.
+
+## Motion and touch feedback
+
+Nothing changes place, appears or leaves without moving, and it all moves the same way.
+
+- Durations and curves come from `Motion`, never from numbers written where they are used: what
+  arrives uses `Motion.OUT`, what leaves is quicker and uses `Motion.IN`, what is let go settles
+  with `Motion.SPRING`, a small thing that appears pops with `Motion.BOUNCE`.
+- A view that is drawn by hand follows its state with `Motion.Level` (how far it is pressed, how
+  much it is lit) instead of testing `isPressed()` when it draws; an ordinary view takes
+  `Motion.pressable`. A list that changes moves its rows from where they were (`Motion.beforeDraw`).
+- A panel leaves the way it came, and can be pushed away with the finger.
+- On the home nothing is marked with a colour: what is touched gives and springs back, and
+  what has the trackpad's focus grows (`Motion.Level.lift`). The accent is for the keys and rows
+  of panels. Every view that can take the focus calls `setDefaultFocusHighlightEnabled(false)`
+  and shows the focus itself.
+- What the hand feels goes through `Haptics`, and is kept for moments that mean something: a
+  thing picked up or set down, a step among several values, a switch, a gesture reaching the
+  point where letting go does it, a thing done or refused. A tap that only opens something is
+  silent.
+- The emulator has no graphics card and no vibrator: it shows that things move in the right order,
+  not how smooth they are or how they feel. Say so when reporting.
 
 ## Build
 

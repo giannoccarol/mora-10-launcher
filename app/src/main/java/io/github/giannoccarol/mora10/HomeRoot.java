@@ -5,7 +5,9 @@
 package io.github.giannoccarol.mora10;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -208,6 +210,86 @@ public final class HomeRoot extends FrameLayout {
         super.dispatchDraw(canvas);
         drawPeek(canvas);
         home.drag().draw(canvas, this);
+        for (int i = 0; i < flights.size(); i++) flights.get(i).draw(canvas);
+    }
+
+    /**
+     * Sends a picture across the screen, over everything: an icon on its way from the page to
+     * the frame its app opens in. Both rectangles are in screen coordinates.
+     *
+     * @param fade true when nothing waits for it where it lands, so it clears as it arrives
+     */
+    public void fly(Bitmap sprite, Rect from, Rect to, boolean fade, int millis) {
+        send(sprite, from, to, fade, millis);
+    }
+
+    /**
+     * Leaves a picture of something where it was, clearing away: the page of icons that an app
+     * is opened from, so that it is not simply cut off the screen.
+     */
+    public void leave(Bitmap picture, Rect at, int millis) {
+        send(picture, at, at, true, millis);
+    }
+
+    private void send(Bitmap sprite, Rect from, Rect to, boolean fade, int millis) {
+        if (sprite == null || !Motion.on()) return;
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        final Flight f = new Flight(sprite, from, to, fade, at[0], at[1]);
+        flights.add(f);
+        f.run.setDuration(millis);
+        f.run.setInterpolator(f.still ? Motion.IN : Motion.MOVE_CURVE);
+        f.run.addUpdateListener(a -> invalidate());
+        f.run.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                flights.remove(f);
+                invalidate();
+            }
+        });
+        f.run.start();
+    }
+
+    private final java.util.ArrayList<Flight> flights = new java.util.ArrayList<>();
+
+    private final class Flight {
+        final Bitmap sprite;
+        final RectF from = new RectF();
+        final RectF to = new RectF();
+        final boolean fade;
+        final boolean still;
+        final android.animation.ValueAnimator run = android.animation.ValueAnimator.ofFloat(0f, 1f);
+
+        Flight(Bitmap sprite, Rect from, Rect to, boolean fade, int dx, int dy) {
+            this.sprite = sprite;
+            this.from.set(from);
+            this.to.set(to);
+            this.from.offset(-dx, -dy);
+            this.to.offset(-dx, -dy);
+            this.fade = fade;
+            this.still = from.equals(to);
+        }
+
+        void draw(Canvas c) {
+            float t = (float) run.getAnimatedValue();
+            if (still) {
+                paint.setColor(0xFFFFFFFF);
+                paint.setAlpha(Math.round(255 * (1f - t)));
+                paint.setFilterBitmap(true);
+                c.drawBitmap(sprite, null, from, paint);
+                paint.setAlpha(255);
+                return;
+            }
+            // A low arc instead of a straight line: it leaves upwards and comes down on its place.
+            float lift = (float) Math.sin(t * Math.PI) * Ui.uf(26);
+            rect.set(from.left + (to.left - from.left) * t, from.top + (to.top - from.top) * t - lift,
+                    from.right + (to.right - from.right) * t, from.bottom + (to.bottom - from.bottom) * t - lift);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(fade ? Math.round(255 * (1f - t * t * t)) : 255);
+            paint.setFilterBitmap(true);
+            c.drawBitmap(sprite, null, rect, paint);
+            paint.setAlpha(255);
+        }
     }
 
     /**

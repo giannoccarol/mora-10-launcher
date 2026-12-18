@@ -29,7 +29,9 @@ import android.widget.Toast;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.KeyButton;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SwipeAway;
 import io.github.giannoccarol.mora10.Ui;
@@ -45,6 +47,9 @@ import java.util.Locale;
 public final class ConversationView extends LinearLayout {
     public interface Host {
         void closeConversation();
+
+        /** How far the conversation is from covering the list: 1 away to the right, 0 over it. */
+        void onConversationMoved(float away);
 
         void openInApp(HubItem item);
     }
@@ -73,6 +78,8 @@ public final class ConversationView extends LinearLayout {
         store = App.get().hub();
         setOrientation(VERTICAL);
         setBackgroundColor(look.base);
+        // It lies over the list: a shadow along its edge says so while it slides.
+        setElevation(Ui.uf(18));
         setClickable(true);
         swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
             @Override
@@ -89,9 +96,9 @@ public final class ConversationView extends LinearLayout {
             @Override
             public void onRelease(boolean dismiss) {
                 if (dismiss) host.closeConversation();
-                else animate().translationX(0).setDuration(140).start();
+                else animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
             }
-        });
+        }).feel(this);
 
         // Header: back, who it is, open in the app.
         LinearLayout header = new LinearLayout(c);
@@ -180,7 +187,7 @@ public final class ConversationView extends LinearLayout {
             return false;
         });
         replyBar.addView(input, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        KeyButton send = new KeyButton(c, look, Glyph.SEND).round().primary().glyphSize(28);
+        KeyButton send = new KeyButton(c, look, Glyph.SEND_SOLID).round().primary().glyphSize(28);
         send.setContentDescription(c.getString(R.string.send));
         send.setOnClickListener(v -> send());
         LayoutParams sendLp = new LayoutParams(Ui.u(64), Ui.u(64));
@@ -233,6 +240,18 @@ public final class ConversationView extends LinearLayout {
         } else if (actions.getChildCount() > 0 && !isInTouchMode()) {
             actions.getChildAt(0).requestFocus();
         }
+    }
+
+    @Override
+    public void setTranslationX(float x) {
+        super.setTranslationX(x);
+        host.onConversationMoved(getWidth() > 0 ? x / getWidth() : (x > 0 ? 1f : 0f));
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        if (visibility != VISIBLE) host.onConversationMoved(1f);
     }
 
     /** Re-reads the conversation after the Hub changed. */
@@ -294,9 +313,11 @@ public final class ConversationView extends LinearLayout {
         String text = input.getText().toString().trim();
         if (text.isEmpty() || item == null) return;
         if (store.reply(item, text)) {
+            Haptics.done(input);
             input.setText("");
             reload();
         } else {
+            Haptics.refuse(input);
             Toast.makeText(getContext(), R.string.hub_reply_failed, Toast.LENGTH_SHORT).show();
         }
     }
@@ -308,11 +329,31 @@ public final class ConversationView extends LinearLayout {
      */
     private final class Bubbles extends BaseAdapter {
         private List<HubItem.Msg> msgs = new ArrayList<>();
+        private HubItem shownFor;
 
         void set(List<HubItem.Msg> list) {
+            // One more message in the conversation that is open: its bubble swells into place.
+            final boolean grew = item == shownFor && list.size() == msgs.size() + 1 && !msgs.isEmpty();
+            shownFor = item;
             msgs = list;
             notifyDataSetChanged();
-            ConversationView.this.list.post(() -> ConversationView.this.list.setSelection(Math.max(0, msgs.size() - 1)));
+            final ListView lv = ConversationView.this.list;
+            lv.post(() -> {
+                lv.setSelection(Math.max(0, msgs.size() - 1));
+                if (!grew || !Motion.on()) return;
+                Motion.beforeDraw(lv, () -> {
+                    View row = lv.getChildAt(lv.getChildCount() - 1);
+                    if (row == null || msgs.isEmpty()) return;
+                    boolean out = msgs.get(msgs.size() - 1).outgoing;
+                    row.setPivotX(out ? row.getWidth() : 0);
+                    row.setPivotY(row.getHeight());
+                    row.setScaleX(0.6f);
+                    row.setScaleY(0.6f);
+                    row.setAlpha(0f);
+                    row.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.SETTLE)
+                            .setInterpolator(Motion.SPRING).start();
+                });
+            });
         }
 
         @Override
@@ -365,6 +406,11 @@ public final class ConversationView extends LinearLayout {
                 body = (TextView) row.getChildAt(1);
                 meta = (TextView) row.getChildAt(2);
             }
+            // A row taken up again starts as it stands, whatever it was doing when it left.
+            row.animate().cancel();
+            row.setScaleX(1f);
+            row.setScaleY(1f);
+            row.setAlpha(1f);
             HubItem.Msg m = msgs.get(position);
             boolean first = position == 0 || !sameSide(msgs.get(position - 1), m);
             boolean lastOfRun = position == msgs.size() - 1 || !sameSide(msgs.get(position + 1), m);

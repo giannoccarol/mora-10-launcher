@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Copyright 2026 Lorenzo Giannoccaro
 # SPDX-License-Identifier: Apache-2.0
-"""Draws the pictures of the first-launch guide and writes them as Android vector drawables.
+"""Draws the launcher's pictures and writes them as Android vector drawables: those of the
+first-launch guide (`setup_*`) and the spot pictures of empty pages (`spot_*`).
 
 Usage: python3 tools/setup_art.py [preview-dir]   (from the repository root)
 
@@ -335,13 +336,18 @@ def home():
     return a
 
 
-def hub():
+def hub(spot=False):
     a = Art("hub")
     a.on("back")
-    a.add(circle(120, 130, 84), WHITE, alpha=0.5)
-    a.add(dots(20, 40, 5, 5, 9.5, 1.7), INK)
-    a.add(dots(176, 150, 5, 6, 9.5, 1.7), INK)
-    a.line("M34 214 H206", INK, SW)
+    if spot:
+        disc(a, "hub", 120, 126)
+        a.add(dots(46, 84, 3, 4, 9.5, 1.6), INK)
+        a.add(dots(170, 150, 3, 4, 9.5, 1.6), INK)
+    else:
+        a.add(circle(120, 130, 84), WHITE, alpha=0.5)
+        a.add(dots(20, 40, 5, 5, 9.5, 1.7), INK)
+        a.add(dots(176, 150, 5, 6, 9.5, 1.7), INK)
+        a.line("M34 214 H206", INK, SW)
 
     a.on("main")
     # The tray, back wall first.
@@ -482,6 +488,127 @@ def done():
     return a
 
 
+# ---- spot pictures ---------------------------------------------------------------------------
+# For the launcher itself (an empty page, a missing access): the same hand as the guide's
+# pictures, on a disc of their own colour instead of a card, so they sit on the light look, the
+# dark one and the wallpaper alike. Nothing that matters is drawn in ink outside the disc.
+
+SPOTS = {"hub": "#F79AC0", "frames": "#8FE3C0", "inbox": "#A9D4FF", "search": "#FFD95A"}
+
+
+def disc(a, name, cx=120, cy=124, r=92):
+    a.add(circle(cx, cy, r), SPOTS[name])
+    a.add(circle(cx, cy, r - 16), WHITE, alpha=0.28)
+
+
+def spot_hub():
+    a = hub(True)
+    return a
+
+
+def spot_frames():
+    """No open apps: an empty frame waiting, two apps on their way to it."""
+    a = Art("frames")
+    a.on("back")
+    disc(a, "frames")
+    a.add(dots(50, 74, 3, 4, 9.5, 1.6), INK)
+    a.add(dots(166, 160, 3, 3, 9.5, 1.6), INK)
+
+    a.on("main")
+    # A frame behind, turned a little.
+    a.group_begin(-11, 92, 150)
+    a.shape(rrect(44, 80, 96, 104, 11), WHITE, SW, (3, 4))
+    a.line("M44 160 H140", INK, 2.6)
+    a.group_end()
+    # The empty frame: its body, the pale strip with the name and the cross, a place to fill.
+    a.shape(rrect(70, 58, 112, 128, 12), CREAM, SW, (5, 5))
+    a.add("M70 158 H182 V174 A12 12 0 0 1 170 186 H82 A12 12 0 0 1 70 174 Z", WHITE)
+    a.line("M70 158 H182", INK, SW)
+    a.add(rrect(70, 58, 112, 128, 12), None, INK, SW)
+    a.line("M83 172 H122", INK, 3)
+    a.line("M160 167 L169 176 M169 167 L160 176", INK, 2.6)
+    a.add(rrect(102, 84, 48, 48, 14), SAND)
+    a.line("M126 98 V118 M116 108 H136", INK, SW)
+
+    a.on("float")
+    a.group_begin(13, 196, 62)
+    a.shape(rrect(180, 46, 32, 32, 9.5), INDIGO, SW, (2.5, 3))
+    for i in range(3):
+        a.add(circle(188.5 + i * 7.5, 62, 2.3), WHITE)
+    a.group_end()
+    a.group_begin(-14, 38, 168)
+    a.shape(rrect(24, 154, 28, 28, 8.5), ORANGE, SW, (2.5, 3))
+    a.add(poly([(33.5, 161.5), (33.5, 174.5), (44.5, 168)]), WHITE)
+    a.group_end()
+    a.line("M170 40 L162 48 M224 84 L214 88", WHITE, 3)
+    sparkle(a, 52, 46, 10, YELLOW)
+    sparkle(a, 206, 126, 7)
+    sparkle(a, 96, 216, 6)
+    return a
+
+
+def spot_inbox():
+    """Nothing in the Hub yet: the tray is empty and the bell is asleep in it."""
+    a = Art("inbox")
+    a.on("back")
+    disc(a, "inbox", 120, 122)
+    a.add(dots(48, 70, 3, 4, 9.5, 1.6), INK)
+    a.add(dots(170, 150, 3, 3, 9.5, 1.6), INK)
+
+    a.on("main")
+    a.shape(poly([(58, 128), (182, 128), (196, 162), (44, 162)]), SAND, SW)
+    a.group_begin(-9, 120, 150)
+    a.line("M120 84 V76", INK, SW + 0.6)
+    a.shape("M99 134 V112 C99 95 108 85 120 85 C132 85 141 95 141 112 V134 C141 140 146 144 151 148 "
+            "C153 150 152 152 149 152 H91 C88 152 87 150 89 148 C94 144 99 140 99 134 Z", YELLOW, SW, (3, 3))
+    a.line("M107 112 C107 102 112 96 119 94", WHITE, 3.4)
+    a.group_end()
+    a.shape(poly([(36, 156), (204, 156), (192, 208), (48, 208)]), CREAM, SW, (5, 5))
+    a.add(rrect(96, 174, 48, 13, 6.5), WHITE, INK, 2.8)
+    a.line("M108 180.5 H132", INK, 2.6)
+
+    a.on("float")
+    a.line("M148 74 H162 L148 90 H162", INK, 3.4)
+    a.line("M160 50 H170 L160 62 H170", INK, 2.8)
+    sparkle(a, 60, 104, 9)
+    sparkle(a, 196, 104, 7, YELLOW)
+    sparkle(a, 98, 44, 6)
+    return a
+
+
+def spot_search():
+    """Nothing found: a magnifying glass over a question mark."""
+    a = Art("search")
+    a.on("back")
+    disc(a, "search")
+    a.add(dots(150, 62, 3, 3, 9.5, 1.6), INK)
+    a.add(dots(56, 158, 3, 3, 9.5, 1.6), INK)
+
+    a.on("main")
+    a.line("M142 146 L184 188", INK, 15)
+    a.line("M146 150 L184 188", ORANGE, 7.5)
+    a.shape(circle(110, 112, 42), SKY, 4.6, (4, 5))
+    a.add(circle(110, 112, 31), WHITE, alpha=0.55)
+    a.line("M98 100 C98 91 104 86 111 86 C119 86 124 91 124 98 C124 107 111 107 111 119", INK, 4.6)
+    a.add(circle(111, 131, 3.4), INK)
+    a.line("M80 104 A31 31 0 0 1 96 84", WHITE, 3.6)
+
+    a.on("float")
+    a.group_begin(12, 190, 78)
+    a.shape(rrect(176, 64, 28, 28, 8.5), WHITE, SW, (2.5, 3))
+    a.group_end()
+    a.group_begin(-14, 44, 96)
+    a.shape(rrect(32, 84, 24, 24, 7.5), PINK, SW, (2.5, 3))
+    a.group_end()
+    sparkle(a, 62, 52, 9)
+    sparkle(a, 204, 134, 7)
+    sparkle(a, 86, 204, 6, WHITE)
+    return a
+
+
+SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search]
+
+
 ALL = [welcome, home, hub, more, done]
 
 
@@ -490,16 +617,17 @@ def main():
     res = os.path.join(root, "app", "src", "main", "res", "drawable")
     preview = sys.argv[1] if len(sys.argv) > 1 else None
     os.makedirs(res, exist_ok=True)
-    for make in ALL:
-        a = make()
-        for layer in ("back", "main", "float"):
-            with open(os.path.join(res, "setup_%s_%s.xml" % (a.name, layer)), "w", encoding="utf-8") as out:
-                out.write(a.xml(layer))
-        if preview:
-            os.makedirs(preview, exist_ok=True)
-            with open(os.path.join(preview, a.name + ".svg"), "w", encoding="utf-8") as out:
-                out.write(a.svg(bg=CARDS[a.name]))
-    print("%d pictures written" % len(ALL))
+    for prefix, makers in (("setup", ALL), ("spot", SPOT_ALL)):
+        for make in makers:
+            a = make()
+            for layer in ("back", "main", "float"):
+                with open(os.path.join(res, "%s_%s_%s.xml" % (prefix, a.name, layer)), "w", encoding="utf-8") as out:
+                    out.write(a.xml(layer))
+            if preview:
+                os.makedirs(preview, exist_ok=True)
+                with open(os.path.join(preview, "%s_%s.svg" % (prefix, a.name)), "w", encoding="utf-8") as out:
+                    out.write(a.svg(bg=CARDS[a.name] if prefix == "setup" else None))
+    print("%d pictures written" % (len(ALL) + len(SPOT_ALL)))
 
 
 if __name__ == "__main__":

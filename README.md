@@ -73,8 +73,11 @@ From left to right: the Hub, the Active Frames, then pages of apps.
 
 ### Active Frames
 
-Open apps as large tiles, newest first, two columns, up to eight. A tap resumes the app, the
-cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+Open apps as large tiles, newest first, up to eight, each with its icon and name in the strip
+under it. Two in a row, four fill a page and the others are reached by scrolling; three in a row
+(a setting, and what a wide screen gets by itself), all of them stay on one page, the seventh and
+the eighth by halving the last places: eight frames are four whole ones and four half ones, as on
+BB10's wide square phone. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off).
 
@@ -144,6 +147,13 @@ the screen edges with wide corners, things to press are shaped like the keys of 
 accent, the blue of its leaves, marks what is new or primary. Light or dark follows the system
 theme, or can be fixed in the settings.
 
+Nothing jumps. Icons and keys give under the finger and spring back; a dragged icon is lifted,
+carried and lands in its place; a folder opens out of its icon and goes back into it; the icon of
+an app that is opened flies into its frame; rows of the Hub slide to make room for what arrives;
+the search closes into a ball that drops back among the page marks. Durations and curves are the
+same everywhere (`Motion`). The hand is told what matters and nothing else (`Haptics`): a thing
+picked up or set down, a step, a switch, the point where letting go sends a panel away.
+
 ## Keyboard and trackpad
 
 Everything can be reached with the D-pad focus; Enter (the trackpad click) opens.
@@ -180,6 +190,13 @@ works in two ways and decides by the permissions it actually holds.
 <p align="center"><sub>Active Frames when installed as a normal app.</sub></p>
 
 ## Status
+
+Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
+index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
+empty pages have a picture, and everything moves and answers the hand by the same rules (see
+"Look"). Checked on the Android 16 emulator on a tall and on a square screen, light and dark,
+English and Italian; the emulator shows the order of the movements, not how smooth they are, and
+has no vibrator.
 
 Version 0.2.1 adds an icon in the app list and a first-launch guide, checked on the Android 16
 emulator on a tall and on a square screen, light and dark.
@@ -307,11 +324,13 @@ access from the first boot.
 ```text
 app/src/main/java/io/github/giannoccarol/mora10/
   HomeActivity, HomeRoot, Pager, Dock, PageIndicator, SideMenu   the home screen and its gestures
+  Look, KeyButton, Glyph, Sheet, Picture, EmptyState             what everything is drawn with
+  Motion, Haptics                                                how it moves and what the hand feels
   apps/       app list, saved layout, grid pages, icons, folders, dragging
   frames/     Active Frames and where they come from (TaskSource)
   hub/        notification listener, store, accounts, list, conversation, replies
   search/     search screen and engine (instant actions)
-  settings/   launcher settings and key shortcuts
+  settings/   launcher settings (index and pages), grid preview, key shortcuts and their keyboard
   setup/      the first-launch guide
   priv/       everything that needs system rights (Priv, RemoteAnim)
 hiddenapi/    compile-only declarations of the non-SDK classes used by priv/

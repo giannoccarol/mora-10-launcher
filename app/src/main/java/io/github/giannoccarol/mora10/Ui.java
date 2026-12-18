@@ -110,6 +110,9 @@ public final class Ui {
         d.addState(new int[] {android.R.attr.state_focused}, on);
         d.addState(new int[] {android.R.attr.state_selected}, on);
         d.addState(new int[] {}, off);
+        // Lit at once, and it fades away after the finger: the same as the keys (Motion).
+        d.setEnterFadeDuration(Motion.TAP);
+        d.setExitFadeDuration(Motion.MOVE);
         return d;
     }
 

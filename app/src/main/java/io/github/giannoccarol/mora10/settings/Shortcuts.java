@@ -4,14 +4,12 @@
  */
 package io.github.giannoccarol.mora10.settings;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.AlarmClock;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
-import android.text.InputType;
 import android.widget.EditText;
 
 import io.github.giannoccarol.mora10.App;
@@ -19,10 +17,9 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * One-key shortcuts on the home screen, in the manner of the BB10 keyboard phones: every letter
@@ -167,42 +164,50 @@ public final class Shortcuts {
         void onChosen(String action);
     }
 
-    /** Asks the user for an action: none, an app, a number to dial, or a built-in one. */
-    public static void choose(final Context c, CharSequence title, boolean allowNone, final Chosen done) {
-        final ArrayList<String> values = new ArrayList<>();
-        final ArrayList<String> names = new ArrayList<>();
+    /**
+     * Asks the user for an action: none, an app, a number to dial, or a built-in one.
+     *
+     * @param current the action in place now, which is shown as chosen; may be null
+     */
+    public static void choose(final Context c, CharSequence title, boolean allowNone, final String current,
+            final Chosen done) {
+        Sheet s = new Sheet(c, title);
         if (allowNone) {
-            values.add(null);
-            names.add(c.getString(R.string.shortcut_none));
+            s.choice(Glyph.CLOSE, null, c.getString(R.string.shortcut_none), null, current == null,
+                    () -> done.onChosen(null));
         }
-        values.add("app");
-        names.add(c.getString(R.string.shortcut_app));
-        values.add("tel");
-        names.add(c.getString(R.string.shortcut_dial));
-        for (String a : ACTIONS) {
-            values.add(a);
-            names.add(describe(c, a));
+        final boolean app = current != null && current.startsWith("app:");
+        final boolean tel = current != null && current.startsWith("tel:");
+        s.choice(Glyph.FRAMES, null, c.getString(R.string.shortcut_app), app ? describe(c, current) : null, app,
+                () -> chooseApp(c, app ? current.substring(4) : null, done));
+        s.choice(Glyph.PHONE, null, c.getString(R.string.shortcut_dial), tel ? current.substring(4) : null, tel,
+                () -> chooseNumber(c, tel ? current.substring(4) : "", done));
+        s.section(c.getString(R.string.shortcut_actions));
+        for (final String a : ACTIONS) {
+            s.choice(glyph(a), null, describe(c, a), null, a.equals(current), () -> done.onChosen(a));
         }
-        new AlertDialog.Builder(c).setTitle(title).setItems(names.toArray(new String[0]), (d, which) -> {
-            String v = values.get(which);
-            if ("app".equals(v)) {
-                final List<AppInfo> all = App.get().apps().all();
-                String[] labels = new String[all.size()];
-                for (int i = 0; i < all.size(); i++) labels[i] = all.get(i).label;
-                new AlertDialog.Builder(c).setTitle(R.string.shortcut_app)
-                        .setItems(labels, (d2, w2) -> done.onChosen("app:" + all.get(w2).key)).show();
-            } else if ("tel".equals(v)) {
-                final EditText input = new EditText(c);
-                input.setInputType(InputType.TYPE_CLASS_PHONE);
-                new AlertDialog.Builder(c).setTitle(R.string.shortcut_dial).setView(input)
-                        .setPositiveButton(android.R.string.ok, (d2, w2) -> {
-                            String number = input.getText().toString().trim();
-                            if (!number.isEmpty()) done.onChosen("tel:" + number);
-                        }).setNegativeButton(android.R.string.cancel, null).show();
-            } else {
-                done.onChosen(v);
-            }
-        }).show();
+        s.show();
+    }
+
+    private static void chooseApp(Context c, String currentKey, final Chosen done) {
+        Sheet s = new Sheet(c, c.getString(R.string.shortcut_app));
+        for (final AppInfo a : App.get().apps().all()) {
+            s.choice(null, a.icon, a.label, null, a.key.equals(currentKey), () -> done.onChosen("app:" + a.key));
+        }
+        s.show();
+    }
+
+    private static void chooseNumber(Context c, String number, final Chosen done) {
+        Sheet s = new Sheet(c, c.getString(R.string.shortcut_dial));
+        final Sheet.Typed typed = text -> {
+            if (!text.isEmpty()) done.onChosen("tel:" + text);
+        };
+        final EditText input = s.field(Sheet.PHONE, c.getString(R.string.shortcut_dial_hint), typed);
+        input.setText(number);
+        input.setSelection(number.length());
+        s.key(c.getString(android.R.string.cancel), false, false, null);
+        s.key(c.getString(android.R.string.ok), true, false, () -> typed.onTyped(input.getText().toString().trim()));
+        s.show();
     }
 
     public static void run(HomeActivity home, String action) {

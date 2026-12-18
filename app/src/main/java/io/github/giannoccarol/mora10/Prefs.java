@@ -16,6 +16,15 @@ public final class Prefs {
     /** true: a key press on the home starts a search; false: it runs the key's shortcut. */
     public static final String TYPE_TO_SEARCH = "type_to_search";
     public static final String FRAME_LIMIT_CLOSE = "frame_limit_close";
+    /** Frames in a row: 2, 3, or 0 (default) for three on a wide screen and two otherwise. */
+    public static final String FRAME_COLS = "frame_cols";
+
+    /** Frames in a row, as chosen or as the screen allows. */
+    public static int frameCols(Context c) {
+        int chosen = get(c).getInt(FRAME_COLS, 0);
+        if (chosen == 2 || chosen == 3) return chosen;
+        return Ui.widthUnits() >= 900 ? 3 : 2;
+    }
     public static final String HUB_KEEP_DAYS = "hub_keep_days";
     public static final String HUB_SILENT = "hub_show_silent";
     public static final String HUB_MARK_READ = "hub_mark_read_on_open";

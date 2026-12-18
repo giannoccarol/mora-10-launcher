@@ -22,7 +22,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
-import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -35,6 +34,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -73,6 +73,7 @@ public final class SearchOverlay extends FrameLayout {
     private boolean cardsShown;
     private boolean enterDown;
     private int lastHeight;
+    private boolean leaving;
 
     public SearchOverlay(Context c) {
         super(c);
@@ -228,8 +229,8 @@ public final class SearchOverlay extends FrameLayout {
                 final int startRight = Math.max(0, at[0] + getWidth() - from.right);
                 ValueAnimator widen = ValueAnimator.ofFloat(0f, 1f);
                 widen.setStartDelay(wait);
-                widen.setDuration(260);
-                widen.setInterpolator(new DecelerateInterpolator(2f));
+                widen.setDuration(Motion.ENTER);
+                widen.setInterpolator(Motion.OUT);
                 widen.addUpdateListener(a -> {
                     float t = (float) a.getAnimatedValue();
                     lp.leftMargin = Math.round(startLeft + (restLeft - startLeft) * t);
@@ -246,17 +247,94 @@ public final class SearchOverlay extends FrameLayout {
         });
     }
 
+    /**
+     * Leaves the way it came. What it found clears away; the bar closes into a ball where it
+     * stands, and the ball drops onto the page marks it once grew out of, taking their size and
+     * their white as it lands.
+     *
+     * @param mark where the marks are gathered, on the screen
+     * @param arrived run as the ball comes down on the marks: they spread out again from there
+     * @param gone run when there is nothing left to show
+     */
+    public void leave(final Rect mark, final Runnable arrived, final Runnable gone) {
+        leaving = true;
+        setOnClickListener(null);
+        setClickable(false);
+        field.clearFocus();
+        field.setCursorVisible(false);
+        scroll.animate().cancel();
+        scroll.animate().alpha(0f).translationYBy(Ui.uf(26)).setDuration(Motion.QUICK).setInterpolator(Motion.IN).start();
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            bar.getChildAt(i).animate().alpha(0f).setDuration(Motion.TAP).start();
+        }
+        bar.animate().cancel();
+        final LayoutParams lp = (LayoutParams) bar.getLayoutParams();
+        final int fromLeft = lp.leftMargin;
+        final int fromRight = lp.rightMargin;
+        final int[] at = new int[2];
+        getLocationOnScreen(at);
+        final float h = Math.max(1, bar.getHeight());
+        final float tx = mark.exactCenterX() - at[0];
+        final int toLeft = Math.round(tx - h / 2f);
+        final int toRight = Math.round(getWidth() - (tx + h / 2f));
+        final float startY = at[1] + bar.getTop() + bar.getTranslationY() + h / 2f;
+        final float endY = mark.exactCenterY();
+        final float endScale = mark.width() / h;
+        final android.graphics.drawable.GradientDrawable cap = look.keycap(look.key, BAR_H / 2f);
+        bar.setBackground(cap);
+        final boolean[] told = {false};
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(Motion.SETTLE + 40);
+        a.setInterpolator(new android.view.animation.LinearInterpolator());
+        a.addUpdateListener(v -> {
+            float t = (float) v.getAnimatedValue();
+            // First it closes into a ball, then (a little before it has) the ball drops.
+            float close = Motion.MOVE_CURVE.getInterpolation(Math.min(1f, t / 0.58f));
+            float drop = Motion.MOVE_CURVE.getInterpolation(Math.max(0f, (t - 0.32f) / 0.68f));
+            lp.leftMargin = Math.round(fromLeft + (toLeft - fromLeft) * close);
+            lp.rightMargin = Math.round(fromRight + (toRight - fromRight) * close);
+            bar.setLayoutParams(lp);
+            // The window grows back as the keyboard goes: the ball keeps to its own way down.
+            int[] now = new int[2];
+            getLocationOnScreen(now);
+            float want = startY + (endY - startY) * drop;
+            bar.setTranslationY(want - (now[1] + bar.getTop() + h / 2f));
+            float size = 1f + (endScale - 1f) * drop;
+            bar.setScaleX(size);
+            bar.setScaleY(size);
+            cap.setColor(Ui.blend(look.key, 0xFFFFFFFF, drop));
+            if (!told[0] && drop > 0.8f) {
+                told[0] = true;
+                arrived.run();
+            }
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (!told[0]) arrived.run();
+                gone.run();
+            }
+        });
+        a.start();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        // On its way out it is no longer there for the finger.
+        return !leaving && super.dispatchTouchEvent(e);
+    }
+
     // The on-screen keyboard resizes the window in one step while it slides in over a few frames:
     // the bar and the cards ride up with it instead of jumping.
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         int height = bottom - top;
-        if (lastHeight != 0 && height != lastHeight) {
+        if (lastHeight != 0 && height != lastHeight && !leaving) {
             float shift = lastHeight - height;
             for (View v : new View[] {bar, scroll}) {
                 v.setTranslationY(v.getTranslationY() + shift);
-                v.animate().translationY(0f).setDuration(240).setInterpolator(new DecelerateInterpolator(1.6f)).start();
+                v.animate().translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
             }
             // More or less room above the bar: other results fit now.
             if (!found.isEmpty()) post(this::fit);
@@ -355,8 +433,8 @@ public final class SearchOverlay extends FrameLayout {
                 View v = made.get(i);
                 v.setAlpha(0f);
                 v.setTranslationY(Ui.uf(36));
-                v.animate().alpha(1f).translationY(0f).setStartDelay(40L * i).setDuration(200)
-                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                v.animate().alpha(1f).translationY(0f).setStartDelay((long) Motion.STEP * i).setDuration(Motion.ENTER)
+                        .setInterpolator(Motion.OUT).start();
             }
         }
         if (cardsShown != !made.isEmpty()) home.onSearchCards(!made.isEmpty());
@@ -432,6 +510,8 @@ public final class SearchOverlay extends FrameLayout {
         Row(Context c) {
             super(c);
             setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            setDefaultFocusHighlightEnabled(false);
         }
 
         void bind(SearchEngine.Result r, boolean isFirst) {

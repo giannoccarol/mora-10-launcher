@@ -68,7 +68,7 @@ public final class Accounts {
     }
 
     public static Account all(Context c) {
-        return fixed(ALL, c.getString(R.string.hub_title), Glyph.HUB);
+        return fixed(ALL, c.getString(R.string.hub_title), Glyph.solid(Glyph.HUB));
     }
 
     private static Account fixed(int type, String label, String glyph) {
@@ -83,9 +83,9 @@ public final class Accounts {
         ArrayList<Account> out = new ArrayList<>();
         Account all = all(c);
         Account unread = fixed(UNREAD, c.getString(R.string.hub_unread), Glyph.UNREAD);
-        Account notes = fixed(NOTIFICATIONS, c.getString(R.string.hub_notifications), Glyph.BELL);
-        Account sms = fixed(SMS, c.getString(R.string.hub_text_messages), Glyph.SMS);
-        Account calls = fixed(CALLS, c.getString(R.string.hub_calls), Glyph.PHONE);
+        Account notes = fixed(NOTIFICATIONS, c.getString(R.string.hub_notifications), Glyph.solid(Glyph.BELL));
+        Account sms = fixed(SMS, c.getString(R.string.hub_text_messages), Glyph.solid(Glyph.SMS));
+        Account calls = fixed(CALLS, c.getString(R.string.hub_calls), Glyph.solid(Glyph.PHONE));
         HashMap<String, Account> apps = new HashMap<>();
         String smsPkg = store.smsPackage();
         for (HubItem it : store.items()) {
@@ -156,15 +156,15 @@ public final class Accounts {
     public static String glyphFor(int kind) {
         switch (kind) {
             case HubItem.KIND_MESSAGE:
-                return Glyph.SMS;
+                return Glyph.solid(Glyph.SMS);
             case HubItem.KIND_EMAIL:
-                return Glyph.MAIL;
+                return Glyph.solid(Glyph.MAIL);
             case HubItem.KIND_CALL:
-                return Glyph.PHONE;
+                return Glyph.solid(Glyph.PHONE);
             case HubItem.KIND_SOCIAL:
-                return Glyph.PERSON;
+                return Glyph.solid(Glyph.PERSON);
             default:
-                return Glyph.BELL;
+                return Glyph.solid(Glyph.BELL);
         }
     }
 }

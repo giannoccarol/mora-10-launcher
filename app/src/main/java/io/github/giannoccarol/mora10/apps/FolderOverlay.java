@@ -5,6 +5,7 @@
 package io.github.giannoccarol.mora10.apps;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -20,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -29,12 +31,14 @@ public final class FolderOverlay extends FrameLayout {
     private final LinearLayout panel;
     private final EditText name;
     private final Cells cells;
+    private final android.graphics.drawable.ColorDrawable scrim;
     private Layout.Item folder;
 
     public FolderOverlay(Context c) {
         super(c);
         home = (HomeActivity) c;
-        setBackgroundColor(0xB8000000);
+        scrim = new android.graphics.drawable.ColorDrawable(0xB8000000);
+        setBackground(scrim);
         setOnClickListener(v -> home.closeFolder());
 
         panel = new LinearLayout(c);
@@ -94,6 +98,62 @@ public final class FolderOverlay extends FrameLayout {
         return folder;
     }
 
+    /** Sets the panel's pivot on the centre of the folder's icon, given in the root's coordinates. */
+    private void pivotOn(Rect icon) {
+        if (icon == null) {
+            panel.setPivotX(panel.getWidth() / 2f);
+            panel.setPivotY(panel.getHeight() / 2f);
+        } else {
+            panel.setPivotX(icon.centerX() - panel.getLeft());
+            panel.setPivotY(icon.centerY() - panel.getTop());
+        }
+    }
+
+    private void fade(int from, int to, int millis) {
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(from, to);
+        a.setDuration(millis);
+        a.addUpdateListener(v -> scrim.setAlpha((int) v.getAnimatedValue()));
+        a.start();
+    }
+
+    /** The folder opens out of its icon: the panel grows from there while the home dims. */
+    public void enter(final Rect icon) {
+        if (!Motion.on()) return;
+        scrim.setAlpha(0);
+        panel.setAlpha(0f);
+        post(() -> {
+            pivotOn(icon);
+            panel.setScaleX(0.22f);
+            panel.setScaleY(0.22f);
+            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            fade(0, 255, Motion.MOVE);
+            // What it holds follows, one after the other.
+            for (int i = 0; i < cells.getChildCount(); i++) {
+                View v = cells.getChildAt(i);
+                v.setAlpha(0f);
+                v.setScaleX(0.7f);
+                v.setScaleY(0.7f);
+                v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(70 + 22L * Math.min(i, 11))
+                        .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            }
+        });
+    }
+
+    /** The folder goes back into its icon; {@code then} runs when it is gone. */
+    public void leave(Rect icon, Runnable then) {
+        if (!Motion.on()) {
+            then.run();
+            return;
+        }
+        pivotOn(icon);
+        setOnClickListener(null);
+        fade(scrim.getAlpha(), 0, Motion.EXIT);
+        // With no icon in sight to go back into (its app is opening) it simply steps back.
+        float small = icon == null ? 0.9f : 0.22f;
+        panel.animate().scaleX(small).scaleY(small).alpha(0f).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+                .withEndAction(then).start();
+    }
+
     private void focusFirstApp() {
         if (cells.getChildCount() > 0) cells.getChildAt(0).requestFocus();
     }
@@ -151,6 +211,8 @@ public final class FolderOverlay extends FrameLayout {
     private static final class Cells extends ViewGroup {
         Cells(Context c) {
             super(c);
+            // An icon with the focus grows past its cell.
+            setClipChildren(false);
         }
 
         @Override

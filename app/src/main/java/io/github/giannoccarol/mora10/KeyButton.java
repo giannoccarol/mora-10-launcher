@@ -30,12 +30,17 @@ public final class KeyButton extends View {
     private int toneFill;
     private int toneInk;
     private float glyphUnits = 30;
+    private final Motion.Level press = Motion.Level.press(this);
+    private final Motion.Level glow = Motion.Level.glow(this);
+    private final Motion.Level chosen = Motion.Level.glow(this);
 
     public KeyButton(Context c, Look look, String glyph) {
         super(c);
         this.look = look;
         this.glyph = glyph;
         setFocusable(true);
+        // It shows the focus itself: none of Android's own grey rectangle over it.
+        setDefaultFocusHighlightEnabled(false);
         setClickable(true);
     }
 
@@ -87,40 +92,55 @@ public final class KeyButton extends View {
     @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
+        press.set(isPressed());
+        glow.set(isPressed() || isFocused());
+        chosen.set(isSelected());
         invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        press.jump(isPressed());
+        glow.jump(isPressed() || isFocused());
+        chosen.jump(isSelected());
     }
 
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth();
         int h = getHeight();
-        boolean active = isPressed() || isFocused();
+        // How far the key is pressed, lit (under the finger or the trackpad) and chosen: numbers
+        // that follow the state, so the cap sinks, lights up and comes back instead of flicking.
+        float p = press.get();
+        float lit = Math.max(0f, Math.min(1f, glow.get()));
+        float sel = Math.max(0f, Math.min(1f, chosen.get()));
         int fill;
         int ink;
         if (toned) {
-            fill = isPressed() ? Ui.blend(toneFill, 0xFF7F8794, 0.3f) : toneFill;
+            fill = Ui.blend(toneFill, 0xFF7F8794, 0.3f * Math.max(0f, Math.min(1f, p)));
             ink = toneInk;
-        } else if (active || primary) {
-            fill = isPressed() && primary ? Ui.blend(look.accentFill, 0xFF000000, 0.14f) : look.accentFill;
+        } else if (primary) {
+            fill = Ui.blend(look.accentFill, 0xFF000000, 0.14f * Math.max(0f, Math.min(1f, p)));
             ink = look.onAccent;
-        } else if (isSelected()) {
-            fill = look.tonal;
-            ink = look.tonalText;
         } else {
-            fill = look.key;
-            ink = look.text;
+            fill = Ui.blend(Ui.blend(look.key, look.tonal, sel), look.accentFill, lit);
+            ink = Ui.blend(Ui.blend(look.text, look.tonalText, sel), look.onAccent, lit);
         }
         float side = Math.min(w, h);
+        float radius = round ? side / 2f : Math.min(Ui.uf(20), h / 2f);
+        c.save();
+        float sink = 1f - 0.045f * p;
+        c.scale(sink, sink, w / 2f, h / 2f);
         if (round) rect.set((w - side) / 2f, (h - side) / 2f, (w + side) / 2f, (h + side) / 2f);
         else rect.set(0, 0, w, h);
-        float radius = round ? side / 2f : Math.min(Ui.uf(20), h / 2f);
         paint.setStyle(Paint.Style.FILL);
-        if (!bare || active || isSelected()) {
-            paint.setColor(fill);
+        float cap = bare ? Math.max(lit, sel) : 1f;
+        if (cap > 0f) {
+            paint.setColor(bare ? Ui.withAlpha(fill, cap) : fill);
             c.drawRoundRect(rect, radius, radius, paint);
-        } else {
-            ink = look.text;
         }
+        if (bare) ink = Ui.blend(look.text, ink, cap);
         if ((primary || toned) && isFocused()) {
             // The main key is already in the accent: a ring tells the trackpad where it is.
             paint.setStyle(Paint.Style.STROKE);
@@ -131,6 +151,11 @@ public final class KeyButton extends View {
             c.drawRoundRect(rect, radius - in, radius - in, paint);
             paint.setStyle(Paint.Style.FILL);
         }
+        drawFace(c, w, h, ink);
+        c.restore();
+    }
+
+    private void drawFace(Canvas c, int w, int h, int ink) {
         float g = Ui.uf(glyphUnits);
         paint.setColor(ink);
         if (label == null) {

@@ -7,6 +7,7 @@ package io.github.giannoccarol.mora10;
 import android.content.Context;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
+import android.view.View;
 import android.view.ViewConfiguration;
 
 /**
@@ -39,6 +40,8 @@ public final class SwipeAway {
     private float downY;
     private float startX;
     private float distance;
+    private boolean armed;
+    private View feel;
 
     public SwipeAway(Context c, int direction, Panel panel) {
         this.direction = direction;
@@ -46,6 +49,12 @@ public final class SwipeAway {
         ViewConfiguration vc = ViewConfiguration.get(c);
         slop = vc.getScaledTouchSlop();
         minFling = vc.getScaledMinimumFlingVelocity() * 6;
+    }
+
+    /** The view through which the hand is told that the panel has gone far enough to leave. */
+    public SwipeAway feel(View v) {
+        feel = v;
+        return this;
     }
 
     public boolean dragging() {
@@ -84,6 +93,11 @@ public final class SwipeAway {
                 detect(e);
                 if (!dragging) return false;
                 distance = Math.max(0f, (e.getX() - startX) * direction);
+                boolean far = distance > panel.extent() * 0.33f;
+                if (far != armed) {
+                    armed = far;
+                    Haptics.threshold(feel, far);
+                }
                 panel.onDrag(distance);
                 return true;
             case MotionEvent.ACTION_UP:
@@ -111,6 +125,7 @@ public final class SwipeAway {
 
     private void begin(MotionEvent e) {
         dragging = false;
+        armed = false;
         distance = 0;
         downX = e.getX();
         downY = e.getY();

@@ -49,7 +49,7 @@ public final class Dock extends LinearLayout {
         indicator = new PageIndicator(context);
         for (int i = 0; i < 2; i++) {
             final int which = i;
-            final Button b = new Button(context, Glyph.PHONE).wallpaper();
+            final Button b = new Button(context, Glyph.PHONE_SOLID).wallpaper();
             b.setOnClickListener(v -> listener.onDockAction(b.action, v));
             b.setOnLongClickListener(v -> {
                 listener.onDockConfigure(which);
@@ -80,7 +80,8 @@ public final class Dock extends LinearLayout {
                 AppInfo app = App.get().apps().get(action.substring(4));
                 if (app != null) b.icon = app.icon;
             }
-            b.glyph = Shortcuts.glyph(action);
+            // On the wallpaper the shortcuts are solid white shapes, as on BB10.
+            b.glyph = Glyph.solid(Shortcuts.glyph(action));
             b.setContentDescription(Shortcuts.describe(getContext(), action));
             b.invalidate();
         }
@@ -129,6 +130,8 @@ public final class Dock extends LinearLayout {
             super(context);
             this.glyph = glyph;
             setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            setDefaultFocusHighlightEnabled(false);
             setClickable(true);
         }
 
@@ -147,6 +150,9 @@ public final class Dock extends LinearLayout {
             size = 46;
             return this;
         }
+
+        private final Motion.Level press = Motion.Level.press(this);
+        private final Motion.Level glow = Motion.Level.lift(this);
 
         public Button size(float units) {
             size = units;
@@ -173,12 +179,27 @@ public final class Dock extends LinearLayout {
         @Override
         protected void drawableStateChanged() {
             super.drawableStateChanged();
+            press.set(isPressed());
+            // On the wallpaper the plate is for the trackpad; under a finger the icon gives.
+            glow.set(lit());
             invalidate();
+        }
+
+        private boolean lit() {
+            return isFocused() || isSelected() || (isPressed() && !onWallpaper);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            press.jump(isPressed());
+            glow.jump(lit());
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            boolean on = isPressed() || isFocused() || isSelected();
+            float lit = Math.max(0f, Math.min(1f, glow.get()));
+            boolean on = lit > 0.5f;
             int w = getWidth();
             int h = getHeight();
             float s = Ui.uf(size);
@@ -186,18 +207,17 @@ public final class Dock extends LinearLayout {
             float cy = (h - textH) / 2f;
             paint.setStyle(Paint.Style.FILL);
             paint.clearShadowLayer();
-            if (onWallpaper) {
-                if (on) {
-                    rect.set(w / 2f - s * 0.85f, cy - s * 0.75f, w / 2f + s * 0.85f, cy + s * 0.75f);
-                    paint.setColor(Ui.withAlpha(Ui.ACCENT, 0.55f));
-                    c.drawRoundRect(rect, Ui.uf(10), Ui.uf(10), paint);
-                }
-            } else if (on && !disc) {
-                paint.setColor(Ui.withAlpha(active, 0.30f));
+            if (!onWallpaper && lit > 0f && !disc) {
+                paint.setColor(Ui.withAlpha(active, 0.30f * lit));
                 c.drawRect(0, 0, w, h, paint);
-                paint.setColor(active);
+                paint.setColor(Ui.withAlpha(active, lit));
                 c.drawRect(0, 0, w, Ui.u(5), paint);
             }
+            // The icon gives under the finger and springs back.
+            // On the wallpaper there is no highlight: with the trackpad on it the icon grows.
+            float sink = (1f - 0.1f * press.get()) * (onWallpaper ? 1f + 0.26f * glow.get() : 1f);
+            c.save();
+            c.scale(sink, sink, w / 2f, cy);
             if (icon != null) {
                 float is = s * 1.15f;
                 rect.set(w / 2f - is / 2, cy - is / 2, w / 2f + is / 2, cy + is / 2);
@@ -217,6 +237,7 @@ public final class Dock extends LinearLayout {
                     paint.clearShadowLayer();
                 }
             }
+            c.restore();
             if (label != null) {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setTypeface(Ui.regular);

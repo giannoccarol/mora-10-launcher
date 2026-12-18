@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A screen that closes back to the home: it sinks a little and is gone. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="true"
+    android:interpolator="@android:interpolator/fast_out_linear_in" android:zAdjustment="top">
+    <translate android:fromYDelta="0" android:toYDelta="6%" android:duration="200" />
+    <alpha android:fromAlpha="1" android:toAlpha="0" android:duration="200" />
+</set>

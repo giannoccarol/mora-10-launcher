@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Going back: the page underneath comes back into place. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="true"
+    android:interpolator="@interpolator/motion_out" android:zAdjustment="bottom">
+    <translate android:fromXDelta="-22%" android:toXDelta="0" android:duration="320" />
+    <alpha android:fromAlpha="0.6" android:toAlpha="1" android:duration="320" />
+</set>

@@ -5,7 +5,7 @@ Version code 20100, version name 0.2.1, for the "Closed testing - Alpha" track.
 ## Status
 
 Uploaded to "Closed testing - Alpha" and sent for review on 18 December 2026 (it takes the place
-of 20000). The only message of the Console was the usual one about the missing deobfuscation
+of 20000); approved and available to the testers the same day. The only message of the Console was the usual one about the missing deobfuscation
 file: the build is not minified.
 
 ## Why

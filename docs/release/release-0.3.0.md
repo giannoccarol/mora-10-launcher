@@ -4,6 +4,12 @@ Version code 30000, version name 0.3.0, for the "Closed testing - Alpha" track.
 
 ## Status
 
+Uploaded to "Closed testing - Alpha" and sent for review on 18 December 2026 (it takes the place
+of 20100). The only message of the Console was the usual one about the missing deobfuscation
+file. The ROM takes this version from commit 2333716, pinned in bb2droid's
+`android/lineage-18.1/q20-apps.xml` the same day; it built in the LineageOS 18.1 tree
+(`m Mora10Launcher`).
+
 Installed on the Classic on 18 December 2026 as an update of the ROM's own copy (the debug build
 signed with the test platform key, `tools/sign-platform.sh`: that ROM is a test-keys build), where
 it keeps the rights of the system app: Active Frames show the apps that are really open, with
@@ -84,8 +90,9 @@ English (en-US):
 ```text
 • Settings redone: one tile for each part, a live preview of the icon grid, key shortcuts on a keyboard you can touch
 • The launcher's own panels instead of grey system dialogs
-• Everything moves: icons give under your finger, folders open out of their icon, an app's icon flies into its frame, the search closes back into the page marks
-• Touch feedback where it means something
+• Everything moves: icons give under your finger, folders open out of their icon, the search closes back into the page marks
+• Active Frames: the app's icon under each frame, and three in a row as an option
+• Filled icons in the bottom corners and in the Hub
 • Pictures on empty pages
 ```
 
@@ -94,7 +101,8 @@ Italiano (it-IT):
 ```text
 • Impostazioni rifatte: un riquadro per ogni parte, anteprima dal vivo della griglia, scorciatoie su una tastiera da toccare
 • Pannelli del launcher al posto delle finestre grigie di sistema
-• Tutto si muove: le icone cedono sotto il dito, le cartelle si aprono dalla loro icona, l'icona di un'app vola nel suo riquadro, la ricerca si richiude nei segni di pagina
-• Feedback aptico dove ha senso
+• Tutto si muove: le icone cedono sotto il dito, le cartelle si aprono dalla loro icona, la ricerca si richiude nei segni di pagina
+• Active Frames: l'icona dell'app sotto ogni riquadro, e tre per riga a scelta
+• Icone piene agli angoli in basso e nell'Hub
 • Illustrazioni nelle pagine vuote
 ```

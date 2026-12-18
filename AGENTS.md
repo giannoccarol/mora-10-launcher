@@ -119,6 +119,9 @@ of the ROM-only permissions (`app/src/release/AndroidManifest.xml`), signed with
 notes and how the screenshots are made; the privacy policy is `docs/privacy.md`, published by
 GitHub Pages. Raise `versionCode` for every upload (major * 1000000 + minor * 10000 + patch * 100).
 
+The version is written twice: `versionCode` and `versionName` in `app/build.gradle`, and the same
+two values in `aaptflags` of `Android.bp`, which the ROM build reads. Change them together.
+
 The same Java sources build the ROM app with `Android.bp`, against the **Android 11 SDK**. Gradle
 compiles against SDK 36 and does not notice an API that Android 11 lacks, so after touching the
 code check it the way the ROM will:

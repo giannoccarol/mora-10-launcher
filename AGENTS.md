@@ -67,6 +67,10 @@ margins) is worked out from the size of the view, never from a device name.
 - Java on the framework alone: no AndroidX, no Kotlin, no other library.
 - Views are drawn by hand; colours come from `Look`, icons from `Glyph`, buttons are `KeyButton`.
 - Strings live in `tools/strings.py` (English and Italian); run it after changing them.
+- The pictures of the first-launch guide (`setup/SetupActivity`) are drawn in `tools/setup_art.py`,
+  which writes the vector drawables `res/drawable/setup_*.xml`: edit the drawing there and run
+  it. Give it a directory to get SVG previews. The guide has its own ink-and-paper colours on
+  coloured cards; everything else keeps to `Look`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.
 

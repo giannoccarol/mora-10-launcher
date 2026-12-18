@@ -84,9 +84,9 @@ Two things a reviewer could ask about:
 
 If Play Console asks for instructions anyway, this fits in the 500 characters:
 
-> No login or account. Set Mora 10 as the home app when Android asks. Swipe right from the apps for Active Frames, again for the Hub. The Hub needs notification access: tap "Allow access" there and allow Mora 10 in the system screen. Type on the home or hold the page indicator to search; try "timer 5". Settings: long-press an empty spot on the home, then "Launcher settings".
+> No login or account. Open Mora 10 Launcher from the app list: a short guide makes it the home app and asks for notification access (the Hub needs it); "Not now" and "Skip" pass every step. Then swipe right from the apps for Active Frames, again for the Hub. Type on the home or hold the page indicator to search; try "timer 5". Settings: long-press an empty spot on the home.
 
-375 characters. The labels are those of the English build of 18 December 2026.
+375 characters. The labels are those of the English build 0.2.1 of 18 December 2026.
 
 ## Other declarations
 

@@ -50,6 +50,7 @@ import io.github.giannoccarol.mora10.priv.Priv;
 import io.github.giannoccarol.mora10.priv.RemoteAnim;
 import io.github.giannoccarol.mora10.search.SearchOverlay;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
+import io.github.giannoccarol.mora10.setup.SetupActivity;
 import io.github.giannoccarol.mora10.settings.Shortcuts;
 
 import java.util.ArrayList;
@@ -250,6 +251,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         tasks.refresh();
         hub.refresh();
         onHubChanged();
+        // Chosen as home from inside the guide: back to the guide. Made the home app without it
+        // (from Android's settings): show it once.
+        if (!SetupActivity.returnAfterHomeChoice(this) && SetupActivity.shouldOfferFromHome(this)) {
+            startSafely(new Intent(this, SetupActivity.class), null);
+        }
     }
 
     @Override

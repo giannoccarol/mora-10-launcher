@@ -26,6 +26,9 @@ public final class KeyButton extends View {
     private boolean primary;
     private boolean round;
     private boolean bare;
+    private boolean toned;
+    private int toneFill;
+    private int toneInk;
     private float glyphUnits = 30;
 
     public KeyButton(Context c, Look look, String glyph) {
@@ -38,6 +41,18 @@ public final class KeyButton extends View {
 
     public KeyButton label(String text) {
         label = text;
+        return this;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    /** A key in colours of its own, for places that are not in the launcher's look (the first-launch guide). */
+    public KeyButton tone(int fill, int ink) {
+        toned = true;
+        toneFill = fill;
+        toneInk = ink;
         return this;
     }
 
@@ -82,7 +97,10 @@ public final class KeyButton extends View {
         boolean active = isPressed() || isFocused();
         int fill;
         int ink;
-        if (active || primary) {
+        if (toned) {
+            fill = isPressed() ? Ui.blend(toneFill, 0xFF7F8794, 0.3f) : toneFill;
+            ink = toneInk;
+        } else if (active || primary) {
             fill = isPressed() && primary ? Ui.blend(look.accentFill, 0xFF000000, 0.14f) : look.accentFill;
             ink = look.onAccent;
         } else if (isSelected()) {
@@ -103,12 +121,12 @@ public final class KeyButton extends View {
         } else {
             ink = look.text;
         }
-        if (primary && isFocused()) {
+        if ((primary || toned) && isFocused()) {
             // The main key is already in the accent: a ring tells the trackpad where it is.
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Ui.uf(3));
-            paint.setColor(look.text);
-            float in = Ui.uf(1.5f);
+            paint.setStrokeWidth(Ui.uf(toned ? 4 : 3));
+            paint.setColor(toned ? look.accentFill : look.text);
+            float in = Ui.uf(toned ? 2f : 1.5f);
             rect.inset(in, in);
             c.drawRoundRect(rect, radius - in, radius - in, paint);
             paint.setStyle(Paint.Style.FILL);

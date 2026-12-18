@@ -7,10 +7,12 @@ package io.github.giannoccarol.mora10.settings;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -37,6 +39,7 @@ import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.HubService;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.priv.Priv;
+import io.github.giannoccarol.mora10.setup.SetupActivity;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -47,6 +50,7 @@ import java.util.Set;
 public final class SettingsActivity extends Activity {
     public static final String EXTRA_SECTION = "section";
     private static final String SECTION_KEYS = "keys";
+    private static final int REQ_HOME = 3;
 
     private LinearLayout list;
     private String section;
@@ -229,6 +233,35 @@ public final class SettingsActivity extends Activity {
         return getString(b ? R.string.yes : R.string.no);
     }
 
+    /** True when the Home key opens this launcher. */
+    private boolean isDefaultHome() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo ri = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        return ri != null && ri.activityInfo != null && getPackageName().equals(ri.activityInfo.packageName);
+    }
+
+    /** The system's own "use as home app" question, or its list of home apps where that is missing. */
+    private void askForHome() {
+        RoleManager roles = (RoleManager) getSystemService(Context.ROLE_SERVICE);
+        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+            try {
+                startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), REQ_HOME);
+                return;
+            } catch (RuntimeException e) {
+                // Fall back to the list below.
+            }
+        }
+        open(new Intent(Settings.ACTION_HOME_SETTINGS));
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // Refused, or the system never asked: the list of home apps still lets the user choose.
+        if (requestCode == REQ_HOME && !isDefaultHome()) open(new Intent(Settings.ACTION_HOME_SETTINGS));
+        build();
+    }
+
     private void open(Intent i) {
         try {
             startActivity(i);
@@ -241,6 +274,11 @@ public final class SettingsActivity extends Activity {
 
     private void buildMain() {
         final Context c = this;
+        if (!isDefaultHome()) {
+            // Installed from the store and opened from the app list: the one thing still to do.
+            header(R.string.set_sec_start);
+            row(getString(R.string.set_make_home), getString(R.string.set_make_home_sum), null, this::askForHome);
+        }
         header(R.string.set_sec_home);
         final int cols = Prefs.cols(c);
         final int rows = Prefs.rows(c);
@@ -361,6 +399,8 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.app_name), getString(R.string.about_text), version, null);
         row(getString(R.string.about_source), "github.com/giannoccarol/mora-10-launcher", null,
                 () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/giannoccarol/mora-10-launcher"))));
+        row(getString(R.string.about_guide), getString(R.string.about_guide_sum), null,
+                () -> open(new Intent(this, SetupActivity.class)));
         row(getString(R.string.about_privacy), getString(R.string.about_privacy_sum), null,
                 () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl()))));
         row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);

@@ -66,6 +66,7 @@ public final class Glyph extends Drawable {
     public static final String UNREAD = "F:O12 12 5";
     public static final String READ = "O12 12 5";
     public static final String KEY = "R3 7 21 17 2 M6.5 10.5 H7.5 M10 10.5 H11 M13.5 10.5 H14.5 M17 10.5 H18 M7.5 14 H16.5";
+    public static final String LOCK = "R5.5 10.5 18.5 20 2 M8.5 10.5 V8 C8.5 6 10 4.5 12 4.5 C14 4.5 15.5 6 15.5 8 V10.5";
     public static final String EYE_OFF =
             "M3 12 C6 7.5 9 6 12 6 C15 6 18 7.5 21 12 C18 16.5 15 18 12 18 C9 18 6 16.5 3 12 Z O12 12 2.6 M5 4.5 L19 19.5";
     public static final String DOWN = "M5 9.5 L12 16.5 L19 9.5";

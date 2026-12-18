@@ -8,6 +8,7 @@ the listing; Italian is the translation.
 | [store-listing.md](store-listing.md) | Name, short and full description (en-US, it-IT), category, graphics and screenshot captions |
 | [play-console.md](play-console.md) | Answers for Data safety, content rating, target audience, ads, app access, permissions and closed testing |
 | [release-0.2.0.md](release-0.2.0.md) | What the first Play build changes, how it was checked, release notes, steps |
+| [release-0.2.1.md](release-0.2.1.md) | The icon in the app list and the first-launch guide |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

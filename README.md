@@ -181,7 +181,10 @@ works in two ways and decides by the permissions it actually holds.
 
 ## Status
 
-Version 0.2.0, the first build for Google Play (closed test). It targets Android 16 and was
+Version 0.2.1 adds an icon in the app list and a first-launch guide, checked on the Android 16
+emulator on a tall and on a square screen, light and dark.
+
+Version 0.2.0 was the first build for Google Play (closed test). It targets Android 16 and was
 checked on the Android 16 emulator with Google apps, on a tall screen with gesture navigation and
 on a square one with only a physical keyboard: layout under the system bars, search above the
 on-screen keyboard, Back, the Hub with replies and "Open in app". See
@@ -260,14 +263,18 @@ explains the upload key and everything else Play needs.
 
 ### On a phone, as a normal app
 
-Install the APK, then:
+Install the APK and open **Mora 10 Launcher** from the app list. A short guide does the rest, one
+step at a time, and every step can be skipped:
 
-1. choose it as the home app (Settings → Apps → Default apps → Home app);
-2. give the Hub notification access: open the Hub and touch "Allow access". On Android 13 and
-   later the system first asks to allow "restricted settings" for apps installed from a file
-   (App info → ⋮ → Allow restricted settings);
+1. it asks Android to make it the home app;
+2. it asks for notification access, for the Hub. With an APK installed from a file, Android 13
+   and later first want "restricted settings" allowed (App info → ⋮ → Allow restricted settings);
+   an install from Google Play does not need that;
 3. optional: usage access, so Active Frames also show apps opened from elsewhere, and contacts,
-   for the search. Both are under Launcher settings.
+   for the search.
+
+The guide can be seen again from Launcher settings → About → "First steps", and everything it
+asks for is in the Launcher settings as well.
 
 Phones with gesture navigation keep the screen edges for "back": the Hub can be pulled in from
 the middle of the left edge, by swiping right on Active Frames, or with the mark in the page
@@ -305,6 +312,7 @@ app/src/main/java/io/github/giannoccarol/mora10/
   hub/        notification listener, store, accounts, list, conversation, replies
   search/     search screen and engine (instant actions)
   settings/   launcher settings and key shortcuts
+  setup/      the first-launch guide
   priv/       everything that needs system rights (Priv, RemoteAnim)
 hiddenapi/    compile-only declarations of the non-SDK classes used by priv/
 rom/          priv-app allowlist, optional default permissions, overlay example

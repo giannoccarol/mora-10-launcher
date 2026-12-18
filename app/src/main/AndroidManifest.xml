@@ -105,6 +105,31 @@
             </intent-filter>
         </activity>
 
+        <!--
+          The first-launch guide, and the icon in the app list that opens it. Installed from a
+          store, a launcher has no other way in until it is the home app. Once the guide is
+          finished the icon opens the settings. The launcher leaves its own package out of its
+          pages, so the icon shows only in other launchers.
+        -->
+        <activity
+            android:name=".setup.SetupActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Setup" />
+
+        <activity-alias
+            android:name=".Start"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".setup.SetupActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".hub.HubService"
             android:exported="true"

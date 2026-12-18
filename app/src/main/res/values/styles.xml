@@ -17,6 +17,16 @@
         <item name="android:windowNoTitle">true</item>
     </style>
 
+    <!-- The first-launch guide: the window starts in the colour the guide is drawn on. -->
+    <color name="setup_base">#F1F3F7</color>
+    <style name="Setup" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/setup_base</item>
+        <item name="android:statusBarColor">@color/setup_base</item>
+        <item name="android:navigationBarColor">@color/setup_base</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+
     <style name="Settings" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">#000000</item>

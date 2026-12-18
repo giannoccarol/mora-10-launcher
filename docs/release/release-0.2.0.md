@@ -63,3 +63,22 @@ Le segnalazioni sono benvenute su GitHub o via email. Grazie per le prove!
 4. Main store listing: [store-listing.md](store-listing.md), then the Italian translation.
 5. Testing → Closed testing → Alpha: countries, testers, upload the AAB (accept Play App
    Signing), release notes above, then "Send for review".
+
+## Submitted on 18 December 2026
+
+- App created in Play Console (app ID 4974324608988708193), package `io.github.giannoccarol.mora10`,
+  English (United States) as default language, free. **Automatic protection turned off** when the
+  app was created: it adds Google's own installer check to the code, and the binary on Play should
+  stay the one built from this repository. It can be turned on later under App integrity.
+- App content: all the answers in [play-console.md](play-console.md). Content rating "For
+  everyone" (IARC). Store settings: Personalization, tag "Launcher" (Avvio applicazioni), contact
+  lorenzo.giannoccaro998@gmail.com, website the GitHub repository.
+- Store listing in en-US and it-IT with the eight framed screenshots of each language, in order,
+  and the feature graphic of each language. AI declaration: assets not labelled (screenshots of
+  the app and artwork drawn by scripts), as for Monetine.
+- Closed testing - Alpha: 178 countries, testers from the Google Group
+  `mora-10-launcher-testers@googlegroups.com` (anyone can join; only managers post and see the
+  members), feedback to the contact email. Release 20000 (0.2.0) with the notes above, signed with
+  the upload key shared with Monetine.
+- Sent for review on 18 December 2026. Opt-in link once approved:
+  https://play.google.com/apps/testing/io.github.giannoccarol.mora10

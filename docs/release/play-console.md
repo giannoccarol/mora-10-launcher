@@ -109,8 +109,9 @@ money, the declaration has to change first.
 ## Closed testing
 
 - **Track:** "Closed testing - Alpha", all countries.
-- **Testers:** a Google Group (testers join it themselves) is easier than an email list when they
-  come from a public post: the group's address goes in the "Testers" tab, and members opt in from
-  the link Play Console shows there (`https://play.google.com/apps/testing/io.github.giannoccarol.mora10`).
+- **Testers:** the Google Group `mora-10-launcher-testers@googlegroups.com`
+  (https://groups.google.com/g/mora-10-launcher-testers, created on 18 December 2026; anyone can
+  join, only managers post and see the members). Members opt in from
+  `https://play.google.com/apps/testing/io.github.giannoccarol.mora10` with the same account.
 - **Feedback:** the same email as the listing.
 - **Release notes:** see [release-0.2.0.md](release-0.2.0.md).

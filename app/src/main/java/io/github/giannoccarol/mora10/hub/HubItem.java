@@ -12,6 +12,11 @@ public final class HubItem {
     public static final int KIND_CALL = 3;
     public static final int KIND_SOCIAL = 4;
 
+    /** Where a row comes from: a notification, the phone's text messages, the call log. */
+    public static final int SRC_NOTIFICATION = 0;
+    public static final int SRC_SMS = 1;
+    public static final int SRC_CALL = 2;
+
     public long id;
     /** Key of the notification behind this row while it is still posted. */
     public String key;
@@ -26,11 +31,37 @@ public final class HubItem {
     /** The notification is still in the status bar. */
     public boolean active;
 
+    public int source;
+    /** Marked by the user: it is kept past the days the Hub keeps and shows under "Flagged". */
+    public boolean flagged;
+    /** Put off until this time, when it comes back as unread; 0 when it was not. */
+    public long later;
+    /** Serial number of the profile (personal, work) whose app posted it. */
+    public long user;
+    /** Android treats this conversation as a priority one. */
+    public boolean important;
+    /** The app's own id for the conversation: it opens the chat when the notification is gone. */
+    public String shortcut;
+    /** What the app said about who wrote: a contact, a "tel:" or a "mailto:" address. */
+    public String person;
+    /** The line some apps put under the title: for mail, usually the account it arrived on. */
+    public String sub;
+    /** File of the sender's picture kept by {@link Faces}, or null. */
+    public String face;
+    /** File of the picture the notification carried, or null. */
+    public String pic;
+
     /** One message of a conversation. */
     public static final class Msg {
         public String sender;
         public String text;
         public long time;
         public boolean outgoing;
+        /** File of the sender's picture, in group conversations. */
+        public String face;
+        /** File of the picture sent with the message. */
+        public String pic;
+        /** Sent from the Hub and not yet shown back by the app. */
+        public boolean pending;
     }
 }

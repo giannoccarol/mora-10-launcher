@@ -5,15 +5,10 @@
 package io.github.giannoccarol.mora10.hub;
 
 import android.app.Notification;
-import android.app.Person;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
-import android.database.sqlite.SQLiteOpenHelper;
-import android.os.Bundle;
-import android.os.Parcelable;
+import android.graphics.drawable.Icon;
 import android.provider.Telephony;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -32,7 +27,8 @@ import java.util.Set;
 
 /**
  * The Hub's memory: every message and notification received, kept after it leaves the status bar,
- * with read state and conversation history. All of it stays in a private database on the device.
+ * with read state and conversation history. All of it stays in a private database on the device
+ * ({@link HubDb}); {@link Notes} reads the notifications, {@link Faces} keeps the pictures.
  *
  * Methods are called on the main thread; database writes go to the worker thread.
  */
@@ -42,23 +38,52 @@ public final class HubStore {
     }
 
     private static final int MAX_ITEMS = 500;
-    private static final String KEY_HIDDEN = "hub_hidden";
+    /** Where the hidden apps were kept before the rules table; read once and moved there. */
+    private static final String KEY_HIDDEN_OLD = "hub_hidden";
 
     private final Context context;
-    private final Db db;
+    private final HubDb db;
+    private final Faces faces;
     private final ArrayList<HubItem> items = new ArrayList<>();
     private final HashMap<String, StatusBarNotification> live = new HashMap<>();
     private final HashMap<String, Notification.Action> replies = new HashMap<>();
     private final ArrayList<Runnable> listeners = new ArrayList<>();
-    private Set<String> hidden;
+    private HashMap<String, HubDb.Rule> rules = new HashMap<>();
+    private Set<String> hidden = new HashSet<>();
     private String smsPackage;
     private String dialerPackage;
 
+    private final Notes.Env env = new Notes.Env() {
+        @Override
+        public boolean hidden(String pkg) {
+            return hidden.contains(pkg);
+        }
+
+        @Override
+        public String smsPackage() {
+            return HubStore.this.smsPackage();
+        }
+
+        @Override
+        public String dialerPackage() {
+            return HubStore.this.dialerPackage();
+        }
+
+        @Override
+        public boolean showSilent() {
+            return Prefs.bool(context, Prefs.HUB_SILENT, false);
+        }
+    };
+
     public HubStore(Context context) {
         this.context = context;
-        db = new Db(context);
-        hidden = new HashSet<>(Prefs.get(context).getStringSet(KEY_HIDDEN, new HashSet<>()));
+        db = new HubDb(context);
+        faces = new Faces(context);
         loadAll();
+    }
+
+    public Faces faces() {
+        return faces;
     }
 
     // ---- reading -------------------------------------------------------------------------
@@ -133,11 +158,8 @@ public final class HubStore {
     }
 
     public void setHidden(String pkg, boolean hide) {
-        HashSet<String> next = new HashSet<>(hidden);
-        if (hide) next.add(pkg);
-        else next.remove(pkg);
-        hidden = next;
-        Prefs.get(context).edit().putStringSet(KEY_HIDDEN, next).apply();
+        rule("p:" + pkg).hidden = hide;
+        saveRule("p:" + pkg);
         if (hide) {
             for (int i = items.size() - 1; i >= 0; i--) {
                 if (items.get(i).pkg.equals(pkg)) removeAt(i);
@@ -146,6 +168,40 @@ public final class HubStore {
             HubService.resync();
         }
         changed();
+    }
+
+    // ---- rules ---------------------------------------------------------------------------
+
+    /** The rule for an app ("p:" and its package) or a conversation ("c:" and its id), made if new. */
+    private HubDb.Rule rule(String key) {
+        HubDb.Rule r = rules.get(key);
+        if (r == null) {
+            r = new HubDb.Rule();
+            rules.put(key, r);
+        }
+        return r;
+    }
+
+    private void saveRule(final String key) {
+        final HubDb.Rule r = rule(key);
+        if (r.plain()) rules.remove(key);
+        final boolean h = r.hidden;
+        final boolean m = r.muted;
+        final boolean p = r.priority;
+        final int kind = r.kind;
+        final int pos = r.pos;
+        HashSet<String> next = new HashSet<>();
+        for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
+            if (e.getKey().startsWith("p:") && e.getValue().hidden) next.add(e.getKey().substring(2));
+        }
+        hidden = next;
+        App.IO.execute(() -> {
+            try {
+                db.saveRule(key, h, m, p, kind, pos);
+            } catch (RuntimeException ignored) {
+                // The rule holds for this session.
+            }
+        });
     }
 
     public StatusBarNotification liveFor(HubItem it) {
@@ -167,27 +223,32 @@ public final class HubStore {
 
     // ---- notifications coming in ---------------------------------------------------------
 
-    private static final class Parsed {
-        String title;
-        String text;
-        String conv;
-        int kind;
-        long time;
-        ArrayList<HubItem.Msg> msgs;
-    }
-
     public void onPosted(StatusBarNotification sbn, NotificationListenerService.RankingMap ranking) {
         if (apply(sbn, ranking, true)) changed();
     }
 
-    public void onRemoved(StatusBarNotification sbn) {
+    /**
+     * A notification left the status bar. The row is read when the user or the app took it away
+     * (touched, cleared, read in the app); one that timed out, was put off or lost its channel
+     * stays as it was.
+     */
+    public void onRemoved(StatusBarNotification sbn, int reason) {
         String key = sbn.getKey();
         live.remove(key);
+        boolean dealtWith = reason == NotificationListenerService.REASON_CLICK
+                || reason == NotificationListenerService.REASON_CANCEL
+                || reason == NotificationListenerService.REASON_CANCEL_ALL
+                || reason == NotificationListenerService.REASON_APP_CANCEL
+                || reason == NotificationListenerService.REASON_APP_CANCEL_ALL
+                || reason == NotificationListenerService.REASON_LISTENER_CANCEL
+                || reason == NotificationListenerService.REASON_LISTENER_CANCEL_ALL
+                || reason == NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED;
         boolean any = false;
         for (HubItem it : items) {
-            if (key.equals(it.key) && (it.active || it.unread)) {
+            if (!key.equals(it.key)) continue;
+            if (it.active || (it.unread && dealtWith)) {
                 it.active = false;
-                it.unread = false;
+                if (dealtWith) it.unread = false;
                 save(it);
                 any = true;
             }
@@ -216,12 +277,14 @@ public final class HubStore {
     }
 
     private boolean apply(StatusBarNotification sbn, NotificationListenerService.RankingMap ranking, boolean fresh) {
-        Parsed p = parse(sbn, ranking);
+        Notes.Parsed p = Notes.parse(context, sbn, ranking, env);
         if (p == null) return false;
         String key = sbn.getKey();
+        String pkg = sbn.getPackageName();
         live.put(key, sbn);
         Notification.Action reply = Replies.findReply(sbn.getNotification());
         if (reply != null) replies.put(replyKey(p.conv, key), reply);
+        if (p.app != null) Accounts.learn(context, pkg, p.app);
 
         HubItem it = null;
         for (HubItem i : items) {
@@ -239,135 +302,99 @@ public final class HubStore {
         boolean isNew = it == null;
         if (isNew) {
             it = new HubItem();
-            it.pkg = sbn.getPackageName();
+            it.pkg = pkg;
             it.conv = p.conv;
             items.add(it);
         }
         boolean differs = !TextUtils.equals(it.text, p.text) || !TextUtils.equals(it.title, p.title);
+        ArrayList<HubItem.Msg> msgs = p.msgs();
         // The newest message of a conversation the user wrote himself is not "unread".
-        boolean lastOutgoing = p.msgs != null && !p.msgs.isEmpty() && p.msgs.get(p.msgs.size() - 1).outgoing;
+        boolean lastOutgoing = !msgs.isEmpty() && msgs.get(msgs.size() - 1).outgoing;
         it.key = key;
         it.kind = p.kind;
         it.title = p.title;
         it.text = p.text;
         it.active = true;
+        it.user = p.user;
+        it.important = p.important;
+        it.shortcut = p.shortcut;
+        it.person = p.person;
+        it.sub = p.sub;
+        String faceFrom = keepFaces(it, p);
         if (isNew || differs) {
             it.time = p.time;
             it.unread = !lastOutgoing && (fresh || isNew);
         }
         if (isNew || differs) Collections.sort(items, (a, b) -> Long.compare(b.time, a.time));
         save(it);
-        if (p.conv != null && p.msgs != null) saveMessages(p.conv, p.msgs);
-        while (items.size() > MAX_ITEMS) removeAt(items.size() - 1);
+        if (p.conv != null && !msgs.isEmpty()) saveMessages(p.conv, msgs);
+        while (items.size() > MAX_ITEMS && trimOldest()) {
+            // One row less.
+        }
+
+        Diag.Entry d = new Diag.Entry();
+        d.pkg = pkg;
+        d.kind = p.kind;
+        d.messagingStyle = p.messagingStyle;
+        d.conv = p.conv == null ? "" : p.shortcut != null ? "shortcut" : "name";
+        d.group = p.group;
+        d.reply = reply != null;
+        d.markRead = Replies.findMarkRead(sbn.getNotification()) != null;
+        d.face = faceFrom;
+        d.picture = p.picture != null || hasPicture(p);
+        d.suggestions = (p.choices == null ? 0 : p.choices.length) + (p.smartReplies == null ? 0 : p.smartReplies.size());
+        d.time = System.currentTimeMillis();
+        Diag.note(context, d);
         return true;
     }
 
-    private Parsed parse(StatusBarNotification sbn, NotificationListenerService.RankingMap ranking) {
-        Notification n = sbn.getNotification();
-        String pkg = sbn.getPackageName();
-        if (n == null || pkg.equals(context.getPackageName()) || hidden.contains(pkg)) return null;
-        if (!sbn.isClearable()) return null;
-        if ((n.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE)) != 0) return null;
-        String cat = n.category;
-        if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_PROGRESS.equals(cat)
-                || Notification.CATEGORY_SERVICE.equals(cat) || Notification.CATEGORY_NAVIGATION.equals(cat)) {
-            return null;
-        }
-        Bundle x = n.extras;
-        if (x == null) return null;
-        if (x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0
-                || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-                || x.containsKey(Notification.EXTRA_MEDIA_SESSION)) {
-            return null;
-        }
-        if (ranking != null) {
-            NotificationListenerService.Ranking r = new NotificationListenerService.Ranking();
-            if (ranking.getRanking(sbn.getKey(), r)) {
-                int imp = r.getImportance();
-                if (imp < android.app.NotificationManager.IMPORTANCE_LOW) return null;
-                if (imp < android.app.NotificationManager.IMPORTANCE_DEFAULT
-                        && !Prefs.bool(context, Prefs.HUB_SILENT, false)) {
-                    return null;
+    private static boolean hasPicture(Notes.Parsed p) {
+        if (p.lines != null) for (Notes.Line l : p.lines) if (l.data != null) return true;
+        return false;
+    }
+
+    /**
+     * Keeps the pictures of who wrote: one for the row (people only: a plain notification shows
+     * its app), and one for each sender of a group. Says where the row's picture came from.
+     */
+    private String keepFaces(HubItem it, Notes.Parsed p) {
+        if (p.kind == HubItem.KIND_NOTIFICATION) return "";
+        String from = "";
+        Icon icon = p.largeIcon;
+        if (icon != null) from = "large";
+        if (p.lines != null && !p.group) {
+            for (int i = p.lines.size() - 1; i >= 0; i--) {
+                Notes.Line l = p.lines.get(i);
+                if (!l.msg.outgoing && l.face != null) {
+                    icon = l.face;
+                    from = "person";
+                    break;
                 }
             }
         }
-
-        CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE);
-        CharSequence big = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
-        CharSequence text = !TextUtils.isEmpty(big) ? big : x.getCharSequence(Notification.EXTRA_TEXT);
-        if (TextUtils.isEmpty(text)) {
-            CharSequence[] lines = x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
-            if (lines != null && lines.length > 0) text = TextUtils.join("\n", lines);
-        }
-        if (TextUtils.isEmpty(title) && TextUtils.isEmpty(text)) return null;
-
-        Parsed p = new Parsed();
-        p.title = title == null ? "" : title.toString();
-        p.text = text == null ? "" : text.toString();
-        p.time = n.when > 0 ? n.when : sbn.getPostTime();
-
-        boolean messagingStyle = "android.app.Notification$MessagingStyle".equals(x.getString(Notification.EXTRA_TEMPLATE));
-        if (Notification.CATEGORY_CALL.equals(cat) || "missed_call".equals(cat) || pkg.equals(dialerPackage())
-                || pkg.equals("com.android.server.telecom")) {
-            p.kind = HubItem.KIND_CALL;
-        } else if (Notification.CATEGORY_EMAIL.equals(cat)) {
-            p.kind = HubItem.KIND_EMAIL;
-        } else if (messagingStyle || Notification.CATEGORY_MESSAGE.equals(cat) || pkg.equals(smsPackage())) {
-            p.kind = HubItem.KIND_MESSAGE;
-        } else if (Notification.CATEGORY_SOCIAL.equals(cat)) {
-            p.kind = HubItem.KIND_SOCIAL;
-        } else {
-            p.kind = HubItem.KIND_NOTIFICATION;
-        }
-
-        if (p.kind == HubItem.KIND_MESSAGE) {
-            CharSequence convTitle = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
-            boolean group = x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) || !TextUtils.isEmpty(convTitle);
-            String name = !TextUtils.isEmpty(convTitle) ? convTitle.toString() : p.title;
-            String shortcut = n.getShortcutId();
-            p.conv = pkg + "|" + (shortcut != null ? "s:" + shortcut : name);
-            p.msgs = readMessages(x.getParcelableArray(Notification.EXTRA_MESSAGES));
-            if (!p.msgs.isEmpty()) {
-                HubItem.Msg last = p.msgs.get(p.msgs.size() - 1);
-                p.text = (group && !last.outgoing && !TextUtils.isEmpty(last.sender) ? last.sender + ": " : "") + last.text;
-                if (last.time > 0) p.time = last.time;
-            } else {
-                HubItem.Msg m = new HubItem.Msg();
-                m.sender = p.title;
-                m.text = p.text;
-                m.time = p.time;
-                p.msgs.add(m);
+        if (p.shortcutInfo != null) from = "shortcut";
+        String key = p.conv != null ? p.conv : it.pkg + "|" + p.title;
+        String name = faces.keep(key, p.shortcutInfo, icon);
+        if (name != null) it.face = name;
+        if (p.group && p.lines != null) {
+            for (Notes.Line l : p.lines) {
+                if (!l.msg.outgoing && l.face != null) {
+                    l.msg.face = faces.keep(p.conv + "|" + l.msg.sender, null, l.face);
+                }
             }
-            p.title = name;
         }
-        return p;
+        return name == null ? "" : from;
     }
 
-    private static ArrayList<HubItem.Msg> readMessages(Parcelable[] bundles) {
-        ArrayList<HubItem.Msg> out = new ArrayList<>();
-        if (bundles == null) return out;
-        for (Parcelable parcel : bundles) {
-            if (!(parcel instanceof Bundle)) continue;
-            Bundle b = (Bundle) parcel;
-            CharSequence text = b.getCharSequence("text");
-            if (TextUtils.isEmpty(text)) continue;
-            HubItem.Msg m = new HubItem.Msg();
-            m.text = text.toString();
-            m.time = b.getLong("time", 0);
-            CharSequence sender = null;
-            try {
-                Parcelable person = b.getParcelable("sender_person");
-                if (person instanceof Person) sender = ((Person) person).getName();
-            } catch (RuntimeException ignored) {
-                // Unknown parcelable from the other app.
+    /** Drops the oldest row that is not flagged; false when there is none to drop. */
+    private boolean trimOldest() {
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (!items.get(i).flagged) {
+                removeAt(i);
+                return true;
             }
-            if (sender == null) sender = b.getCharSequence("sender");
-            // Messaging apps leave the sender empty for the device owner's own messages.
-            m.outgoing = TextUtils.isEmpty(sender);
-            m.sender = sender == null ? "" : sender.toString();
-            out.add(m);
         }
-        return out;
+        return false;
     }
 
     // ---- actions on rows -----------------------------------------------------------------
@@ -419,13 +446,9 @@ public final class HubStore {
     private void removeAt(int index) {
         final HubItem it = items.remove(index);
         replies.remove(replyKey(it.conv, it.key));
-        final String conv = it.conv;
         App.IO.execute(() -> {
             try {
-                // The id is read here: a pending insert of this row has finished by now.
-                SQLiteDatabase w = db.getWritableDatabase();
-                if (it.id > 0) w.delete("items", "id=?", new String[] {String.valueOf(it.id)});
-                if (conv != null) w.delete("messages", "conv=?", new String[] {conv});
+                db.delete(it);
             } catch (RuntimeException ignored) {
                 // Already gone.
             }
@@ -470,6 +493,7 @@ public final class HubStore {
             m.time = System.currentTimeMillis();
             m.outgoing = true;
             m.sender = "";
+            m.pending = true;
             ArrayList<HubItem.Msg> one = new ArrayList<>();
             one.add(m);
             saveMessages(it.conv, one);
@@ -482,21 +506,13 @@ public final class HubStore {
 
     public void loadMessages(final String conv, final MessagesCallback cb) {
         App.IO.execute(() -> {
-            final ArrayList<HubItem.Msg> out = new ArrayList<>();
-            try (Cursor c = db.getReadableDatabase().query("messages",
-                    new String[] {"sender", "body", "time", "outgoing"}, "conv=?", new String[] {conv},
-                    null, null, "time ASC, id ASC")) {
-                while (c.moveToNext()) {
-                    HubItem.Msg m = new HubItem.Msg();
-                    m.sender = c.getString(0);
-                    m.text = c.getString(1);
-                    m.time = c.getLong(2);
-                    m.outgoing = c.getInt(3) != 0;
-                    out.add(m);
-                }
-            } catch (RuntimeException ignored) {
-                // Empty history.
+            List<HubItem.Msg> read;
+            try {
+                read = db.messages(conv);
+            } catch (RuntimeException e) {
+                read = new ArrayList<>();
             }
+            final List<HubItem.Msg> out = read;
             App.MAIN.post(() -> cb.onMessages(out));
         });
     }
@@ -507,48 +523,42 @@ public final class HubStore {
         long keepDays = Prefs.get(context).getInt(Prefs.HUB_KEEP_DAYS, 30);
         long cutoff = System.currentTimeMillis() - keepDays * 24L * 60 * 60 * 1000;
         try {
-            SQLiteDatabase w = db.getWritableDatabase();
-            w.delete("items", "time<?", new String[] {String.valueOf(cutoff)});
-            w.delete("messages", "time<? AND time>0", new String[] {String.valueOf(cutoff)});
-            try (Cursor c = w.query("items",
-                    new String[] {"id", "nkey", "pkg", "kind", "conv", "title", "body", "time", "unread"},
-                    null, null, null, null, "time DESC", String.valueOf(MAX_ITEMS))) {
-                while (c.moveToNext()) {
-                    HubItem it = new HubItem();
-                    it.id = c.getLong(0);
-                    it.key = c.getString(1);
-                    it.pkg = c.getString(2);
-                    it.kind = c.getInt(3);
-                    it.conv = c.getString(4);
-                    it.title = c.getString(5);
-                    it.text = c.getString(6);
-                    it.time = c.getLong(7);
-                    it.unread = c.getInt(8) != 0;
-                    // Whether it is still posted is known only once the listener connects.
-                    it.active = false;
-                    if (!hidden.contains(it.pkg)) items.add(it);
+            rules = db.rules();
+            Set<String> old = Prefs.get(context).getStringSet(KEY_HIDDEN_OLD, null);
+            if (old != null) {
+                for (String pkg : old) {
+                    rule("p:" + pkg).hidden = true;
+                    db.saveRule("p:" + pkg, true, false, false, -1, -1);
                 }
+                Prefs.get(context).edit().remove(KEY_HIDDEN_OLD).apply();
+            }
+            HashSet<String> next = new HashSet<>();
+            for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
+                if (e.getKey().startsWith("p:") && e.getValue().hidden) next.add(e.getKey().substring(2));
+            }
+            hidden = next;
+            for (HubItem it : db.load(cutoff, MAX_ITEMS)) {
+                // Whether it is still posted is known only once the listener connects.
+                it.active = false;
+                if (!hidden.contains(it.pkg)) items.add(it);
             }
         } catch (RuntimeException e) {
             items.clear();
         }
+        App.IO.execute(() -> {
+            try {
+                faces.sweep(db.facesInUse());
+            } catch (RuntimeException ignored) {
+                // The files stay until the next start.
+            }
+        });
     }
 
     private void save(final HubItem it) {
-        final ContentValues v = new ContentValues();
-        v.put("nkey", it.key);
-        v.put("pkg", it.pkg);
-        v.put("kind", it.kind);
-        v.put("conv", it.conv);
-        v.put("title", it.title);
-        v.put("body", it.text);
-        v.put("time", it.time);
-        v.put("unread", it.unread ? 1 : 0);
+        final ContentValues v = HubDb.values(it);
         App.IO.execute(() -> {
             try {
-                SQLiteDatabase w = db.getWritableDatabase();
-                if (it.id > 0) w.update("items", v, "id=?", new String[] {String.valueOf(it.id)});
-                else it.id = w.insert("items", null, v);
+                db.save(it, v);
             } catch (RuntimeException ignored) {
                 // The row stays in memory for this session.
             }
@@ -559,58 +569,49 @@ public final class HubStore {
         final ArrayList<HubItem.Msg> copy = new ArrayList<>(msgs);
         App.IO.execute(() -> {
             try {
-                SQLiteDatabase w = db.getWritableDatabase();
-                for (HubItem.Msg m : copy) {
-                    boolean exists;
-                    if (m.outgoing) {
-                        // The app echoes the reply back with its own timestamp: match on text nearby.
-                        try (Cursor c = w.rawQuery("SELECT 1 FROM messages WHERE conv=? AND outgoing=1 AND body=?"
-                                + " AND ABS(time-?)<300000 LIMIT 1",
-                                new String[] {conv, m.text, String.valueOf(m.time)})) {
-                            exists = c.moveToFirst();
-                        }
-                    } else {
-                        try (Cursor c = w.rawQuery("SELECT 1 FROM messages WHERE conv=? AND outgoing=0 AND body=?"
-                                + " AND time=? LIMIT 1", new String[] {conv, m.text, String.valueOf(m.time)})) {
-                            exists = c.moveToFirst();
-                        }
-                    }
-                    if (exists) continue;
-                    ContentValues v = new ContentValues();
-                    v.put("conv", conv);
-                    v.put("sender", m.sender);
-                    v.put("body", m.text);
-                    v.put("time", m.time);
-                    v.put("outgoing", m.outgoing ? 1 : 0);
-                    w.insert("messages", null, v);
-                }
+                db.saveMessages(conv, copy);
             } catch (RuntimeException ignored) {
                 // History is best effort.
             }
         });
     }
 
-    private static final class Db extends SQLiteOpenHelper {
-        Db(Context c) {
-            super(c, "hub.db", null, 1);
-        }
+    // ---- looking inside ------------------------------------------------------------------
 
-        @Override
-        public void onCreate(SQLiteDatabase d) {
-            d.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, nkey TEXT, pkg TEXT NOT NULL,"
-                    + " kind INTEGER NOT NULL, conv TEXT, title TEXT, body TEXT, time INTEGER NOT NULL,"
-                    + " unread INTEGER NOT NULL)");
-            d.execSQL("CREATE INDEX items_time ON items(time)");
-            d.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, conv TEXT NOT NULL, sender TEXT,"
-                    + " body TEXT, time INTEGER NOT NULL, outgoing INTEGER NOT NULL)");
-            d.execSQL("CREATE INDEX messages_conv ON messages(conv, time)");
+    /**
+     * The Hub as lines of text, for "dumpsys activity service" (tools/hub-check.sh reads it). Called
+     * on the main thread. Titles and texts are written only when asked for: a build that is not a
+     * debug build leaves them out, so that a bug report never carries messages.
+     */
+    public List<String[]> describe(boolean texts) {
+        ArrayList<String[]> out = new ArrayList<>();
+        for (HubItem it : items) {
+            StringBuilder b = new StringBuilder();
+            b.append("kind=").append(it.kind).append(" pkg=").append(it.pkg);
+            if (texts) {
+                b.append(" conv=").append(it.conv == null ? "-" : it.conv.substring(it.conv.indexOf('|') + 1));
+                b.append(" title=[").append(it.title).append("] text=[")
+                        .append(it.text == null ? "" : it.text.replace('\n', ' ')).append(']');
+                if (it.sub != null) b.append(" sub=[").append(it.sub).append(']');
+            } else {
+                b.append(" conv=").append(it.conv == null ? "-" : "yes");
+            }
+            b.append(" unread=").append(it.unread ? 1 : 0).append(" active=").append(it.active ? 1 : 0)
+                    .append(" reply=").append(replyFor(it) != null ? 1 : 0)
+                    .append(" face=").append(it.face != null ? 1 : 0)
+                    .append(" flagged=").append(it.flagged ? 1 : 0);
+            // The line, and the conversation whose messages the caller counts off the main thread.
+            out.add(new String[] {b.toString(), it.conv});
         }
+        return out;
+    }
 
-        @Override
-        public void onUpgrade(SQLiteDatabase d, int oldVersion, int newVersion) {
-            d.execSQL("DROP TABLE IF EXISTS items");
-            d.execSQL("DROP TABLE IF EXISTS messages");
-            onCreate(d);
+    /** Messages kept for a conversation. Blocks; not for the main thread. */
+    public int messageCount(String conv) {
+        try {
+            return db.messageCount(conv);
+        } catch (RuntimeException e) {
+            return -1;
         }
     }
 }

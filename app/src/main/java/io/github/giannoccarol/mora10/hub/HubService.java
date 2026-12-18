@@ -7,10 +7,18 @@ package io.github.giannoccarol.mora10.hub;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 import io.github.giannoccarol.mora10.App;
+
+import java.io.FileDescriptor;
+import java.io.PrintWriter;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Feeds the Hub with the notifications the system shows. Needs "notification access". */
 public final class HubService extends NotificationListenerService {
@@ -85,6 +93,29 @@ public final class HubService extends NotificationListenerService {
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rankingMap, int reason) {
-        App.get().hub().onRemoved(sbn);
+        App.get().hub().onRemoved(sbn, reason);
+    }
+
+    /**
+     * "dumpsys activity service" on this service prints the Hub, one row a line: tools/hub-check.sh
+     * compares it with what it expects. Only a debug build prints titles and texts; any other
+     * prints what kind of rows there are and nothing of what they say.
+     */
+    @Override
+    protected void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
+        final boolean texts = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        final HubStore store = App.get().hub();
+        try {
+            // The system asks on the main thread, where the Hub lives.
+            List<String[]> rows = store.describe(texts);
+            // What was being written is written before the messages are counted.
+            App.IO.submit(() -> { }).get(3, TimeUnit.SECONDS);
+            pw.println("Hub: " + rows.size() + " rows, connected=" + connected());
+            for (String[] row : rows) {
+                pw.println(row[1] == null ? row[0] : row[0] + " msgs=" + store.messageCount(row[1]));
+            }
+        } catch (InterruptedException | ExecutionException | TimeoutException | RuntimeException e) {
+            pw.println("Hub: not available (" + e + ")");
+        }
     }
 }

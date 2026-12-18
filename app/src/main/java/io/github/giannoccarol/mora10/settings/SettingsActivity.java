@@ -20,6 +20,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -44,6 +45,7 @@ import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.hub.Accounts;
+import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubService;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.priv.Priv;
@@ -981,6 +983,41 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_sum), null,
                 () -> Sheet.confirm(c, getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_confirm),
                         getString(R.string.delete), true, () -> store.deleteAll(store.items())));
+        row(getString(R.string.set_hub_diag), getString(R.string.set_hub_diag_sum), null, this::showHubDiagnostics);
+    }
+
+    /** What the Hub made of each app's latest notification; see {@link Diag}. */
+    private void showHubDiagnostics() {
+        Sheet s = new Sheet(this, getString(R.string.set_hub_diag));
+        s.note(getString(R.string.diag_note));
+        java.util.List<Diag.Entry> all = Diag.all(this);
+        if (all.isEmpty()) s.note(getString(R.string.diag_empty));
+        int[] kinds = {R.string.diag_kind_0, R.string.diag_kind_1, R.string.diag_kind_2, R.string.diag_kind_3,
+                R.string.diag_kind_4};
+        for (final Diag.Entry e : all) {
+            String kind = getString(kinds[Math.max(0, Math.min(kinds.length - 1, e.kind))]);
+            ArrayList<String> said = new ArrayList<>();
+            if ("shortcut".equals(e.conv)) said.add(getString(R.string.diag_conv_shortcut));
+            else if ("name".equals(e.conv)) said.add(getString(R.string.diag_conv_name));
+            if (e.group) said.add(getString(R.string.diag_group));
+            said.add(getString(e.reply ? R.string.diag_reply_yes : R.string.diag_reply_no));
+            if (e.markRead) said.add(getString(R.string.diag_read_yes));
+            if (e.kind != 0) {
+                said.add(getString("shortcut".equals(e.face) ? R.string.diag_face_shortcut
+                        : "person".equals(e.face) ? R.string.diag_face_person
+                        : "large".equals(e.face) ? R.string.diag_face_large : R.string.diag_face_none));
+            }
+            if (e.picture) said.add(getString(R.string.diag_pictures));
+            if (e.suggestions > 0) said.add(getString(R.string.diag_suggests));
+            s.choice(null, Accounts.icon(this, e.pkg), Accounts.label(this, e.pkg),
+                    kind + " · " + getString(R.string.diag_count, e.count), false,
+                    () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, e.pkg)));
+            // The particulars run over more than one line: they go under the row, as a note.
+            String words = TextUtils.join(", ", said);
+            s.note(words.substring(0, 1).toUpperCase(java.util.Locale.getDefault()) + words.substring(1) + ".");
+        }
+        s.show();
     }
 
     private void chooseHubHidden() {

@@ -14,5 +14,10 @@
                 <action android:name="demo.msg.READ" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".Shapes" android:exported="true">
+            <intent-filter>
+                <action android:name="demo.msg.SHAPE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

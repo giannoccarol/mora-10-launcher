@@ -101,6 +101,32 @@ Nothing changes place, appears or leaves without moving, and it all moves the sa
 - The emulator has no graphics card and no vibrator: it shows that things move in the right order,
   not how smooth they are or how they feel. Say so when reporting.
 
+## The Hub is checked by a script
+
+`tools/hub-check.sh` installs the debug launcher and the two demo apps on the emulator, has them
+post one notification of each shape real apps use (a chat, a group with pictures of its senders, a
+letter with its account and actions, a missed call, a picture, a notice, things that must be left
+out, one that times out, one that its app takes away) and compares what the Hub then holds with
+`tools/hub-check.expected`. Run it on the Android 11 profile and on an Android 16 one after any
+change to how notifications are read or kept (`hub/Notes.java`, `HubStore.java`, `HubDb.java`):
+
+```bash
+./gradlew :app:assembleDebug :demoapp:assembleChatDebug :demoapp:assembleMailDebug
+tools/hub-check.sh                                   # square Android 11 profile
+MORA_AVD=moraplaysq MORA_PORT=5684 tools/hub-check.sh
+```
+
+A new shape goes in `demoapp/src/main/java/demo/msg/Shapes.java` and in the script; `tools/hub-check.sh
+write` then writes the expected file again, to be read before it is committed. The Hub is read with
+`dumpsys activity service` on its listener, which prints rows with their text only in a debug build.
+
+The database has a version (`HubDb`): a change to its tables is a new step in `onUpgrade`, never a
+drop. Try it by installing the new build over the last release with a Hub that has entries in it.
+
+How the Hub gets on with real apps (WhatsApp, Telegram, Gmail) cannot be seen on an emulator: the
+Diagnostics page under the Hub's settings says, app by app and without any message text, what the
+Hub understood.
+
 ## Build
 
 ```bash

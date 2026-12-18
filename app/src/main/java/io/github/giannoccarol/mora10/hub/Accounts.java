@@ -122,6 +122,27 @@ public final class Accounts {
         return out;
     }
 
+    /**
+     * Name and icon of an app taken from its notification. A launcher installed from a store does
+     * not see every package: an app without an icon of its own would show as its package name.
+     */
+    static void learn(final Context c, final String pkg, final ApplicationInfo info) {
+        if (LABELS.containsKey(pkg) || App.get().apps().forPackage(pkg) != null) return;
+        try {
+            LABELS.put(pkg, String.valueOf(c.getPackageManager().getApplicationLabel(info)));
+        } catch (RuntimeException e) {
+            return;
+        }
+        App.IO.execute(() -> {
+            try {
+                final Bitmap b = AppModel.render(info.loadIcon(c.getPackageManager()), AppModel.iconSize());
+                App.MAIN.post(() -> ICONS.put(pkg, b));
+            } catch (RuntimeException ignored) {
+                // The bell stands in for it.
+            }
+        });
+    }
+
     public static String label(Context c, String pkg) {
         AppInfo app = App.get().apps().forPackage(pkg);
         if (app != null) return app.label;

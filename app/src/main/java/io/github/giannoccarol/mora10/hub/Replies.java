@@ -4,11 +4,13 @@
  */
 package io.github.giannoccarol.mora10.hub;
 
+import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 
 /**
@@ -74,17 +76,34 @@ public final class Replies {
         RemoteInput.addResultsToIntent(inputs, fill, results);
         RemoteInput.setResultsSource(fill, RemoteInput.SOURCE_FREE_FORM_INPUT);
         try {
-            action.actionIntent.send(c, 0, fill);
+            action.actionIntent.send(c, 0, fill, null, null, null, sendOptions());
             return true;
         } catch (PendingIntent.CanceledException e) {
             return false;
         }
     }
 
+    /**
+     * From Android 14 an app that sends another app's intent must say that the activity it opens
+     * may come to the front: the Hub is on screen when it opens a message, so it does. The call is
+     * made by name because the ROM build compiles against the Android 11 SDK.
+     */
+    private static Bundle sendOptions() {
+        if (Build.VERSION.SDK_INT < 34) return null;
+        try {
+            ActivityOptions o = ActivityOptions.makeBasic();
+            // ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            ActivityOptions.class.getMethod("setPendingIntentBackgroundActivityStartMode", int.class).invoke(o, 1);
+            return o.toBundle();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
     public static boolean fire(Context c, PendingIntent pi) {
         if (pi == null) return false;
         try {
-            pi.send(c, 0, null);
+            pi.send(c, 0, null, null, null, null, sendOptions());
             return true;
         } catch (PendingIntent.CanceledException e) {
             return false;

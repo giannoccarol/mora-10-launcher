@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  The Google Play build. It is an ordinary app, so it does not ask for the permissions that only
+  a ROM can grant, and it sees the apps it needs through the <queries> of the main manifest
+  instead of asking to see every package. Back: see app/src/debug/AndroidManifest.xml.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" tools:node="remove" />
+    <uses-permission android:name="android.permission.REMOVE_TASKS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_FRAME_BUFFER" tools:node="remove" />
+    <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" tools:node="remove" />
+
+    <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false" />
+</manifest>

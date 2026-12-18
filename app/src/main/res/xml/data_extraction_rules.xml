@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: as backup_rules.xml. A direct transfer to a new phone keeps everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="hub.db" />
+        <exclude domain="database" path="hub.db-journal" />
+        <exclude domain="database" path="hub.db-wal" />
+        <exclude domain="database" path="hub.db-shm" />
+    </cloud-backup>
+</data-extraction-rules>

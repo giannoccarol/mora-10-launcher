@@ -191,6 +191,8 @@
     <string name="set_direct_call_sum">Le azioni \"Chiama\" avviano la chiamata invece di aprire il tastierino</string>
     <string name="about_text">Un launcher non ufficiale nello stile di BlackBerry 10. Non affiliato, approvato o collegato a BlackBerry Limited.</string>
     <string name="about_source">Codice sorgente</string>
+    <string name="about_privacy">Informativa sulla privacy</string>
+    <string name="about_privacy_sum">Il launcher non invia nulla: tutto resta sul telefono</string>
     <string name="about_licences">Licenze</string>
     <string name="about_licences_text">Mora 10 Launcher: Apache License 2.0.\nCarattere Source Sans 3 di Adobe: SIL Open Font License 1.1.</string>
 </resources>

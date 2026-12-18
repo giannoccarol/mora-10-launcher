@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android's own backup keeps the home layout and the settings, never the Hub: its database holds
+  the text of other apps' notifications. Android 11 and earlier read this file; later versions
+  read data_extraction_rules.xml.
+-->
+<full-backup-content>
+    <exclude domain="database" path="hub.db" />
+    <exclude domain="database" path="hub.db-journal" />
+    <exclude domain="database" path="hub.db-wal" />
+    <exclude domain="database" path="hub.db-shm" />
+</full-backup-content>

@@ -2,16 +2,25 @@ plugins {
     id "com.android.application"
 }
 
+// The upload key for Google Play: keystore.properties in the root of the project (storeFile,
+// storePassword, keyAlias, keyPassword). It is never committed; without it the release is unsigned.
+def keystoreProperties = new Properties()
+def keystoreFile = rootProject.file("keystore.properties")
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace "io.github.giannoccarol.mora10"
-    compileSdk 30
+    compileSdk 36
 
     defaultConfig {
         applicationId "io.github.giannoccarol.mora10"
         minSdk 30
-        targetSdk 30
-        versionCode 1
-        versionName "0.1.0"
+        targetSdk 36
+        // major * 1000000 + minor * 10000 + patch * 100
+        versionCode 20000
+        versionName "0.2.0"
     }
 
     compileOptions {
@@ -19,9 +28,23 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
+    signingConfigs {
+        if (!keystoreProperties.isEmpty()) {
+            release {
+                storeFile rootProject.file(keystoreProperties["storeFile"])
+                storePassword keystoreProperties["storePassword"]
+                keyAlias keystoreProperties["keyAlias"]
+                keyPassword keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
+        // The Google Play build (bundleRelease): an ordinary app, without the permissions that only
+        // a ROM can grant; see app/src/release/AndroidManifest.xml.
         release {
             minifyEnabled false
+            signingConfig signingConfigs.findByName("release")
         }
         // The launcher without its notification listener; see app/src/preview/AndroidManifest.xml.
         preview {

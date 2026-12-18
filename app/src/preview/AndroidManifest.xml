@@ -17,7 +17,9 @@
     <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" tools:node="remove" />
     <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" tools:node="remove" />
 
-    <application>
+    <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false">
         <service android:name="io.github.giannoccarol.mora10.hub.HubService" tools:node="remove" />
     </application>
 </manifest>

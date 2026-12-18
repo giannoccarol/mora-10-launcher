@@ -25,6 +25,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Bars;
 import io.github.giannoccarol.mora10.Dock;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Prefs;
@@ -65,10 +66,6 @@ public final class SettingsActivity extends Activity {
     /** Builds the screen's frame in the current look (light or dark). */
     private void setUp() {
         look = Look.get(this);
-        getWindow().setStatusBarColor(look.base);
-        getWindow().setNavigationBarColor(look.base);
-        getWindow().getDecorView().setSystemUiVisibility(look.dark ? 0
-                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setBackgroundColor(look.base);
@@ -85,7 +82,8 @@ public final class SettingsActivity extends Activity {
         list.setPadding(0, 0, 0, Ui.u(20));
         scroll.addView(list);
         column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(column);
+        setContentView(Bars.wrap(this, column));
+        Bars.set(this, look.base, !look.dark);
     }
 
     @Override
@@ -363,7 +361,15 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.app_name), getString(R.string.about_text), version, null);
         row(getString(R.string.about_source), "github.com/giannoccarol/mora-10-launcher", null,
                 () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/giannoccarol/mora-10-launcher"))));
+        row(getString(R.string.about_privacy), getString(R.string.about_privacy_sum), null,
+                () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl()))));
         row(getString(R.string.about_licences), getString(R.string.about_licences_text), null, null);
+    }
+
+    /** The privacy policy on the project's site, in Italian when the phone is. */
+    private String privacyUrl() {
+        boolean it = "it".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+        return "https://giannoccarol.github.io/mora-10-launcher/" + (it ? "it/" : "") + "privacy";
     }
 
     private void chooseNumber(int title, final int min, int max, final String key, final boolean auto) {

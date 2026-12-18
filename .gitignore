@@ -7,3 +7,6 @@ local/
 *.apk
 *.keystore
 *.pk8
+keystore.properties
+*.jks
+*.aab

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  Every Gradle build targets Android 16. There an app gets Back through OnBackInvokedCallback
+  unless it says otherwise; the launcher still handles Back in onBackPressed and in its key
+  events, so it says otherwise. The ROM build (Android.bp) targets Android 11 and does not read
+  this file.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false" />
+</manifest>

@@ -191,6 +191,8 @@
     <string name="set_direct_call_sum">\"Call\" actions start the call instead of opening the dialler</string>
     <string name="about_text">An unofficial launcher in the style of BlackBerry 10. Not affiliated with, endorsed by or connected to BlackBerry Limited.</string>
     <string name="about_source">Source code</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy_sum">The launcher sends nothing anywhere: everything stays on the phone</string>
     <string name="about_licences">Licences</string>
     <string name="about_licences_text">Mora 10 Launcher: Apache License 2.0.\nSource Sans 3 typeface by Adobe: SIL Open Font License 1.1.</string>
 </resources>

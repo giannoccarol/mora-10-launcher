@@ -1,0 +1,33 @@
+// Store screenshots only: two small apps, "Chat" and "Mail", that post invented messages for the
+// Hub (see tools/store/). Same code as testapp, with an icon each, a mail style and back-dated
+// times. Not part of the launcher or of the ROM build.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "demo.msg"
+    compileSdk 30
+
+    defaultConfig {
+        minSdk 30
+        targetSdk 30
+        versionCode 1
+        versionName "1"
+    }
+
+    flavorDimensions = ["kind"]
+    productFlavors {
+        chat { dimension "kind"; applicationId "demo.msg.chat" }
+        mail { dimension "kind"; applicationId "demo.msg.mail" }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+    }
+}

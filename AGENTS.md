@@ -80,6 +80,32 @@ margins) is worked out from the size of the view, never from a device name.
 where Play Protect refuses a sideloaded app that reads notifications. `Android.bp` builds the
 privileged variant inside a ROM tree (see `docs/rom-integration.md`).
 
+## Google Play
+
+The Gradle `release` build is the Google Play app: target SDK 36, no `QUERY_ALL_PACKAGES` and none
+of the ROM-only permissions (`app/src/release/AndroidManifest.xml`), signed with the upload key in
+`keystore.properties`. `docs/release/` has the listing, the Play Console answers, the release
+notes and how the screenshots are made; the privacy policy is `docs/privacy.md`, published by
+GitHub Pages. Raise `versionCode` for every upload (major * 1000000 + minor * 10000 + patch * 100).
+
+The same Java sources build the ROM app with `Android.bp`, against the **Android 11 SDK**. Gradle
+compiles against SDK 36 and does not notice an API that Android 11 lacks, so after touching the
+code check it the way the ROM will:
+
+```bash
+javac -nowarn --release 8 -d /tmp/mora-api30 \
+  -cp ~/Android/Sdk/platforms/android-30/android.jar:app/build/intermediates/compile_and_runtime_r_class_jar/debug/processDebugResources/R.jar \
+  $(find hiddenapi/src/main/java app/src/main/java -name "*.java")
+```
+
+Newer APIs are reached by reflection (see `hub/Replies.java`), and manifest attributes that the
+Android 11 SDK does not know go in the Gradle-only manifests under `app/src/{debug,release,preview}/`.
+
+Android 15 and later lay the window out under the system bars and leave the keyboard to the app:
+`Bars` wraps the home and the settings so they look as on Android 11. Check the bar strips, the
+search above the on-screen keyboard and Back on the Android 16 emulator (`moraplay`, see
+`docs/release/README.md`) as well as on the square Android 11 one.
+
 ## Commits
 
 - Messages in English, saying what changed and why.

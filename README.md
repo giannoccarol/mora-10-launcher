@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-0C9FE0">
-  <img alt="Android 11" src="https://img.shields.io/badge/Android-11%20(API%2030)-2A2F3D">
+  <img alt="Android 11 and later" src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-2A2F3D">
   <img alt="APK about 1 MB" src="https://img.shields.io/badge/APK-about%201%20MB-2A2F3D">
   <img alt="No Google services needed" src="https://img.shields.io/badge/Google%20services-not%20needed-2A2F3D">
 </p>
@@ -181,7 +181,13 @@ works in two ways and decides by the permissions it actually holds.
 
 ## Status
 
-Version 0.1.0. Verified on the Android 11 emulator (AOSP image `RSR1.210722.013.A2`, 720×720 at
+Version 0.2.0, the first build for Google Play (closed test). It targets Android 16 and was
+checked on the Android 16 emulator with Google apps, on a tall screen with gesture navigation and
+on a square one with only a physical keyboard: layout under the system bars, search above the
+on-screen keyboard, Back, the Hub with replies and "Open in app". See
+[docs/release/](docs/release/README.md).
+
+Version 0.1.0 was verified on the Android 11 emulator (AOSP image `RSR1.210722.013.A2`, 720×720 at
 240 dpi, hardware keyboard and D-pad), in both modes:
 
 - pages, folders by drag, edit mode, the configurable corner shortcuts
@@ -205,7 +211,6 @@ Not done or not verified yet:
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
 - Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
   "Remove from folder" in the menu). No widgets, no app shortcuts, no work-profile apps.
-- The settings screen is always dark; only the Hub follows the system theme.
 - **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with
   Android 17 a swipe home from an app landed on the first page of apps instead of Active Frames:
   the system had already brought the launcher in front when the Home intent arrived. That order
@@ -213,10 +218,12 @@ Not done or not verified yet:
   emulator image does not run with the software renderer used here, so the phone itself is the
   check that is missing.
 - Built for Android 11 (API 30), the ROM's version; newer versions run it as an ordinary app.
+  On Android 14 and later, closing a frame cannot stop another app's background processes any
+  more: the frame is forgotten, the app keeps running.
 
 ## Build and try
 
-Requirements: JDK 17 and the Android SDK with platform 30 and build-tools. Create
+Requirements: JDK 17 and the Android SDK with platform 36 and build-tools. Create
 `local.properties` with `sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME`.
 
 ```bash
@@ -245,7 +252,11 @@ tools/emu.sh adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `testapp/` is a small chat simulator for exercising the Hub: it posts conversation notifications
-with a reply action and records the replies it receives.
+with a reply action and records the replies it receives. `demoapp/` is the same idea dressed up
+for the store screenshots.
+
+The Google Play build is `./gradlew :app:bundleRelease`; [docs/release/](docs/release/README.md)
+explains the upload key and everything else Play needs.
 
 ### On a phone, as a normal app
 
@@ -298,6 +309,9 @@ app/src/main/java/io/github/giannoccarol/mora10/
 hiddenapi/    compile-only declarations of the non-SDK classes used by priv/
 rom/          priv-app allowlist, optional default permissions, overlay example
 testapp/      chat simulator for development
+demoapp/      "Chat" and "Mail" demo apps for the store screenshots
+tools/        emulator script (emu.sh), strings, store screenshots and artwork (store/)
+docs/release/ Google Play listing, answers, artwork; docs/privacy.md is the privacy policy
 tools/        emulator helper, test-key signing, string table (English and Italian)
 docs/         ROM integration guide, icon, screenshots
 Android.bp    ROM build

@@ -1,0 +1,64 @@
+# Google Play release kit
+
+Everything needed to publish Mora 10 Launcher on Google Play. English is the main language of
+the listing; Italian is the translation.
+
+| File | What it is |
+|---|---|
+| [store-listing.md](store-listing.md) | Name, short and full description (en-US, it-IT), category, graphics and screenshot captions |
+| [play-console.md](play-console.md) | Answers for Data safety, content rating, target audience, ads, app access, permissions and closed testing |
+| [release-0.2.0.md](release-0.2.0.md) | What the first Play build changes, how it was checked, release notes, steps |
+| [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
+| [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
+| [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |
+
+## Privacy policy
+
+GitHub Pages builds `docs/` of `main` (Jekyll, the default theme). `docs/privacy.md` and
+`docs/it/privacy.md` carry a `permalink`, so the addresses are:
+
+- https://giannoccarol.github.io/mora-10-launcher/privacy (Play Console and the app, in English)
+- https://giannoccarol.github.io/mora-10-launcher/it/privacy (the app, when the phone is in Italian)
+
+## Upload key
+
+The release is signed with an upload key kept outside the repository; Google re-signs the APKs
+for users with the app signing key (Play App Signing). `app/build.gradle` reads
+`keystore.properties` in the root of the project, which git ignores:
+
+```properties
+storeFile=/home/<you>/keys/<upload-key>.jks
+storePassword=…
+keyAlias=upload
+keyPassword=…
+```
+
+Without the file `bundleRelease` still runs, but the AAB is unsigned and Play refuses it.
+
+## Screenshots
+
+The raw screens come from the Android 16 emulator image with Google apps, so the icons are the
+current ones and not the AOSP set. `demoapp/` provides the "Chat" and "Mail" apps that post the
+invented messages; every name and number is invented. The two profiles are made once:
+
+```bash
+export ANDROID_HOME=~/Android/Sdk IMG="system-images;android-36;google_apis;x86_64"
+MORA_AVD=moraplay MORA_W=1080 MORA_H=1920 MORA_DPI=420 MORA_PORT=5682 MORA_KEYS=no MORA_IMAGE=$IMG tools/emu.sh create
+MORA_AVD=moraplaysq MORA_W=720 MORA_H=720 MORA_DPI=240 MORA_PORT=5684 MORA_KEYS=yes MORA_IMAGE=$IMG tools/emu.sh create
+```
+
+1080×1920 because Play refuses a phone screenshot whose long side is more than twice the short
+one. After the first boot of each, `tools/store/scene.sh contacts` adds the invented contacts
+(name the profile with `MORA_AVD` and `MORA_PORT` as for `tools/emu.sh`), and on the square one
+`tools/store/scene.sh classic` removes the navigation bar and the on-screen keyboard, as on the
+Classic. Then, with the debug launcher and the demo apps built
+(`./gradlew :app:assembleDebug :demoapp:assembleChatDebug :demoapp:assembleMailDebug`),
+`tools/store/shoot.sh` takes the whole series (its header has the square variant), and:
+
+```bash
+python3 tools/store/frame_all.py
+```
+
+```bash
+python3 tools/store/make_graphics.py
+```

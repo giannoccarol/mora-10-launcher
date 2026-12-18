@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="@string/label" android:icon="@mipmap/ic">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".Poster" android:exported="true">
+            <intent-filter>
+                <action android:name="demo.msg.POST" />
+                <action android:name="demo.msg.REPLY" />
+                <action android:name="demo.msg.READ" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

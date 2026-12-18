@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <set name="hidden_apps">
+        <string>com.android.stk/.StkMain</string>
+    </set>
+</map>

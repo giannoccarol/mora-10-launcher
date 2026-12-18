@@ -1,0 +1,67 @@
+---
+title: Privacy policy
+permalink: /privacy
+---
+
+# Mora 10 Launcher: privacy policy
+
+Last updated: 18 December 2026 · [Italiano](it/privacy)
+
+Mora 10 Launcher ("the launcher") is a home screen app for Android. It is made by Lorenzo
+Giannoccaro as an independent, non-commercial and open-source project; the source code is at
+[github.com/giannoccarol/mora-10-launcher](https://github.com/giannoccarol/mora-10-launcher).
+
+## In short
+
+The launcher does not collect personal data. It does not have the Internet permission, so it
+cannot send anything off your phone. There are no accounts, ads, analytics, crash reports or
+trackers. What it reads stays on your phone, in the launcher's private storage, and is deleted
+when you uninstall it.
+
+## What the launcher reads on your phone, and why
+
+- **Your apps.** The names and icons of the apps that can be opened, to show them on the home
+  screen and in search.
+- **Notifications, only if you turn on notification access.** The Hub lists your messages and
+  notifications in one place. It keeps a copy of each entry (app, sender, title, text and time) in
+  the launcher's private database for the time you choose in the settings, 30 days unless you
+  change it. "Clear the Hub" in the settings deletes it at any time. When you answer from the Hub,
+  the launcher hands your text to the app that posted the notification, through the reply button
+  that app provides; that app sends it, under its own privacy policy.
+- **Contacts, only if you allow it.** To find people in search and to use them in actions such
+  as "call" or "text". Contacts are read while you search; the launcher does not keep a copy.
+- **Phone, only if you allow it.** To start a call you asked for with a "call" action, when
+  "Call directly" is on. Otherwise the dialler opens with the number filled in.
+- **Usage access, only if you grant it.** To show in Active Frames the apps you opened from
+  outside the launcher. It is read on the phone and not stored.
+- **Your layout and settings**, kept in the launcher's private storage.
+
+## What leaves your phone
+
+Nothing, through the launcher. Three things are worth knowing:
+
+- **Android backup.** If backup to your Google account is on, Android may include the
+  launcher's layout and settings in it. The Hub's database is excluded. The backup is run by
+  Android and Google under your account; the developer never receives it.
+- **Links and actions.** A web search, a link to this page or to the source code opens in your
+  browser, and actions such as calling or texting open the app that does it. What happens there
+  is up to those apps.
+- **Replies from the Hub** are sent by the messaging app that receives them, as described above.
+
+## Your choices
+
+You can turn off notification access, usage access, contacts and phone at any time in Android's
+settings, clear the Hub from the launcher's settings, or uninstall the launcher, which deletes
+everything it stored.
+
+## Children
+
+The launcher is not directed at children under 13.
+
+## Changes
+
+If this policy changes, the new version is published on this page with a new date.
+
+## Contact
+
+Lorenzo Giannoccaro, [lorenzo.giannoccaro998@gmail.com](mailto:lorenzo.giannoccaro998@gmail.com)

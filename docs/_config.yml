@@ -1,0 +1,7 @@
+# GitHub Pages for this repository, built from docs/ on main. It exists for the privacy policy
+# that Google Play links to: https://giannoccarol.github.io/mora-10-launcher/privacy
+title: Mora 10 Launcher
+description: An unofficial home screen for Android in the style of BlackBerry 10
+include: []
+exclude:
+  - release/screenshots/raw

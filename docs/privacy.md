@@ -43,6 +43,9 @@ when you uninstall it.
   "Call directly" is on. Otherwise the dialler opens with the number filled in.
 - **Usage access, only if you grant it.** To show in Active Frames the apps you opened from
   outside the launcher. It is read on the phone and not stored.
+- **What you choose in the search.** To put first what you usually open, the search remembers
+  which results you chose, for which letters, and your last few searches. It is kept in the
+  launcher's private storage; you can empty it or turn it off in the settings.
 - **Your layout and settings**, kept in the launcher's private storage.
 
 ## What leaves your phone
@@ -52,8 +55,8 @@ Nothing, through the launcher. Three things are worth knowing:
 - **Android backup.** If backup to your Google account is on, Android may include the
   launcher's layout and settings in it. The Hub's database is excluded. The backup is run by
   Android and Google under your account; the developer never receives it.
-- **Links and actions.** A web search, a link to this page or to the source code opens in your
-  browser, and actions such as calling or texting open the app that does it. What happens there
+- **Links and actions.** A web search (with the search engine you chose, or a keyword such as
+  "w" for Wikipedia), a link to this page or to the source code opens in your browser, and actions such as calling or texting open the app that does it. What happens there
   is up to those apps.
 - **Replies from the Hub** are sent by the messaging app that receives them, as described above.
 

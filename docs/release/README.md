@@ -11,6 +11,7 @@ the listing; Italian is the translation.
 | [release-0.2.1.md](release-0.2.1.md) | The icon in the app list and the first-launch guide |
 | [release-0.3.0.md](release-0.3.0.md) | Settings, panels, empty pages, motion and touch feedback |
 | [release-0.4.0.md](release-0.4.0.md) | The Hub grown up: sorting, richer messages, people, accounts, the agenda |
+| [release-0.5.0.md](release-0.5.0.md) | The search: order by use, answers, verbs, commands, keywords |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

@@ -133,22 +133,44 @@ fill the screen (a setting turns this off).
   <img src="docs/screenshots/folder.png" width="270" alt="An open folder">
 </p>
 
-Typing on the home starts a search over apps, contacts, system settings and Hub entries. On a
-phone without a keyboard, hold a finger on the page indicator. Either way the marks of the
-indicator turn into the search bar, which stays at the bottom, above the on-screen keyboard when
-there is one. Nothing is drawn behind the search: the home stays in view, and what is found
-floats over it as cards, one for each kind of result, with the best match lowest, right above
-the bar. Some lines become instant actions:
+Typing on the home starts a search over apps and the shortcuts they publish, contacts, every
+message the Hub keeps, appointments, the system's settings and the launcher's own. On a phone
+without a keyboard, hold a finger on the page indicator. Either way the marks of the indicator
+turn into the search bar, which stays at the bottom, above the on-screen keyboard when there is
+one. Nothing is drawn behind the search: the home stays in view, and what is found floats over it
+as cards, one for each kind of result, with the best match lowest, right above the bar.
+
+- **The best answer first.** A name that begins with what was typed comes before one that only
+  holds it; one slip of the finger is forgiven ("calndar"). What you usually choose for those
+  letters moves ahead: the search remembers it on the phone, and forgets it when told to.
+- **Before you type** it shows the apps you open most from the search and your last searches.
+- **Narrow it** with the keys under the cards (apps, people, messages, settings, web) or with Tab.
+- **More than open.** Hold a result, or press Menu, for what else it can do: call or text a
+  contact, an app's info. Shift+Enter does the first of them.
+- **Answers worked out on the phone**, with no network: sums and percentages (`80 + 15%`),
+  measures (`12 km in mi`, `70 f in c`), days to a date (`days until 25 dec`), the time elsewhere
+  (`time in tokyo`). Enter copies the answer.
+- **`?`** (or `help`) lists everything the search can do, with an example of each to type.
+
+Some lines are things to do:
 
 | Type | Does |
 |---|---|
 | `call anna` or a phone number | calls, or opens the dialler |
 | `text marco running late` | new message to Marco with that text |
+| `reply anna on my way` | answers Anna's conversation through the Hub |
 | `email giulia` | new mail |
+| `event dinner tomorrow 20:00` | new appointment, with its day and hour |
 | `timer 5` · `alarm 7:30` | sets them |
-| `map trieste` · `note buy milk` · `web …` | map, note, web search |
+| `map trieste` · `note buy milk` · `play miles davis` | map, note, music in your player |
+| `translate …` · `define …` · `share …` · `copy …` | what they say, with the words |
+| `torch` · `volume` · `internet` | the light, and the system's panels |
+| `w rome` · `yt …` · `maps …` · `play …` · `gh …` | a keyword sends the words to a site; add your own |
+| `web …`, or anything else | the web search you chose in the settings |
 
-The Italian verbs work too: `chiama`, `messaggio`, `sveglia`, `mappa`, `nota`, `cerca`.
+The Italian verbs work too: `chiama`, `scrivi`, `rispondi`, `evento`, `sveglia`, `mappa`, `nota`,
+`suona`, `traduci`, `copia`, `torcia`, `cerca`. The launcher has no network permission: a web
+search or a keyword opens an address in your browser.
 
 ### Look
 
@@ -182,6 +204,7 @@ Everything can be reached with the D-pad focus; Enter (the trackpad click) opens
 | Active Frames | Enter: resume · Del: close |
 | Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
 | Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
+| Search | Enter: the first result · Shift+Enter: the other thing it can do · Tab: next kind of result · Menu: more to do with it · Up: the results |
 
 Every letter can be bound to an app, a launcher action or a number to dial. The defaults: M Hub,
 S search, F frames, P phone, T text messages, C compose, A contacts, B browser, L calendar,
@@ -250,6 +273,9 @@ Not done or not verified yet:
   has only test apps that post notifications of the same shapes. Settings → Hub → Diagnostics
   says, app by app and without any message text, what the Hub understood.
 - **The pinch on the Hub's list** could not be tried on the emulator, which has one finger.
+- **The search has no network.** It works out sums, measures and dates itself, but it has no
+  weather, no currency rates and no suggestions from the web. It does not look through photos or
+  documents: Android and Google Play do not give those to a launcher.
 - **Frames show screenshots, not live covers.** BB10 apps drew their own frame content; Android
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).

@@ -45,6 +45,9 @@ launcher, e viene cancellato quando lo disinstalli.
   "chiama", quando "Chiama direttamente" è attivo. Altrimenti si apre il tastierino con il numero.
 - **L'accesso ai dati di utilizzo, solo se lo concedi.** Per mostrare negli Active Frames le app
   aperte fuori dal launcher. Viene letto sul telefono e non viene salvato.
+- **Ciò che scegli nella ricerca.** Per mettere per primo quello che apri di solito, la ricerca
+  ricorda quali risultati hai scelto, per quali lettere, e le ultime ricerche. Resta nella memoria
+  privata del launcher; puoi svuotarla o disattivarla dalle impostazioni.
 - **La disposizione della home e le impostazioni**, conservate nella memoria privata del launcher.
 
 ## Che cosa esce dal telefono

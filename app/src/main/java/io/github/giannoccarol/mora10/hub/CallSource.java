@@ -23,7 +23,7 @@ final class CallSource {
     private CallSource() {}
 
     private static final String[] COLS = {CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
-            CallLog.Calls.DATE, CallLog.Calls.DURATION};
+            CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.NEW};
 
     static String digits(String number) {
         if (number == null) return "";
@@ -58,16 +58,22 @@ final class CallSource {
                     it.lastOut = type == CallLog.Calls.OUTGOING_TYPE;
                     it.seen = Sources.seen(c, key);
                     it.flagged = Sources.flagged(c, key);
-                    if (Sources.gone(c, key) >= date) continue;
+                    it.unread = Sources.marked(c, key);
+                    // Taken out of the Hub since its latest call: it stays out until the next one.
+                    if (Sources.gone(c, key) >= date) it.later = -1;
                     rows.put(key, it);
                 }
-                // A missed call that came after the row was last looked at makes it unread.
-                if (type == CallLog.Calls.MISSED_TYPE && date > it.seen) it.unread = true;
+                if (it.later < 0) continue;
+                // A missed call that came after the row was last looked at, and that the phone
+                // app has not shown yet, makes it unread.
+                if (type == CallLog.Calls.MISSED_TYPE && date > it.seen && cur.getInt(5) != 0) it.unread = true;
             }
         } catch (RuntimeException ignored) {
             // No telephony on this phone, or the permission went away meanwhile.
         }
-        return new ArrayList<>(rows.values());
+        ArrayList<HubItem> out = new ArrayList<>();
+        for (HubItem it : rows.values()) if (it.later >= 0) out.add(it);
+        return out;
     }
 
     /** Every call with a number, as the lines of a conversation. Worker thread. */

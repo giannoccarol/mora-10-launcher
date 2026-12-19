@@ -22,8 +22,12 @@ public abstract class MoraWidget extends View {
     public static final String MUSIC = "mora:music";
     public static final String PEOPLE = "mora:people";
     public static final String ACTIONS = "mora:actions";
+    public static final String SEARCH = "mora:search";
+    public static final String DEVICE = "mora:device";
+    public static final String NOTE = "mora:note";
+    public static final String COUNTDOWN = "mora:countdown";
     /** Every kind, in the order the picker shows them. */
-    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS};
+    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN};
 
     protected final HomeActivity home;
     protected final Look look;
@@ -51,6 +55,14 @@ public abstract class MoraWidget extends View {
                 return new PeopleWidget(home, look, item);
             case ACTIONS:
                 return new ActionsWidget(home, look, item);
+            case SEARCH:
+                return new SearchWidget(home, look, item);
+            case DEVICE:
+                return new DeviceWidget(home, look, item);
+            case NOTE:
+                return new NoteWidget(home, look, item);
+            case COUNTDOWN:
+                return new CountdownWidget(home, look, item);
             default:
                 return null;
         }
@@ -68,6 +80,14 @@ public abstract class MoraWidget extends View {
                 return R.string.widget_people;
             case ACTIONS:
                 return R.string.widget_actions;
+            case SEARCH:
+                return R.string.dock_search;
+            case DEVICE:
+                return R.string.widget_device;
+            case NOTE:
+                return R.string.widget_note;
+            case COUNTDOWN:
+                return R.string.widget_countdown;
             default:
                 return R.string.widget_clock;
         }
@@ -85,6 +105,14 @@ public abstract class MoraWidget extends View {
                 return R.string.widget_people_about;
             case ACTIONS:
                 return R.string.widget_actions_about;
+            case SEARCH:
+                return R.string.widget_search_about;
+            case DEVICE:
+                return R.string.widget_device_about;
+            case NOTE:
+                return R.string.widget_note_about;
+            case COUNTDOWN:
+                return R.string.widget_countdown_about;
             default:
                 return R.string.widget_clock_about;
         }
@@ -100,6 +128,12 @@ public abstract class MoraWidget extends View {
             case ACTIONS:
             case MUSIC:
                 return new int[] {4, 2};
+            case SEARCH:
+                return new int[] {4, 1};
+            case DEVICE:
+            case NOTE:
+            case COUNTDOWN:
+                return new int[] {2, 2};
             default:
                 return new int[] {4, 2};
         }

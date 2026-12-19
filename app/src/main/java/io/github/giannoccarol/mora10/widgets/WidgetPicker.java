@@ -83,6 +83,14 @@ public final class WidgetPicker {
                 return Glyph.PERSON;
             case MoraWidget.ACTIONS:
                 return Glyph.FRAMES;
+            case MoraWidget.SEARCH:
+                return Glyph.SEARCH;
+            case MoraWidget.DEVICE:
+                return Glyph.INFO;
+            case MoraWidget.NOTE:
+                return Glyph.NOTE;
+            case MoraWidget.COUNTDOWN:
+                return Glyph.CALENDAR;
             default:
                 return Glyph.CLOCK;
         }

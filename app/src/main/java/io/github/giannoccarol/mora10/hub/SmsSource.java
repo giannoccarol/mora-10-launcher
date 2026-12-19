@@ -57,6 +57,7 @@ final class SmsSource {
                     it.lastOut = !incoming;
                     it.seen = Sources.seen(c, key);
                     it.flagged = Sources.flagged(c, key);
+                    it.unread = Sources.marked(c, key);
                     rows.put(key, it);
                 }
                 if (it.later < 0) continue;
@@ -93,15 +94,63 @@ final class SmsSource {
         return out;
     }
 
-    /** Whether a message with these words arrived in the last minutes: the messaging app's notification says the same. */
-    static boolean has(Context c, String body) {
-        if (TextUtils.isEmpty(body)) return false;
-        try (Cursor cur = c.getContentResolver().query(SMS, new String[] {"_id"}, "type=1 AND date>? AND body=?",
-                new String[] {String.valueOf(System.currentTimeMillis() - 5 * 60 * 1000), body}, null)) {
-            return cur != null && cur.moveToFirst();
-        } catch (RuntimeException e) {
-            return false;
+    /** A message in which words were found: its thread, its text and its time. */
+    static final class Hit {
+        String conv;
+        String line;
+        long time;
+    }
+
+    /** Looks for words in the messages the phone keeps, newest first. Worker thread. */
+    static List<Hit> search(Context c, String words, long since) {
+        ArrayList<Hit> out = new ArrayList<>();
+        String like = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        try (Cursor cur = c.getContentResolver().query(SMS, new String[] {"thread_id", "body", "date"},
+                "date>? AND body LIKE ? ESCAPE '\\'", new String[] {String.valueOf(since), like}, "date DESC")) {
+            while (cur != null && cur.moveToNext() && out.size() < 200) {
+                Hit h = new Hit();
+                h.conv = "sms|" + cur.getLong(0);
+                h.line = cur.getString(1);
+                h.time = cur.getLong(2);
+                out.add(h);
+            }
+        } catch (RuntimeException ignored) {
+            // Nothing found there.
         }
+        return out;
+    }
+
+    /**
+     * Whether a notification of the messaging app only says what the phone's records hold: one of
+     * the text messages that came about when it was posted is among its words, from the same
+     * sender. A chat the messaging app keeps elsewhere is not there, and stays a notification.
+     */
+    static boolean covers(Context c, String title, List<String> texts, long since) {
+        try (Cursor cur = c.getContentResolver().query(SMS, new String[] {"address", "body"}, "type=1 AND date>?",
+                new String[] {String.valueOf(since)}, "date DESC")) {
+            while (cur != null && cur.moveToNext()) {
+                String address = cur.getString(0);
+                String body = cur.getString(1);
+                if (TextUtils.isEmpty(body)) continue;
+                for (String t : texts) {
+                    if (t != null && t.contains(body) && sameSender(c, title, t, address)) return true;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Not known: the notification makes its row.
+        }
+        return false;
+    }
+
+    private static boolean sameSender(Context c, String title, String text, String address) {
+        // Without the contacts the name on the notification cannot be told from the number: the words decide.
+        if (TextUtils.isEmpty(title) || TextUtils.isEmpty(address) || !People.allowed(c)) return true;
+        String name = Sources.nameOf(c, address);
+        if (name != null) return title.contains(name) || text.contains(name);
+        if (title.contains(address) || text.contains(address)) return true;
+        String a = address.replaceAll("[^0-9]", "");
+        String t = title.replaceAll("[^0-9]", "");
+        return a.length() >= 5 && t.length() >= 5 && (a.endsWith(t) || t.endsWith(a));
     }
 
     /**

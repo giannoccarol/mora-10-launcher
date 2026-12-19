@@ -11,6 +11,10 @@
 #   tools/hub-check.sh          run the check
 #   tools/hub-check.sh write    write tools/hub-check.expected from what the Hub holds now
 #   tools/hub-check.sh keep     run it and leave the Hub as it is, to look at it
+#   tools/hub-check.sh phone    the same with the call log and the text messages allowed (not in the
+#                               Google Play build): the rows above must not change, and a text
+#                               message and a missed call sent from the emulator's console must
+#                               each make one row, read from the phone's own records
 set -u
 P="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 E="$P/tools/emu.sh"
@@ -36,9 +40,30 @@ for p in chat mail; do
   a shell pm grant demo.msg.$p android.permission.POST_NOTIFICATIONS 2>/dev/null
 done
 
+# The phone app and the messaging app keep notifications of their own (a missed call, an unread
+# text message from an earlier "phone" run) and post them again when they like: their rows are
+# not this check's, and are left out of the comparison.
+phoneapps() {
+  a shell telecom get-default-dialer 2>/dev/null
+  a shell settings get secure sms_default_application 2>/dev/null
+  for r in DIALER SMS; do a shell cmd role get-role-holders android.app.role.$r 2>/dev/null; done
+  a shell cmd package resolve-activity --brief -a android.intent.action.SENDTO -d smsto:1 2>/dev/null | cut -d/ -f1
+}
+APPS="$(phoneapps | tr -d '\r' | tr ';' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u)"
+theirs() { local t; t="$(cat)"; for p in $APPS; do t="$(echo "$t" | grep -v "pkg=$p ")"; done; echo "$t"; }
+# What the Hub holds of this check's own notifications, with the first line counting those rows.
+ours() { local r; r="$(hub | sed 1d | grep -v " src=" | theirs)"; echo "Hub: $(echo "$r" | grep -c .) rows, connected=true"; echo "$r"; }
+
+# The phone's own records are read only by "phone": otherwise the rows are the notifications' alone.
+PHONE=0; [ "${1:-}" = phone ] && PHONE=1
+for p in READ_CALL_LOG READ_SMS; do
+  if [ $PHONE = 1 ]; then a shell pm grant $M android.permission.$p || { echo "this build cannot read the phone's records"; exit 2; }
+  else a shell pm revoke $M android.permission.$p >/dev/null 2>&1; fi
+done
+
 # An empty Hub, then the launcher again with its listener bound.
 a shell am force-stop $M
-a shell "run-as $M sh -c 'rm -f databases/hub.db* shared_prefs/hub_diag.xml; rm -rf no_backup/hub'"
+a shell "run-as $M sh -c 'rm -f databases/hub.db* shared_prefs/hub_diag.xml shared_prefs/hub_sources.xml; rm -rf no_backup/hub'"
 a shell am start -n $M/.HomeActivity >/dev/null
 for i in $(seq 1 30); do hub | grep -q "connected=true" && break; sleep 1; done
 hub | grep -q "connected=true" || { echo "the Hub's listener did not connect"; hub; exit 2; }
@@ -57,10 +82,22 @@ shape chat timeout "--ei ago 3 --ei after 2"; sleep 4    # goes away by itself: 
 shape chat gone "-e what plain"                          # taken away by its app: read
 sleep 1
 
-if [ "${1:-}" = write ]; then hub > "$WANT"; cat "$WANT"; exit 0; fi
-GOT="$(hub)"
+if [ "${1:-}" = write ]; then ours > "$WANT"; cat "$WANT"; exit 0; fi
+if [ $PHONE = 1 ]; then
+  a emu sms send +12025550187 "Are we still on for tonight" >/dev/null; sleep 2
+  a emu gsm call +12025550112 >/dev/null; sleep 4; a emu gsm cancel +12025550112 >/dev/null; sleep 6
+  ALL="$(hub)"
+  SMS=$(echo "$ALL" | grep -c "text=\[Are we still on for tonight\].* src=1")
+  CALLS=$(echo "$ALL" | grep -c "^kind=3 .*unread=1.* src=2")
+  DOUBLES=$(( $(echo "$ALL" | sed 1d | grep -v " src=" | grep -c .) - $(echo "$ALL" | sed 1d | grep -v " src=" | theirs | grep -c .) ))
+  if [ "$SMS" != 1 ] || [ "$CALLS" != 1 ] || [ "$DOUBLES" != 0 ]; then
+    echo "hub-check: the phone's records made $SMS rows for the text message and $CALLS for the missed call (1 and 1 wanted), and their notifications $DOUBLES more (0 wanted)"
+    echo "$ALL"; exit 1
+  fi
+fi
+GOT="$(ours)"
 if [ "$GOT" = "$(cat "$WANT")" ]; then
-  echo "hub-check: OK ($(echo "$GOT" | head -1))"
+  echo "hub-check: OK ($(echo "$GOT" | head -1)$([ $PHONE = 1 ] && echo "; a text message and a missed call from the phone's records"))"
 else
   echo "hub-check: DIFFERENT"; diff <(echo "$GOT") "$WANT"
   exit 1

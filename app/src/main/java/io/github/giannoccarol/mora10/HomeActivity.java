@@ -80,11 +80,16 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private SearchOverlay search;
     private FolderOverlay folder;
     private FramesPage framesPage;
-    /** The page of widgets, in the pager right after Active Frames while it holds something. */
+    /**
+     * The page of widgets: the last page of the pager, to the right of the apps, while it holds
+     * something and has not been turned off in the settings.
+     */
     private WidgetsPage widgetsPage;
     private WidgetHost widgetHost;
-    /** Where the pages of apps begin in the pager: 1, or 2 when the page of widgets is there. */
-    private int firstGrid = 1;
+    /** Where the pages of apps begin in the pager: right after Active Frames. */
+    private static final int FIRST_GRID = 1;
+    /** The typeface this screen was made with: see onStart(). */
+    private android.graphics.Typeface madeWith;
     private final ArrayList<GridPage> grids = new ArrayList<>();
     private Layout layout;
     private DragController drag;
@@ -134,6 +139,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
+        madeWith = Ui.regular;
         apps = App.get().apps();
         tasks = App.get().tasks();
         hubStore = App.get().hub();
@@ -153,10 +159,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         pager.addView(framesPage);
         widgetHost = new WidgetHost(this);
         widgetsPage = new WidgetsPage(this, widgetHost, this::syncWidgetsPage);
-        if (!widgetsPage.isEmpty()) {
-            pager.addView(widgetsPage);
-            firstGrid = 2;
-        }
+        // The pages of apps come in before it as they are made: see syncPages().
+        if (widgetsWanted()) pager.addView(widgetsPage);
         content.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         dock = new Dock(this, this);
         indicator = dock.indicator();
@@ -184,7 +188,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
         // the app list is still loading, so the page is chosen again once it has arrived.
         if (!grids.isEmpty()) {
-            pager.setCurrent(firstGrid, false);
+            pager.setCurrent(FIRST_GRID, false);
             startOnApps = false;
         }
 
@@ -225,7 +229,15 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onStart() {
         super.onStart();
         started = true;
-        widgetHost.start();
+        // Another font was chosen in the settings: every text on the home is made again with it.
+        Ui.fonts(this);
+        if (madeWith != Ui.regular) {
+            madeWith = Ui.regular;
+            recreate();
+        }
+        // The page of widgets may have been turned on or off in the settings meanwhile.
+        syncWidgetsPage(false);
+        if (widgetsShown()) widgetHost.start();
         widgetsPage.setShown(pager.currentView() == widgetsPage);
         returning = wasStopped;
         if (wasStopped && hiddenByApp) cameBackAt = SystemClock.uptimeMillis();
@@ -243,10 +255,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (c != cols || r != rows) {
             cols = c;
             rows = r;
+            boolean onWidgets = pager.currentView() == widgetsPage;
             for (GridPage g : grids) pager.removeView(g);
             grids.clear();
             layout.normalize(capacity());
             syncPages(false);
+            if (onWidgets) pager.setCurrent(pager.indexOfChild(widgetsPage), false);
         }
         applyLook();
         dock.refresh();
@@ -344,8 +358,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         if (hubOpen || hubProgress > 0) {
             settleHub(false, true);
-        } else if (pager.current() < firstGrid || framesPage.count() == 0) {
-            pager.setCurrent(firstGrid, true);
+        } else if (pager.current() < FIRST_GRID || framesPage.count() == 0) {
+            pager.setCurrent(FIRST_GRID, true);
         } else {
             pager.setCurrent(0, true);
         }
@@ -456,27 +470,55 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         WidgetPicker.show(this, widgetsPage, widgetHost);
     }
 
+    /** False while the page of widgets is off in the settings, as it is at first: its widgets are kept. */
+    public boolean widgetsOn() {
+        return Prefs.widgetsPage(this);
+    }
+
+    private boolean widgetsWanted() {
+        return widgetsOn() && !widgetsPage.isEmpty();
+    }
+
+    /** The page of widgets is in the pager: its last page. */
+    private boolean widgetsShown() {
+        return widgetsPage.getParent() == pager;
+    }
+
+    /** Pages in the pager: Active Frames, the pages of apps, and the page of widgets when it is there. */
+    private int pageCount() {
+        return FIRST_GRID + grids.size() + (widgetsShown() ? 1 : 0);
+    }
+
+    /** The pager's page that holds the last page of apps. */
+    private int lastGridPage() {
+        return FIRST_GRID + grids.size() - 1;
+    }
+
     /**
-     * The page of widgets is in the pager only while it holds something: it comes in after
-     * Active Frames with the first widget (and is turned to), and goes with the last.
+     * The page of widgets is in the pager only while it holds something and is not turned off:
+     * it comes in at the far right with the first widget, and goes with the last.
+     *
+     * @param added a widget was just put on it: the pager turns to the page, to show it there
      */
-    private void syncWidgetsPage() {
-        boolean want = !widgetsPage.isEmpty();
-        boolean have = widgetsPage.getParent() == pager;
-        if (want == have) return;
-        int at = pager.current();
-        if (want) {
-            pager.addView(widgetsPage, 1);
-            firstGrid = 2;
-            if (at >= 1) pager.setCurrent(at + 1, false);
-            pager.post(() -> pager.setCurrent(1, true));
-        } else {
-            pager.removeView(widgetsPage);
-            firstGrid = 1;
-            pager.setCurrent(Math.max(0, at - 1), false);
+    private void syncWidgetsPage(boolean added) {
+        boolean want = widgetsWanted();
+        if (want != widgetsShown()) {
+            if (want) {
+                pager.addView(widgetsPage);
+                if (started) widgetHost.start();
+            } else {
+                boolean onIt = pager.currentView() == widgetsPage;
+                pager.removeView(widgetsPage);
+                widgetHost.stop();
+                if (onIt) pager.setCurrent(Math.max(0, lastGridPage()), false);
+            }
+            indicator.setWidgets(want);
+            indicator.setPages(pageCount());
         }
-        indicator.setWidgets(want);
-        indicator.setPages(grids.size() + firstGrid);
+        if (added && want) {
+            if (hubProgress > 0) settleHub(false, false);
+            pager.post(() -> pager.setCurrent(pager.indexOfChild(widgetsPage), true));
+        }
     }
 
     @Override
@@ -507,9 +549,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return i >= 0 && i < grids.size() ? grids.get(i) : null;
     }
 
-    /** Index of the current page among the pages of apps, or -1 on Active Frames. */
+    /** Index of the current page among the pages of apps, or -1 on Active Frames and on the page of widgets. */
     public int currentGridIndex() {
-        return pager.current() - firstGrid;
+        int i = pager.current() - FIRST_GRID;
+        return i < grids.size() ? i : -1;
     }
 
     // ---- apps and pages ------------------------------------------------------------------
@@ -525,7 +568,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         syncPages(false);
         if (startOnApps && !grids.isEmpty()) {
             startOnApps = false;
-            pager.setCurrent(firstGrid, false);
+            pager.setCurrent(FIRST_GRID, false);
             // A cold start: the pages were kept out of sight until there were apps to show, and
             // come forward now.
             if (pager.getAlpha() < 1f) {
@@ -550,6 +593,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** Makes the pager match the layout: one grid per page, each showing its entries. */
     public void syncPages(boolean animate) {
         if (layout.pages.isEmpty()) layout.pages.add(new ArrayList<>());
+        boolean onWidgets = pager.currentView() == widgetsPage;
         while (grids.size() < layout.pages.size()) {
             GridPage g = new GridPage(this, cols, rows);
             g.setLongClickable(true);
@@ -561,18 +605,21 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 if (editMode) setEditMode(false);
             });
             grids.add(g);
-            pager.addView(g);
+            // After the other pages of apps, and before the page of widgets, which stays the last.
+            pager.addView(g, grids.size());
         }
         while (grids.size() > layout.pages.size()) {
             GridPage g = grids.remove(grids.size() - 1);
             pager.removeView(g);
         }
-        if (pager.current() > grids.size() + firstGrid - 1) pager.setCurrent(grids.size() + firstGrid - 1, false);
+        // A page of apps more or less moves the page of widgets: it stays in front if it was.
+        if (onWidgets) pager.setCurrent(pager.indexOfChild(widgetsPage), false);
+        else if (pager.current() > lastGridPage()) pager.setCurrent(lastGridPage(), false);
         for (int i = 0; i < grids.size(); i++) {
             grids.get(i).bind(layout.pages.get(i), apps, editMode, animate, drag.item());
         }
-        indicator.setWidgets(firstGrid == 2);
-        indicator.setPages(grids.size() + firstGrid);
+        indicator.setWidgets(widgetsShown());
+        indicator.setPages(pageCount());
     }
 
     public int badgeFor(Layout.Item it) {
@@ -735,7 +782,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         ArrayList<SideMenu.Action> a = new ArrayList<>();
         a.add(new SideMenu.Action(Glyph.SEARCH, getString(R.string.dock_search), () -> openSearch("")));
         a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_edit_home), () -> setEditMode(true)));
-        a.add(new SideMenu.Action(Glyph.PLUS, getString(R.string.widget_add), this::addWidget));
+        if (widgetsOn()) a.add(new SideMenu.Action(Glyph.PLUS, getString(R.string.widget_add), this::addWidget));
         a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.set_wallpaper),
                 () -> startSafely(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null), null)));
         a.add(new SideMenu.Action(Glyph.GEAR, getString(R.string.settings_title),
@@ -784,7 +831,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         layout.normalize(capacity());
         syncPages(true);
         int now = layout.pageOf(it);
-        if (now >= 0 && pager.current() != now + firstGrid) pager.setCurrent(now + firstGrid, true);
+        if (now >= 0 && pager.current() != now + FIRST_GRID) pager.setCurrent(now + FIRST_GRID, true);
         IconView moved = viewFor(it);
         if (moved != null) {
             moved.requestFocus();
@@ -796,8 +843,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** Called while an icon is held at the screen edge. */
     public void flipPageForDrag(int dir, Layout.Item item) {
         int target = pager.current() + dir;
-        if (target < firstGrid) return;
-        if (target > grids.size() + firstGrid - 1) {
+        if (target < FIRST_GRID) return;
+        if (target > lastGridPage()) {
             int page = layout.pageOf(item);
             if (item == null || page < 0 || layout.pages.get(page).size() <= 1) return;
             layout.pages.add(new ArrayList<>());
@@ -1104,7 +1151,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void focusAfterFramesEmpty() {
         if (pager.current() == 0 && grids.size() > 0) {
-            pager.setCurrent(firstGrid, true);
+            pager.setCurrent(FIRST_GRID, true);
             focusCurrentPage();
         }
     }
@@ -1414,10 +1461,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public View focusFromPageEdge(GridPage page, int row, int dir, View focused) {
         int idx = grids.indexOf(page);
         if (dir < 0) {
-            if (idx <= 0 && firstGrid == 2 && widgetsPage.firstCard() != null) {
-                pager.setCurrent(1, true);
-                return widgetsPage.firstCard();
-            }
             if (idx <= 0) {
                 View f = framesPage.firstFrame();
                 if (f == null) {
@@ -1427,21 +1470,36 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 pager.setCurrent(0, true);
                 return f;
             }
-            pager.setCurrent(idx + firstGrid - 1, true);
+            pager.setCurrent(idx + FIRST_GRID - 1, true);
             View v = grids.get(idx - 1).entryFocus(row, -1);
             return v != null ? v : focused;
         }
-        if (idx + 1 >= grids.size()) return focused;
-        pager.setCurrent(idx + 1 + firstGrid, true);
+        if (idx + 1 >= grids.size()) {
+            // Past the last page of apps there is the page of widgets, when it is there.
+            View card = widgetsShown() ? widgetsPage.firstCard() : null;
+            if (card == null) return focused;
+            pager.setCurrent(pager.indexOfChild(widgetsPage), true);
+            return card;
+        }
+        pager.setCurrent(idx + 1 + FIRST_GRID, true);
         View v = grids.get(idx + 1).entryFocus(row, 1);
         return v != null ? v : focused;
+    }
+
+    /** Trackpad moved past the left edge of the page of widgets: back to the last page of apps. */
+    public View focusFromWidgetsEdge(View focused) {
+        if (grids.isEmpty()) return focused;
+        View v = grids.get(grids.size() - 1).entryFocus(0, -1);
+        if (v == null) return focused;
+        pager.setCurrent(lastGridPage(), true);
+        return v;
     }
 
     public View focusFromFramesEdge(View focused) {
         if (grids.isEmpty()) return focused;
         View v = grids.get(0).entryFocus(0, 1);
         if (v == null) return focused;
-        pager.setCurrent(firstGrid, true);
+        pager.setCurrent(FIRST_GRID, true);
         return v;
     }
 

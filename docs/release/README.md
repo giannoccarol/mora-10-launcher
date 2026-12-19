@@ -14,6 +14,7 @@ the listing; Italian is the translation.
 | [release-0.5.0.md](release-0.5.0.md) | The search: order by use, answers, verbs, commands, keywords |
 | [release-0.6.0.md](release-0.6.0.md) | Widgets: their page, other apps' widgets, six of the launcher's own |
 | [release-0.7.0.md](release-0.7.0.md) | Calls and text messages from the phone's own records (not on Play), five more widgets |
+| [release-0.7.1.md](release-0.7.1.md) | Widgets at the far right and off at first, the phone's font, the search in the guide |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

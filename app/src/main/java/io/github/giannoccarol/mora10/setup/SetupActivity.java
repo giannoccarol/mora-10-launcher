@@ -47,7 +47,9 @@ import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 /**
  * The first-launch guide: welcome, the launcher as home app, notification access for the Hub, the
- * optional accesses, and a last page with how to get around. Each step is a coloured card with
+ * optional accesses, how the search opens on a phone without a keyboard (with the real page marks
+ * to try it on), the page of widgets (left out while that page is off by default), and a last
+ * page with how to get around. Each step is a coloured card with
  * its own picture (tools/setup_art.py), a title and a few lines, and one key under it; "Back" and
  * "Skip" sit at the top. Every step can be skipped, and what is already granted shows as done.
  *
@@ -57,14 +59,21 @@ import io.github.giannoccarol.mora10.settings.SettingsActivity;
  */
 public final class SetupActivity extends Activity {
     public static final String EXTRA_STEP = "step";
+    /**
+     * Whether to take the phone as one with a keyboard, instead of asking the system: for trying
+     * the guide on an emulator, which always reports a keyboard.
+     */
+    public static final String EXTRA_KEYS = "keys";
     private static final String DONE = "setup_done";
     private static final String WAITING = "waiting";
     private static final int WELCOME = 0;
     private static final int HOME = 1;
     private static final int HUB = 2;
     private static final int MORE = 3;
-    private static final int FINISH = 4;
-    private static final int STEPS = 5;
+    private static final int SEARCH = 4;
+    private static final int WIDGETS = 5;
+    private static final int FINISH = 6;
+    private static final int STEPS = 7;
     private static final int REQ_HOME = 1;
     private static final int REQ_CONTACTS = 2;
     /** Shown from the home at most once per process, so pressing Home in the middle does not bring it back. */
@@ -231,7 +240,17 @@ public final class SetupActivity extends Activity {
     private boolean skipped(int s) {
         if (s == HUB) return !hasHub(this);
         if (s == MORE) return !usageWanted() && SearchEngine.contactsAllowed(this);
+        // With a keyboard a search starts by typing: there is nothing to show.
+        if (s == SEARCH) return hasKeys();
+        // The page of widgets is off until it is turned on in the settings: the guide says nothing of it.
+        if (s == WIDGETS) return !Prefs.WIDGETS_PAGE_DEFAULT;
         return false;
+    }
+
+    /** A physical keyboard, as on the Classic: typing on the home starts a search. */
+    private boolean hasKeys() {
+        if (getIntent().hasExtra(EXTRA_KEYS)) return getIntent().getBooleanExtra(EXTRA_KEYS, false);
+        return getResources().getConfiguration().keyboard == android.content.res.Configuration.KEYBOARD_QWERTY;
     }
 
     private boolean usageWanted() {
@@ -250,8 +269,11 @@ public final class SetupActivity extends Activity {
     private static final int INK = Picture.INK;
     private static final int PAPER = 0xFFFFFFFF;
     /** One colour for each step's card, the same as in tools/setup_art.py. */
-    private static final int[] CARD = {0xFFA9D4FF, 0xFFFFD95A, 0xFFF79AC0, 0xFF8FE3C0, 0xFFC9BBFF};
-    private static final int[][] ART = {Picture.WELCOME, Picture.HOME, Picture.HUB, Picture.MORE, Picture.DONE};
+    private static final int[] CARD = {0xFFA9D4FF, 0xFFFFD95A, 0xFFF79AC0, 0xFF8FE3C0, 0xFFFFB98A, 0xFFCDEB8B,
+            0xFFC9BBFF};
+    /** The steps about the search and the widgets have no picture: they show a small home (HomeDemo). */
+    private static final int[][] ART = {Picture.WELCOME, Picture.HOME, Picture.HUB, Picture.MORE, null, null,
+            Picture.DONE};
 
     /**
      * The parts that stay while the steps change: "Back" and "Skip" at the top, the coloured card
@@ -331,12 +353,12 @@ public final class SetupActivity extends Activity {
         switch (step) {
             case WELCOME:
                 key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_start));
-                action = () -> go(HOME);
+                action = () -> go(step + 1);
                 break;
             case HOME:
                 if (stepDone(HOME)) {
                     key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_next));
-                    action = () -> go(HUB);
+                    action = () -> go(step + 1);
                 } else {
                     key = new KeyButton(this, look, Glyph.HOME).label(getString(R.string.setup_home_action));
                     action = this::askForHome;
@@ -345,19 +367,20 @@ public final class SetupActivity extends Activity {
             case HUB:
                 if (stepDone(HUB)) {
                     key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_next));
-                    action = () -> go(MORE);
+                    action = () -> go(step + 1);
                 } else {
                     key = new KeyButton(this, look, Glyph.BELL).label(getString(R.string.setup_hub_action));
                     action = this::askForHub;
                 }
                 break;
-            case MORE:
-                key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_next));
-                action = () -> go(FINISH);
-                break;
-            default:
+            case FINISH:
                 key = new KeyButton(this, look, Glyph.HOME).label(getString(R.string.setup_go_home));
                 action = () -> finishGuide(true);
+                break;
+            default:
+                // A step that only explains: on to the next one that this phone has.
+                key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_next));
+                action = () -> go(step + 1);
                 break;
         }
         // Ink on a light screen, paper on a dark one: the card above is the colour here.
@@ -393,7 +416,9 @@ public final class SetupActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         boolean done = stepDone(s);
-        Picture hero = new Picture(this, ART[s]).stamp(done).minHeight(s == MORE ? 150 : 170);
+        View hero = ART[s] == null
+                ? new HomeDemo(this, s == WIDGETS ? HomeDemo.WIDGETS : HomeDemo.SEARCH).minHeight(wide ? 0 : 270)
+                : new Picture(this, ART[s]).stamp(done).minHeight(s == MORE ? 150 : 170);
         if (wide) {
             Ui.pad(col, 4, 12, 24, 4);
             LinearLayout row = new LinearLayout(this);
@@ -411,7 +436,15 @@ public final class SetupActivity extends Activity {
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(26));
         mlp.topMargin = Ui.u(4);
         mlp.bottomMargin = Ui.u(wide ? 14 : 18);
-        card.addView(new Marks(this, s), mlp);
+        // One mark for each step this phone has, the current one among them.
+        int shown = 0;
+        int at = 0;
+        for (int i = 0; i < STEPS; i++) {
+            if (i != s && skipped(i)) continue;
+            if (i == s) at = shown;
+            shown++;
+        }
+        card.addView(new Marks(this, at, shown), mlp);
 
         switch (s) {
             case WELCOME:
@@ -442,11 +475,24 @@ public final class SetupActivity extends Activity {
                         SearchEngine.contactsAllowed(this),
                         () -> requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, REQ_CONTACTS));
                 break;
+            case SEARCH:
+                title(col, R.string.setup_search_title);
+                text(col, wide ? R.string.setup_search_short : R.string.setup_search_text);
+                bullets(col, new String[] {Glyph.LIST}, new int[] {R.string.setup_search_menu});
+                break;
+            case WIDGETS:
+                title(col, R.string.setup_widgets_title);
+                text(col, wide ? R.string.setup_widgets_short : R.string.setup_widgets_text);
+                bullets(col, new String[] {Glyph.PLUS, Glyph.GEAR},
+                        new int[] {R.string.setup_widgets_add, R.string.setup_widgets_off});
+                break;
             default:
                 title(col, R.string.setup_done_title);
                 text(col, R.string.setup_done_text);
                 bullets(col, new String[] {Glyph.FRAMES, Glyph.SEARCH, Glyph.GEAR},
-                        new int[] {R.string.setup_tip_frames, R.string.setup_tip_search, R.string.setup_tip_settings});
+                        new int[] {R.string.setup_tip_frames,
+                                hasKeys() ? R.string.setup_tip_search : R.string.setup_tip_search_touch,
+                                R.string.setup_tip_settings});
                 break;
         }
         return card;
@@ -676,10 +722,12 @@ public final class SetupActivity extends Activity {
     private static final class Marks extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int step;
+        private final int steps;
 
-        Marks(Context c, int step) {
+        Marks(Context c, int step, int steps) {
             super(c);
             this.step = step;
+            this.steps = steps;
         }
 
         @Override
@@ -687,10 +735,10 @@ public final class SetupActivity extends Activity {
             float dot = Ui.uf(10);
             float wide = Ui.uf(30);
             float gap = Ui.uf(9);
-            float total = wide + (STEPS - 1) * dot + (STEPS - 1) * gap;
+            float total = wide + (steps - 1) * dot + (steps - 1) * gap;
             float x = (getWidth() - total) / 2f;
             float cy = getHeight() / 2f;
-            for (int i = 0; i < STEPS; i++) {
+            for (int i = 0; i < steps; i++) {
                 float w = i == step ? wide : dot;
                 paint.setColor(i == step ? INK : Ui.withAlpha(PAPER, 0.85f));
                 c.drawRoundRect(x, cy - dot / 2f, x + w, cy + dot / 2f, dot / 2f, dot / 2f, paint);

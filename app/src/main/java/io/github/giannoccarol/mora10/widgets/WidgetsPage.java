@@ -24,15 +24,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 
 /**
- * The page of widgets, between Active Frames and the apps: a column that scrolls, four cells
+ * The page of widgets, the last one, to the right of the apps: a column that scrolls, four cells
  * wide, where each widget takes half the width or all of it and as many rows as it was given. The
  * launcher's own widgets and those of other apps stand in the same frames, in the order the user
- * put them. The page is there only while it holds something.
+ * put them. The page is there only while it holds something and is turned on in the settings
+ * (Prefs.WIDGETS_PAGE): turned off, it keeps its widgets.
  */
 public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     public interface Listener {
-        /** The page now has something on it, or nothing any more. */
-        void onWidgetsChanged();
+        /**
+         * A widget was put on the page, or its last one was taken away.
+         *
+         * @param added true for a widget more, to turn to the page and show it there
+         */
+        void onWidgetsChanged(boolean added);
     }
 
     private static final int SIDE = 14;
@@ -168,7 +173,6 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     }
 
     private void append(WidgetModel.Item it) {
-        boolean was = model.items.isEmpty();
         model.items.add(it);
         model.save(home);
         WidgetCard card = card(it);
@@ -180,7 +184,19 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
             if (Motion.on()) Motion.rise(card, 0);
             scroll.post(() -> scroll.smoothScrollTo(0, flow.getHeight()));
         }
-        if (was) listener.onWidgetsChanged();
+        listener.onWidgetsChanged(true);
+    }
+
+    // Past the left edge of the page the trackpad goes back to the apps; past the right one there
+    // is nothing, and it stays where it is.
+    @Override
+    public View focusSearch(View focused, int direction) {
+        View next = super.focusSearch(focused, direction);
+        if (direction != FOCUS_LEFT && direction != FOCUS_RIGHT) return next;
+        for (Object p = next; p instanceof View; p = ((View) p).getParent()) {
+            if (p == this) return next;
+        }
+        return direction == FOCUS_LEFT ? home.focusFromWidgetsEdge(focused) : focused;
     }
 
     // ---- arranging -----------------------------------------------------------------------
@@ -258,7 +274,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         model.save(home);
         flow.removeView(card);
         settle(from);
-        if (model.items.isEmpty()) listener.onWidgetsChanged();
+        if (model.items.isEmpty()) listener.onWidgetsChanged(false);
     }
 
     private HashMap<View, float[]> positions() {

@@ -57,7 +57,7 @@ A SEARCH THAT ACTS
 • Answers worked out on the phone: sums, measures, dates, the time in another city
 
 WIDGETS
-• A page of widgets between Active Frames and your apps, for the launcher's own and for those of your apps
+• A page of widgets after your apps, turned on in the settings, for the launcher's own and for those of your apps
 • Clock, Hub, Agenda, Now playing, People, Quick actions, Search, Battery and storage, Note, Countdown, Stopwatch
 
 KEYBOARDS AND SQUARE SCREENS
@@ -115,7 +115,7 @@ UNA RICERCA CHE AGISCE
 • Risposte calcolate sul telefono: conti, misure, date, l'ora in un'altra città
 
 WIDGET
-• Una pagina di widget fra gli Active Frames e le tue app, per quelli del launcher e per quelli delle tue app
+• Una pagina di widget dopo le tue app, da accendere nelle impostazioni, per quelli del launcher e per quelli delle tue app
 • Orologio, Hub, Agenda, In riproduzione, Persone, Azioni rapide, Ricerca, Batteria e memoria, Nota, Conto alla rovescia, Cronometro
 
 TASTIERE E SCHERMI QUADRATI

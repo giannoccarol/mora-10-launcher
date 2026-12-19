@@ -43,7 +43,8 @@ public final class Ui {
     public static Typeface semibold = Typeface.DEFAULT_BOLD;
     public static Typeface light = Typeface.DEFAULT;
 
-    private static boolean fontsLoaded;
+    /** Which typefaces are loaded: -1 none yet, 0 the phone's, 1 the launcher's own. */
+    private static int fontsLoaded = -1;
 
     public static void init(Context c) {
         DisplayMetrics dm = c.getResources().getDisplayMetrics();
@@ -55,18 +56,54 @@ public final class Ui {
         // Very narrow layouts (a large "display size") still get the width the screens need.
         float narrowest = 440f;
         if (Math.min(screenW, screenH) / scale < narrowest) scale = Math.min(screenW, screenH) / narrowest;
-        if (!fontsLoaded) {
+        fonts(c);
+    }
+
+    /**
+     * Loads the typefaces everything is written in: the phone's own, which is what the rest of
+     * the system uses, or the launcher's Source Sans 3 when the settings ask for it.
+     *
+     * @return true when they are not the ones that were loaded before: what is already on screen
+     *     has to be made again to show them
+     */
+    public static boolean fonts(Context c) {
+        int want = Prefs.bool(c, Prefs.OWN_FONT, false) ? 1 : 0;
+        if (want == fontsLoaded) return false;
+        boolean first = fontsLoaded < 0;
+        fontsLoaded = want;
+        if (want == 1) {
             try {
                 regular = c.getResources().getFont(R.font.source_sans_3_regular);
                 semibold = c.getResources().getFont(R.font.source_sans_3_semibold);
                 light = c.getResources().getFont(R.font.source_sans_3_light);
+                return !first;
             } catch (RuntimeException e) {
-                regular = Typeface.DEFAULT;
-                semibold = Typeface.DEFAULT_BOLD;
-                light = Typeface.DEFAULT;
+                // The phone's own, below.
             }
-            fontsLoaded = true;
         }
+        Typeface base = systemFont(c);
+        regular = base;
+        semibold = Typeface.create(base, 600, false);
+        light = Typeface.create(base, 300, false);
+        return !first;
+    }
+
+    /**
+     * The typeface the system's own screens are written in. Android names it in a resource that
+     * a theme or a font pack replaces; a phone whose maker changes fonts another way changes the
+     * default typeface, which is what is used when that resource says nothing.
+     */
+    private static Typeface systemFont(Context c) {
+        try {
+            int id = c.getResources().getIdentifier("config_bodyFontFamily", "string", "android");
+            String family = id == 0 ? "" : c.getResources().getString(id);
+            if (family != null && !family.isEmpty() && !"sans-serif".equals(family)) {
+                return Typeface.create(family, Typeface.NORMAL);
+            }
+        } catch (RuntimeException e) {
+            // The default typeface.
+        }
+        return Typeface.DEFAULT;
     }
 
     /** Design units to pixels. */

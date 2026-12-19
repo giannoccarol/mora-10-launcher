@@ -48,8 +48,8 @@ app, and does more when a ROM ships it as a system app.
 
 ### Home
 
-From left to right: the Hub, the Active Frames, the page of widgets when there are any, then
-pages of apps.
+From left to right: the Hub, the Active Frames, the pages of apps and, when it is turned on and
+holds something, the page of widgets.
 
 - **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
   Columns and rows are settings.
@@ -186,11 +186,12 @@ search or a keyword opens an address in your browser.
   <img src="docs/screenshots/widgets-more.png" width="270" alt="More of the launcher's own widgets: two clock faces, the stopwatch, battery and storage, search">
 </p>
 
-A page of widgets stands between Active Frames and the apps, once the first widget is put on it
-(the home's menu, or `add widget` in the search). It scrolls; a widget takes half the width or all
-of it, and as many rows as you give it. Hold a widget to lift it: keys move it up and down, change
-its width and height, open its settings or take it off the page, and it can be dragged onto
-another to take its place.
+A page of widgets stands at the far right, after the last page of apps. It is off at first: turn
+it on in Launcher settings → Home → Widgets, then put the first widget on it (the home's menu, or
+`add widget` in the search). Turned off again, it keeps its widgets. It scrolls; a widget takes
+half the width or all of it, and as many rows as you give it. Hold a widget to lift it: keys move
+it up and down, change its width and height, open its settings or take it off the page, and it
+can be dragged onto another to take its place.
 
 - **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
   **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
@@ -215,7 +216,9 @@ The way BB10 works, drawn for today. Everything that opens over the home (menus,
 conversations, search, settings) shares one look that comes from the icon: panels float clear of
 the screen edges with wide corners, things to press are shaped like the keys of the berry, and one
 accent, the blue of its leaves, marks what is new or primary. Light or dark follows the system
-theme, or can be fixed in the settings.
+theme, or can be fixed in the settings. Everything is written in the phone's own font, the one a
+theme or a font pack gives the rest of Android; the launcher's own, Source Sans 3, is a choice in
+the settings.
 
 Nothing jumps. Icons and keys give under the finger and spring back; a dragged icon is lifted,
 carried and lands in its place; a folder opens out of its icon and goes back into it; the icon of
@@ -271,6 +274,11 @@ the shapes real apps use; **none of them has been on a phone, in a ROM or on Goo
 What was checked and what was not is in the notes of each:
 [0.4.0](docs/release/release-0.4.0.md), [0.5.0](docs/release/release-0.5.0.md),
 [0.6.0](docs/release/release-0.6.0.md), [0.7.0](docs/release/release-0.7.0.md).
+
+Version 0.7.1 moves the page of widgets to the far right and leaves it off until it is turned on,
+writes everything in the phone's font, and teaches the guide to show how the search opens on a
+phone without a keyboard: [0.7.1](docs/release/release-0.7.1.md). It was checked the same way and
+has not been on a phone either.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -386,7 +394,9 @@ step at a time, and every step can be skipped:
    and later first want "restricted settings" allowed (App info → ⋮ → Allow restricted settings);
    an install from Google Play does not need that;
 3. optional: usage access, so Active Frames also show apps opened from elsewhere, and contacts,
-   for the search.
+   for the search;
+4. on a phone without a keyboard, it shows how the search opens: a finger held on the page marks
+   at the bottom of the home. The marks on that page are the real ones, to try it on.
 
 The guide can be seen again from Launcher settings → About → "First steps", and everything it
 asks for is in the Launcher settings as well.
@@ -453,7 +463,7 @@ The interface is in English and Italian. Both come from one table in `tools/stri
 
 ## Credits
 
-- **Source Sans 3** by Adobe, release
+- **Source Sans 3** by Adobe, the launcher's own font (a choice in the settings), release
   [3.052R](https://github.com/adobe-fonts/source-sans/releases/tag/3.052R) of
   [adobe-fonts/source-sans](https://github.com/adobe-fonts/source-sans), SIL Open Font License 1.1
   ([licenses/SourceSans3-OFL.md](licenses/SourceSans3-OFL.md)). The three font files are shipped

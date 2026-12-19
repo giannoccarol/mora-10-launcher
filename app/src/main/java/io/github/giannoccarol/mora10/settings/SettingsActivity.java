@@ -512,6 +512,39 @@ public final class SettingsActivity extends Activity {
         group.addView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         hint(getString(R.string.set_hub_theme_sum));
+
+        // The phone's font, or the launcher's own.
+        header(R.string.set_font);
+        final boolean own = Prefs.bool(c, Prefs.OWN_FONT, false);
+        final int[] fonts = {R.string.set_font_system, R.string.set_font_own};
+        LinearLayout faces = new LinearLayout(this);
+        faces.setOrientation(LinearLayout.HORIZONTAL);
+        Ui.pad(faces, 12, 14, 12, 14);
+        for (int i = 0; i < fonts.length; i++) {
+            final boolean value = i == 1;
+            KeyButton k = new KeyButton(this, look, null).label(getString(fonts[i]));
+            k.setContentDescription(getString(fonts[i]));
+            k.setSelected(value == own);
+            k.setOnClickListener(v -> {
+                if (value == own) return;
+                Haptics.tick(v);
+                Prefs.put(c, Prefs.OWN_FONT, value);
+                // This screen is made again in the new font, where it was; the home does the same
+                // when it comes back.
+                final int at = ((View) list.getParent()).getScrollY();
+                Ui.fonts(c);
+                setUp();
+                build();
+                list.post(() -> ((View) list.getParent()).scrollTo(0, at));
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.u(64), 1f);
+            lp.leftMargin = lp.rightMargin = Ui.u(5);
+            faces.addView(k, lp);
+            rows.add(k);
+        }
+        group.addView(faces, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        hint(getString(R.string.set_font_sum));
     }
 
     private LinearLayout.LayoutParams cardParams() {
@@ -725,6 +758,9 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.set_wallpaper_own), getString(R.string.set_wallpaper_own_sum), null,
                 () -> Wallpapers.apply(c));
         toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
+
+        header(R.string.set_grp_widgets);
+        toggle(R.string.set_widgets_page, R.string.set_widgets_page_sum, Prefs.WIDGETS_PAGE, Prefs.WIDGETS_PAGE_DEFAULT);
 
         header(R.string.set_grp_apps);
         final boolean qs = Prefs.bool(c, Prefs.SWIPE_DOWN_PANEL, false);

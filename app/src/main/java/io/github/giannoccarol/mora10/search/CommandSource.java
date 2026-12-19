@@ -47,14 +47,17 @@ final class CommandSource extends Source {
                     Glyph.FRAMES, null, () -> home.setEditMode(true));
             add(out, q, c.getString(R.string.hub_title), "hub messages messaggi inbox", Glyph.HUB, null,
                     () -> home.openHub(true));
-            add(out, q, c.getString(R.string.widget_add), "widget widgets add aggiungi", Glyph.PLUS, null, home::addWidget);
+            if (home.widgetsOn()) {
+                add(out, q, c.getString(R.string.widget_add), "widget widgets add aggiungi", Glyph.PLUS, null, home::addWidget);
+            }
         }
         add(out, q, c.getString(R.string.set_wallpaper), "wallpaper background sfondo", Glyph.IMAGE,
                 new Intent(Intent.ACTION_SET_WALLPAPER), null);
         // The pages of the launcher's own settings, by what is on each.
         String own = c.getString(R.string.settings_title);
         page(c, out, q, own + " · " + c.getString(R.string.set_sec_home), "home",
-                "grid griglia columns colonne rows righe icon size dimensione icone labels nomi hidden apps nascoste search history cronologia");
+                "grid griglia columns colonne rows righe icon size dimensione icone labels nomi hidden apps nascoste search history cronologia"
+                        + " widget widgets page pagina");
         page(c, out, q, own + " · " + c.getString(R.string.set_sec_keyboard), "keyboard",
                 "keyboard tastiera shortcuts scorciatoie keys tasti typing");
         page(c, out, q, own + " · " + c.getString(R.string.frames_title), "frames", "active frames riquadri row limit close chiudi");

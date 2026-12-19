@@ -75,6 +75,18 @@ margins) is worked out from the size of the view, never from a device name.
   Edit the drawing there and run it; give it a directory to get SVG previews. `Picture` shows
   one (three layers, animated), `EmptyState` is a picture with its words and one key. The guide
   has its own ink-and-paper colours on coloured cards; everything else keeps to `Look`.
+- Text is written with `Ui.regular`, `Ui.semibold` and `Ui.light`, never with a typeface made
+  where it is used: they are the phone's own font, or Source Sans 3 when the settings ask for the
+  launcher's (`Prefs.OWN_FONT`, loaded by `Ui.fonts`). The home is made again when the choice
+  changes. A new screen is looked at in both: the phone's font is the wider of the two.
+- The first-launch guide (`setup/SetupActivity`) is a row of steps, each a coloured card with a
+  picture, a title, a few lines and one key. A step that this phone has nothing to say about is
+  left out by `skipped()`: the search step where there is a keyboard, the widgets step while
+  `Prefs.WIDGETS_PAGE_DEFAULT` is false. A step that shows the home itself uses `HomeDemo`, a
+  small home with the real page indicator, instead of a picture. The emulators always report a
+  keyboard; to see the guide as a phone without one, start it as root with
+  `am start -n io.github.giannoccarol.mora10/.setup.SetupActivity --ei step 4 --ez keys false`
+  (`step` is the step to open on, also one that is left out).
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

@@ -48,6 +48,18 @@ public final class Prefs {
     public static final String HUB_CALLS = "hub_calls";
     public static final String HUB_SMS = "hub_sms";
     public static final String SHOW_BADGES = "show_badges";
+    /** true: the page of widgets is on the home while it holds something; false: never. */
+    public static final String WIDGETS_PAGE = "widgets_page";
+    /**
+     * Whether the page of widgets is on until the user says otherwise. Off for now: it is turned
+     * on in the settings. Making this true also brings the step about widgets into the
+     * first-launch guide (SetupActivity).
+     */
+    public static final boolean WIDGETS_PAGE_DEFAULT = false;
+
+    public static boolean widgetsPage(Context c) {
+        return get(c).getBoolean(WIDGETS_PAGE, WIDGETS_PAGE_DEFAULT);
+    }
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
@@ -55,6 +67,9 @@ public final class Prefs {
     public static final String LAUNCH_VIA_FRAMES = "launch_via_frames";
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
     public static final String HUB_THEME = "hub_theme";
+
+    /** false (default): everything is written in the phone's own font; true: in the launcher's Source Sans 3. */
+    public static final String OWN_FONT = "own_font";
 
     /** Icon size on the home, in percent of the normal size. */
     public static final String ICON_SIZE = "icon_size";

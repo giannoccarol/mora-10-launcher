@@ -8,8 +8,9 @@ to 0.7.0, which were not published by themselves.
 Built and checked on the emulators on 19 December 2026, pushed to GitHub the same day, uploaded to
 "Closed testing - Alpha" and sent for review (it takes the place of 30000) together with the new
 full descriptions of the store listing in English and Italian. The only message of the Console
-was the usual one about the missing deobfuscation file, and its quick checks found nothing. **Not
-in a ROM and not installed on a phone yet.**
+was the usual one about the missing deobfuscation file, and its quick checks found nothing. It
+was approved and made available to the testers the same day. **Not in a ROM and not installed on
+a phone yet.**
 
 ## What changed from 0.7.0
 

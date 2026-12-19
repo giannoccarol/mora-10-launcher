@@ -1,12 +1,16 @@
 # Release 0.7.2: the apps of a work profile, pinned apps in Active Frames
 
-Version code 70200, version name 0.7.2. Both changes were asked for by the first people who
-tried the launcher.
+Version code 70200, version name 0.7.2, for the "Closed testing - Alpha" track. Both changes were
+asked for by the first people who tried the launcher.
 
 ## Status
 
-Built and checked on the emulators on 19 December 2026. **Not uploaded to Google Play, not in a
-ROM and not installed on a phone yet.**
+Built and checked on the emulators on 19 December 2026, pushed to GitHub, uploaded to "Closed
+testing - Alpha" and sent for review the same day (it takes the place of 70100, which had been
+approved a few hours earlier). The only message of the Console was the usual one about the
+missing deobfuscation file. bb2droid's `main` pins this version (its commit 2fe5277): it built in
+the LineageOS 18.1 tree (`m Mora10Launcher`) and the APK read back as 0.7.2. **Not in a ROM
+release and not installed on a phone yet.**
 
 ## What changed from 0.7.1
 
@@ -36,7 +40,7 @@ ROM and not installed on a phone yet.**
 
 - No new permission: `aapt2 dump permissions` on the release APK lists the same ten as 0.7.1.
   The system gives the home app the list of a work profile's apps and starts them for it.
-- Nothing was uploaded. The release notes below are for when it is.
+- The store listing was left as 0.7.1 made it.
 
 ## For a ROM
 
@@ -45,7 +49,31 @@ ROM and not installed on a phone yet.**
 
 ## Release notes
 
-English:
+On Google Play a tester may come from 0.3.0 as well as from 0.7.1, so the notes sent there cover
+everything since 0.3.0:
+
+```
+<en-US>
+A bigger Hub, a search that answers, widgets, work apps.
+• Hub: drag a row for Later, Flag and Delete; priority; pictures, links and codes; people; today's agenda
+• Search: what you choose comes first; sums, measures and dates; type ? to see it all
+• Widgets: a page after your apps, turned on in the settings
+• Work profile apps on the home and in search
+• Hold an Active Frame to pin its app
+• Your phone's font; the guide shows how to search without a keyboard
+</en-US>
+<it-IT>
+Un Hub più grande, una ricerca che risponde, i widget, le app di lavoro.
+• Hub: trascina una riga per Più tardi, Contrassegna ed Elimina; priorità; immagini, link e codici
+• Ricerca: prima quello che scegli di solito; calcoli, misure e date
+• Widget: una pagina dopo le app, da accendere nelle impostazioni
+• Le app del profilo di lavoro nella home e nella ricerca
+• Tieni premuto un Active Frame per fissare l'app
+• Il carattere del telefono; la guida mostra come cercare senza tastiera
+</it-IT>
+```
+
+For a release that follows 0.7.1, English:
 
 ```
 Work apps and pinned apps.

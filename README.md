@@ -291,7 +291,8 @@ on 19 December 2026.
 
 Version 0.7.2 adds the apps of a work profile and pinned apps in Active Frames, both asked for
 by the first people who tried it: [0.7.2](docs/release/release-0.7.2.md). Checked on the
-emulators with a work profile made for the purpose; not on a phone, and not uploaded yet.
+emulators with a work profile made for the purpose, not on a phone; sent to the closed test on
+Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

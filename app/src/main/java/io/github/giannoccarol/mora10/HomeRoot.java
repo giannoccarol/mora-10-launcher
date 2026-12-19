@@ -38,6 +38,11 @@ public final class HomeRoot extends FrameLayout {
     private final RectF rect = new RectF();
     private VelocityTracker velocity;
     private List<Accounts.Account> peek = new ArrayList<>();
+    /** True from a drag that started with the Hub closed until the Hub has come to rest. */
+    private boolean peeking;
+    private Look peekLook;
+    /** Width of the strip of the peek. */
+    private final float peekWidth = Ui.uf(92);
     private int mode = NONE;
     private float downX;
     private float downY;
@@ -121,6 +126,8 @@ public final class HomeRoot extends FrameLayout {
                     if (horizontal && dx > 0 && (fromEdge || home.pagerAtFirstPage())) {
                         mode = HUB;
                         peek = home.peekAccounts();
+                        peeking = true;
+                        peekLook = Look.get(getContext());
                         downX = e.getX();
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
@@ -297,45 +304,59 @@ public final class HomeRoot extends FrameLayout {
     }
 
     /**
-     * While the Hub is only part of the way in, a strip on its leading edge shows which accounts
-     * have something new: the BB10 "peek".
+     * While the Hub is dragged in, a strip of its own colour runs ahead of its edge and shows
+     * which accounts have something new: the BB10 "peek". It comes out from under the edge as
+     * the drag begins and goes back under it as the Hub opens further, so nothing is ever seen
+     * through it.
+     *
+     * @return how far the strip reaches past the Hub's edge now, in pixels
      */
-    private void drawPeek(Canvas c) {
+    public float peekLead() {
         float p = home.hubProgress();
-        if (p <= 0f || p >= 1f || mode != HUB || startProgress > 0.5f || peek.isEmpty()) return;
-        float alpha = Math.max(0f, Math.min(1f, 1f - (p - 0.30f) / 0.25f));
-        if (alpha <= 0f) return;
-        float edge = p * getWidth();
-        float w = Ui.uf(92);
-        float left = edge - w;
+        if (p <= 0f || p >= 1f) {
+            if (mode != HUB) peeking = false;
+            return 0f;
+        }
+        if (!peeking || peek.isEmpty()) return 0f;
+        float a = p < 0.10f ? p / 0.10f : p <= 0.30f ? 1f : Math.max(0f, 1f - (p - 0.30f) / 0.25f);
+        return peekWidth * a * a * (3f - 2f * a);
+    }
+
+    private void drawPeek(Canvas c) {
+        float lead = peekLead();
+        if (lead <= 0f || peekLook == null) return;
+        float edge = home.hubProgress() * getWidth();
+        float right = edge + lead;
+        c.save();
+        // The Hub lies over what of the strip is still behind its edge.
+        c.clipRect(edge, 0, right, getHeight());
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.withAlpha(0xFF101010, 0.97f * alpha));
-        c.drawRect(left, 0, edge, getHeight(), paint);
+        paint.setColor(peekLook.base);
+        c.drawRect(edge, 0, right, getHeight(), paint);
         float step = Ui.uf(104);
         int n = Math.min(peek.size(), Math.max(1, (int) (getHeight() / step)));
         float top = (getHeight() - n * step) / 2f;
+        float cx = right - peekWidth / 2f;
+        float s = Ui.uf(46);
         for (int i = 0; i < n; i++) {
             Accounts.Account a = peek.get(i);
             float cy = top + i * step + step / 2f;
-            float s = Ui.uf(46);
-            float cx = left + w / 2f;
-            paint.setAlpha(Math.round(255 * alpha));
             if (a.icon != null) {
                 rect.set(cx - s / 2, cy - s / 2 - Ui.uf(10), cx + s / 2, cy + s / 2 - Ui.uf(10));
-                paint.setColor(Ui.withAlpha(0xFFFFFFFF, alpha));
+                paint.setColor(0xFFFFFFFF);
                 c.drawBitmap(a.icon, null, rect, paint);
             } else if (a.glyph != null) {
-                paint.setColor(Ui.withAlpha(Ui.TEXT, alpha));
+                paint.setColor(peekLook.textDim);
                 Glyph.draw(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(10), s, paint, 1.8f, scratch);
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(Ui.ACCENT, alpha));
+            paint.setColor(peekLook.accent);
             paint.setTypeface(Ui.semibold);
             paint.setTextSize(Ui.uf(23));
             paint.setTextAlign(Paint.Align.CENTER);
             c.drawText(String.valueOf(a.unread), cx, cy + s / 2 + Ui.uf(16), paint);
             paint.setTextAlign(Paint.Align.LEFT);
         }
-        paint.setAlpha(255);
+        c.restore();
     }
 }

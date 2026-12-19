@@ -98,7 +98,8 @@ final class ShortcutSource extends Source {
             List<ShortcutInfo> found = la.getShortcuts(q, Process.myUserHandle());
             if (found != null) {
                 for (ShortcutInfo info : found) {
-                    if (!info.isEnabled()) continue;
+                    // One that is kept on the home is found with the apps (AppSource).
+                    if (!info.isEnabled() || info.isPinned()) continue;
                     CharSequence label = !TextUtils.isEmpty(info.getLongLabel()) ? info.getLongLabel() : info.getShortLabel();
                     if (TextUtils.isEmpty(label)) continue;
                     Entry e = new Entry();

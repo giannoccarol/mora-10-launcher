@@ -475,6 +475,15 @@
     <string name="work_paused">Work apps are paused</string>
     <string name="work_paused_text">Turn the work profile on to open %1$s.</string>
     <string name="work_turn_on">Turn on</string>
+    <string name="pin_title">Add to the home</string>
+    <string name="pin_from">From %1$s</string>
+    <string name="pin_add">Add</string>
+    <string name="pin_added">Added to the home</string>
+    <string name="shortcut_of">Shortcut of %1$s</string>
+    <string name="shortcut_plain">Shortcut</string>
+    <string name="shortcut_remove">Remove from the home</string>
+    <string name="shortcut_remove_text">%1$s is taken off the home. It can be added again from its app.</string>
+    <string name="shortcut_remove_do">Remove</string>
     <string name="set_priv_details">System capabilities</string>
     <string name="cap_tasks">List open apps</string>
     <string name="cap_close">Close apps</string>

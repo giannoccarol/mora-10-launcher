@@ -67,11 +67,27 @@ public final class Bars {
 
     /** Colours both strips, and sets dark bar icons when they sit on something light. */
     public static void set(Activity a, int color, boolean lightBars) {
+        set(a, color, color, color, 0f, lightBars);
+    }
+
+    /**
+     * The same for a screen that something slides over from the left, as the Hub does over the
+     * home. Where a {@link Frame} paints the strips, the one at the bottom keeps the colour of
+     * each side up to the edge between them. The one under the status bar is a mix of the two
+     * wherever it is painted: the clock and the signs of the status bar stand on both sides and
+     * can only be all light or all dark, so they need one ground they can be read on.
+     *
+     * @param mixed the mix, for the strip under the status bar and where the system paints both
+     * @param color the colour of what is slid over, to the right of the edge
+     * @param over the colour of what slides in, to the left of the edge
+     * @param edge where the edge is, in pixels from the left; 0 when nothing has come in
+     */
+    public static void set(Activity a, int mixed, int color, int over, float edge, boolean lightBars) {
         Frame f = frame(a);
         // Where a Frame paints the strips the window's own stay clear, or the tint would count twice.
-        a.getWindow().setStatusBarColor(f != null ? 0 : color);
-        a.getWindow().setNavigationBarColor(f != null ? 0 : color);
-        if (f != null) f.setStripColor(color);
+        a.getWindow().setStatusBarColor(f != null ? 0 : mixed);
+        a.getWindow().setNavigationBarColor(f != null ? 0 : mixed);
+        if (f != null) f.setStrips(mixed, color, over, edge);
         View decor = a.getWindow().getDecorView();
         if (edgeToEdge(a)) {
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -107,6 +123,9 @@ public final class Bars {
     /** Keeps its child clear of the bars and the keyboard, and paints the strips it leaves. */
     public static final class Frame extends FrameLayout {
         private final Paint paint = new Paint();
+        private int mixed;
+        private int over;
+        private float edge;
 
         Frame(Context c, boolean underStatus) {
             super(c);
@@ -123,25 +142,40 @@ public final class Bars {
             });
         }
 
-        void setStripColor(int color) {
-            if (paint.getColor() == color) return;
+        void setStrips(int mixed, int color, int over, float edge) {
+            if (paint.getColor() == color && this.mixed == mixed && this.over == over && this.edge == edge) return;
             paint.setColor(color);
+            this.mixed = mixed;
+            this.over = over;
+            this.edge = edge;
             invalidate();
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            if (paint.getColor() == 0) return;
             int w = getWidth();
             int h = getHeight();
             int l = getPaddingLeft();
             int t = getPaddingTop();
             int r = getPaddingRight();
             int b = getPaddingBottom();
-            if (t > 0) c.drawRect(0, 0, w, t, paint);
-            if (b > 0) c.drawRect(0, h - b, w, h, paint);
-            if (l > 0) c.drawRect(0, t, l, h - b, paint);
-            if (r > 0) c.drawRect(w - r, t, w, h - b, paint);
+            int color = paint.getColor();
+            if (t > 0 && mixed != 0) {
+                paint.setColor(mixed);
+                c.drawRect(0, 0, w, t, paint);
+            }
+            // What has slid in from the left takes its own colour as far as its edge.
+            float x = Math.max(0f, Math.min(w, edge));
+            if (x > 0f && over != 0) {
+                paint.setColor(over);
+                if (b > 0) c.drawRect(0, h - b, x, h, paint);
+                if (l > 0) c.drawRect(0, t, Math.min(l, x), h - b, paint);
+            }
+            paint.setColor(color);
+            if (color == 0) return;
+            if (b > 0 && x < w) c.drawRect(x, h - b, w, h, paint);
+            if (l > x) c.drawRect(x, t, l, h - b, paint);
+            if (r > 0 && x < w) c.drawRect(Math.max(x, w - r), t, w, h - b, paint);
         }
     }
 }

@@ -11,9 +11,15 @@ import android.os.UserHandle;
 /**
  * One launchable activity. An app of a work profile is another entry than the same app of the
  * user's own profile: it has its own place on the home, its own frame and its own unread count.
+ *
+ * Or one shortcut that an app asked the home to keep: a page saved from a browser, a web app.
+ * It has a place on the home like an app, and opens inside the app it came from.
  */
 public final class AppInfo {
+    /** The activity; for a shortcut, the activity of its app that it goes with. */
     public final ComponentName component;
+    /** For a shortcut, its id in the app that made it; null for an app. */
+    public final String shortcut;
     /** Stable identifier used in the saved layout. */
     public final String key;
     public final String pkg;
@@ -37,6 +43,7 @@ public final class AppInfo {
 
     AppInfo(ComponentName component, String label, boolean system, UserHandle user, long serial, boolean work) {
         this.component = component;
+        this.shortcut = null;
         this.pkg = component.getPackageName();
         this.user = user;
         this.serial = serial;
@@ -47,6 +54,26 @@ public final class AppInfo {
         this.label = label;
         this.folded = fold(label);
         this.system = system;
+    }
+
+    /** A shortcut kept on the home: see the class comment. */
+    AppInfo(String pkg, String id, ComponentName activity, String label, UserHandle user, long serial, boolean work) {
+        this.component = activity != null ? activity : new ComponentName(pkg, "");
+        this.shortcut = id;
+        this.pkg = pkg;
+        this.user = user;
+        this.serial = serial;
+        this.work = work;
+        this.key = shortcutKey(pkg, id, serial, work);
+        this.owner = owner(pkg, serial, work);
+        this.label = label;
+        this.folded = fold(label);
+        this.system = false;
+    }
+
+    /** The name a shortcut has in the saved layout. */
+    static String shortcutKey(String pkg, String id, long serial, boolean work) {
+        return "shortcut:" + pkg + "/" + id + (work ? "#" + serial : "");
     }
 
     /** The name of a package in a profile: the package alone for the launcher's own profile. */

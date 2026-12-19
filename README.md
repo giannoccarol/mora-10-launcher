@@ -58,6 +58,10 @@ holds something, the page of widgets.
   small case on its icon, beside your own copy of the same app. Each has its own frame and its
   own unread count. While the profile is paused they are grey, and opening one offers to turn
   the profile on.
+- **Shortcuts from other apps**: "Add to Home screen" in a browser, a web app made with Hermit,
+  anything that asks the home to keep a shortcut. It gets a place after the apps, with the small
+  icon of the app it came from at its corner, and is moved, put in folders and found by the
+  search like an app. Its menu takes it off the home.
 - **Moving icons**: hold an icon and drag; hold it at the screen edge to carry it to another page.
 - **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
   indicator between them. The corners are the phone and the camera out of the box; hold one to
@@ -135,8 +139,9 @@ closes them, and closing one only empties its frame, which is still there to ope
   to write; text messages come from the phone, one row for each conversation with its whole
   history, and an answer written in the Hub goes out as a text message. Nothing of them is copied
   into the Hub: it reads them again when they change.
-- **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
-  to stay on the home, keep going to open the Hub.
+- **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts, in the
+  Hub's own colour, running ahead of its edge; let go to stay on the home, keep going and the
+  strip slips back under the Hub as it opens.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
   quickly; it is off the rest of the time.
 - **Nothing gets stuck.** The account list, an open conversation, the agenda and the side menus
@@ -300,6 +305,11 @@ Google Play the same day.
 Version 0.7.3 lets the home hide the status bar, asked for by one of them for phones with a
 small screen: [0.7.3](docs/release/release-0.7.3.md). Checked on the emulators, not on a phone;
 sent to the closed test on Google Play the same day.
+
+Version 0.7.4 takes the shortcuts that browsers and other apps ask the home to keep, and redraws
+the strip of the peek in the Hub's colour: [0.7.4](docs/release/release-0.7.4.md). Checked on
+the emulators with a demo app that asks for a shortcut as a browser does, not with Chrome and
+not on a phone; not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

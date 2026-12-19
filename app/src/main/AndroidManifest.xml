@@ -123,6 +123,22 @@
         </activity>
 
         <!--
+          "Add to Home screen" of a browser, and any app that asks the home to keep one of its
+          shortcuts: Android brings the request to the home app, and only to one that has an
+          activity for this action.
+        -->
+        <activity
+            android:name=".apps.PinActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Sheet">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
+        <!--
           The first-launch guide, and the icon in the app list that opens it. Installed from a
           store, a launcher has no other way in until it is the home app. Once the guide is
           finished the icon opens the settings. The launcher leaves its own package out of its

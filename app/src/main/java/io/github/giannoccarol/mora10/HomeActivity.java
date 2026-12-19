@@ -210,10 +210,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     private void tintStatusBar(float p) {
         Look look = Look.get(this);
-        int bars = Ui.blend(dimColor(), look.base, p);
+        int w = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
         // Phones with a gesture or button bar: the wallpaper continues under it, as under the
-        // status bar. Dark bar icons over a light Hub.
-        Bars.set(this, bars, !look.dark && p > 0.5f);
+        // status bar, and at the bottom the Hub's own colour comes in with the Hub. Dark bar icons
+        // over a light Hub.
+        Bars.set(this, Ui.blend(dimColor(), look.base, p), dimColor(), look.base, p * w + root.peekLead(),
+                !look.dark && p > 0.5f);
     }
 
     /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
@@ -631,19 +633,24 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (!Prefs.bool(this, Prefs.SHOW_BADGES, true)) return 0;
         if (!it.isFolder()) {
             AppInfo a = apps.get(it.key);
-            return a == null ? 0 : hubStore.unreadFor(a.pkg, a.serial, a.work);
+            return a == null ? 0 : unreadOf(a);
         }
         int n = 0;
         for (String key : it.apps) {
             AppInfo a = apps.get(key);
-            if (a != null) n += hubStore.unreadFor(a.pkg, a.serial, a.work);
+            if (a != null) n += unreadOf(a);
         }
         return n;
     }
 
     /** What is unread of an app, in its own profile. */
     public int badgeFor(AppInfo a) {
-        return Prefs.bool(this, Prefs.SHOW_BADGES, true) ? hubStore.unreadFor(a.pkg, a.serial, a.work) : 0;
+        return Prefs.bool(this, Prefs.SHOW_BADGES, true) ? unreadOf(a) : 0;
+    }
+
+    /** A shortcut carries no count: what is unread belongs to the app it came from. */
+    private int unreadOf(AppInfo a) {
+        return a.shortcut != null ? 0 : hubStore.unreadFor(a.pkg, a.serial, a.work);
     }
 
     public int hubUnreadFor(FrameInfo f) {
@@ -696,7 +703,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void onIconDelete(IconView v) {
-        if (v.app != null) uninstall(v.app);
+        if (v.app == null) return;
+        if (v.app.shortcut != null) removeShortcut(v.app);
+        else uninstall(v.app);
+    }
+
+    /** Takes a shortcut off the home, after asking: it can only be had again from its app. */
+    private void removeShortcut(final AppInfo app) {
+        Sheet.confirm(this, getString(R.string.shortcut_remove), getString(R.string.shortcut_remove_text, app.label),
+                getString(R.string.shortcut_remove_do), true, () -> {
+                    if (folder != null) closeFolder();
+                    apps.unpin(app);
+                });
     }
 
     private void uninstall(AppInfo app) {
@@ -736,7 +754,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         final AppInfo app = v.app;
         if (app == null) return;
         a.add(new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> launchApp(app, null)));
-        a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
+        // A shortcut has no page of its own in Android's settings, cannot be hidden and is not
+        // uninstalled: it is taken off the home.
+        final boolean shortcut = app.shortcut != null;
+        if (!shortcut) a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
             try {
                 apps.launcherApps().startAppDetailsActivity(app.component, app.user, null, null);
             } catch (RuntimeException e) {
@@ -755,6 +776,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 closeFolder();
                 syncPages(true);
             }));
+        }
+        if (shortcut) {
+            a.add(new SideMenu.Action(Glyph.TRASH, getString(R.string.shortcut_remove), () -> removeShortcut(app))
+                    .danger());
+            SideMenu.show(root, app.label, a);
+            return;
         }
         a.add(new SideMenu.Action(Glyph.EYE_OFF, getString(R.string.menu_hide), () -> {
             HashSet<String> hidden = new HashSet<>(hiddenApps());
@@ -953,12 +980,15 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             }
         }
         if (frame == null) {
+            // A shortcut opens inside the app it came from: the frame is that app's.
+            AppInfo host = app.shortcut != null ? apps.hostOf(app) : app;
+            if (host == null) host = app;
             frame = new FrameInfo();
             frame.pkg = app.pkg;
             frame.owner = app.owner;
-            frame.component = app.component;
-            frame.app = app;
-            frame.label = app.label;
+            frame.component = host.component;
+            frame.app = host;
+            frame.label = host.label;
         }
         // A pinned app opens where it is pinned; any other takes the first place after the pinned ones.
         final int place = TaskSource.promote(order, frame);
@@ -1028,6 +1058,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** Starts an app in the profile it belongs to: its own, or the work profile. */
     private boolean startApp(AppInfo app, View source) {
+        if (app.shortcut != null) {
+            try {
+                // Only the system knows what a shortcut opens, and it opens it for the home app.
+                Rect from = source != null && source.isAttachedToWindow() ? sourceRect(source) : null;
+                apps.launcherApps().startShortcut(app.pkg, app.shortcut, from, launchOptions(source), app.user);
+                return true;
+            } catch (RuntimeException e) {
+                Haptics.refuse(root);
+                toast(R.string.app_not_found);
+                return false;
+            }
+        }
         if (!app.work) {
             return startSafely(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setComponent(app.component)

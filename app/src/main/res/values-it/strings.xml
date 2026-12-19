@@ -475,6 +475,15 @@
     <string name="work_paused">Le app di lavoro sono in pausa</string>
     <string name="work_paused_text">Riattiva il profilo di lavoro per aprire %1$s.</string>
     <string name="work_turn_on">Riattiva</string>
+    <string name="pin_title">Aggiungi alla home</string>
+    <string name="pin_from">Da %1$s</string>
+    <string name="pin_add">Aggiungi</string>
+    <string name="pin_added">Aggiunta alla home</string>
+    <string name="shortcut_of">Scorciatoia di %1$s</string>
+    <string name="shortcut_plain">Scorciatoia</string>
+    <string name="shortcut_remove">Togli dalla home</string>
+    <string name="shortcut_remove_text">%1$s viene tolta dalla home. Si può aggiungere di nuovo dalla sua app.</string>
+    <string name="shortcut_remove_do">Togli</string>
     <string name="set_priv_details">Capacità di sistema</string>
     <string name="cap_tasks">Elenco delle app aperte</string>
     <string name="cap_close">Chiusura delle app</string>

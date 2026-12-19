@@ -12,6 +12,7 @@ import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -39,7 +40,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** The list of installed, launchable apps with their icons. Loaded off the main thread. */
+/**
+ * The list of installed, launchable apps with their icons, and of the shortcuts that apps asked
+ * the home to keep ({@link PinActivity}). Loaded off the main thread.
+ *
+ * The system remembers which shortcuts this home has pinned and tells nobody else, so the list
+ * of them is asked of the system each time and nothing about them is saved here. It only answers
+ * the home app: while the launcher is not the home app it has no shortcuts to show.
+ */
 public final class AppModel {
     public interface Listener {
         void onAppsChanged();
@@ -58,6 +66,8 @@ public final class AppModel {
     private volatile HashMap<Integer, Long> serialById = new HashMap<>();
     private final UserManager users;
     private volatile boolean loaded;
+    /** Packages whose shortcuts changed since the last reading: their pictures are made again. */
+    private final Set<String> staleShortcuts = Collections.synchronizedSet(new HashSet<String>());
 
     public AppModel(Context context) {
         this.context = context;
@@ -103,6 +113,17 @@ public final class AppModel {
 
             @Override
             public void onPackagesUnavailable(String[] packageNames, UserHandle user, boolean replacing) {
+                reload();
+            }
+
+            @Override
+            public void onShortcutsChanged(String packageName, List<ShortcutInfo> shortcuts, UserHandle user) {
+                // Apps change their own shortcuts all the time: only the ones kept on the home matter.
+                boolean ours = false;
+                for (ShortcutInfo s : shortcuts) if (s.isPinned()) ours = true;
+                for (AppInfo a : apps) if (a.shortcut != null && a.pkg.equals(packageName)) ours = true;
+                if (!ours) return;
+                staleShortcuts.add(packageName);
                 reload();
             }
         }, App.MAIN);
@@ -176,6 +197,31 @@ public final class AppModel {
         return launcherApps;
     }
 
+    /** The app a shortcut came from, or null when that app has no icon of its own. */
+    public AppInfo hostOf(AppInfo shortcut) {
+        return byOwner.get(shortcut.owner);
+    }
+
+    /**
+     * Takes a shortcut off the home. The system keeps, for each app, the list of its shortcuts
+     * that this home has pinned: it is given that list again without this one.
+     */
+    public void unpin(AppInfo shortcut) {
+        ArrayList<String> rest = new ArrayList<>();
+        for (AppInfo a : apps) {
+            if (a != shortcut && a.shortcut != null && a.pkg.equals(shortcut.pkg) && a.serial == shortcut.serial) {
+                rest.add(a.shortcut);
+            }
+        }
+        try {
+            launcherApps.pinShortcuts(shortcut.pkg, rest, shortcut.user);
+        } catch (RuntimeException e) {
+            // Not the home app any more: the system has already let go of them.
+        }
+        staleShortcuts.add(shortcut.pkg);
+        reload();
+    }
+
     public void reload() {
         App.IO.execute(() -> {
             final ArrayList<AppInfo> list = new ArrayList<>();
@@ -239,6 +285,65 @@ public final class AppModel {
                     keys.put(app.key, app);
                     if (!other && !pkgs.containsKey(app.pkg)) pkgs.put(app.pkg, app);
                     if (!owners.containsKey(app.owner)) owners.put(app.owner, app);
+                }
+            }
+            HashSet<String> stale;
+            synchronized (staleShortcuts) {
+                stale = new HashSet<>(staleShortcuts);
+                staleShortcuts.clear();
+            }
+            for (UserHandle user : profiles) {
+                boolean other = !user.equals(me);
+                long serial = users.getSerialNumberForUser(user);
+                List<ShortcutInfo> pinned;
+                try {
+                    if (!launcherApps.hasShortcutHostPermission()) break;
+                    LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
+                    q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                    pinned = launcherApps.getShortcuts(q, user);
+                } catch (RuntimeException e) {
+                    // The system did not answer this time: what was there stays where it is.
+                    for (AppInfo was : old.values()) {
+                        if (was.shortcut != null && was.serial == serial && !keys.containsKey(was.key)) {
+                            list.add(was);
+                            keys.put(was.key, was);
+                        }
+                    }
+                    continue;
+                }
+                if (pinned == null) continue;
+                for (ShortcutInfo info : pinned) {
+                    // One that its app has withdrawn opens nothing any more.
+                    if (!info.isEnabled() || keys.containsKey(AppInfo.shortcutKey(info.getPackage(), info.getId(), serial, other))) {
+                        continue;
+                    }
+                    CharSequence name = info.getShortLabel();
+                    if (name == null || name.length() == 0) name = info.getLongLabel();
+                    AppInfo host = owners.get(AppInfo.owner(info.getPackage(), serial, other));
+                    if (name == null || name.length() == 0) name = host != null ? host.label : info.getId();
+                    AppInfo app = new AppInfo(info.getPackage(), info.getId(), info.getActivity(), String.valueOf(name),
+                            user, serial, other);
+                    app.paused = host != null && host.paused;
+                    AppInfo previous = old.get(app.key);
+                    if (previous != null && previous.icon != null && previous.icon.getWidth() == size
+                            && previous.label.equals(app.label) && previous.paused == app.paused
+                            && !stale.contains(app.pkg)) {
+                        app.icon = previous.icon;
+                    } else {
+                        Bitmap picture = null;
+                        try {
+                            Drawable d = launcherApps.getShortcutIconDrawable(info, DisplayMetrics.DENSITY_XXHIGH);
+                            if (d != null) picture = render(d, size);
+                        } catch (RuntimeException e) {
+                            // Its app's own icon will do.
+                        }
+                        app.icon = picture == null ? (host != null ? host.icon : render(
+                                context.getPackageManager().getDefaultActivityIcon(), size))
+                                : host != null ? from(picture, host.icon) : picture;
+                    }
+                    if (host != null) app.tint = host.tint;
+                    list.add(app);
+                    keys.put(app.key, app);
                 }
             }
             Collections.sort(list, (a, b) -> {
@@ -329,6 +434,27 @@ public final class AppModel {
         p.setColor(0xFFFFFFFF);
         float g = r * 1.25f;
         Glyph.draw(c, Glyph.WORK, cx - g / 2f, cy - g / 2f, g, p, 2.2f, new Path());
+        return out;
+    }
+
+    /**
+     * The picture of a shortcut with the icon of the app it came from, small, at its corner: a
+     * page saved from a browser is told from an app, and from the same page of another browser.
+     */
+    private static Bitmap from(Bitmap picture, Bitmap host) {
+        int size = picture.getWidth();
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(picture, 0, 0, p);
+        float side = size * 0.38f;
+        float edge = size * 0.025f;
+        RectF at = new RectF(size - side, size - side, size, size);
+        // A rim of the home's dark, so the small icon keeps its outline on any picture.
+        p.setColor(0x66000000);
+        c.drawRoundRect(new RectF(at.left - edge, at.top - edge, at.right, at.bottom), side * 0.22f, side * 0.22f, p);
+        p.setColor(0xFFFFFFFF);
+        c.drawBitmap(host, null, at, p);
         return out;
     }
 

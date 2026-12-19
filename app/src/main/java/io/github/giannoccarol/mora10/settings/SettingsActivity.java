@@ -875,6 +875,8 @@ public final class SettingsActivity extends Activity {
         Sheet s = new Sheet(this, getString(R.string.set_hidden_apps));
         s.note(getString(R.string.set_hidden_apps_note));
         for (final AppInfo a : all) {
+            // A shortcut is taken off the home from its own menu, not hidden.
+            if (a.shortcut != null) continue;
             s.toggle(a.icon, a.label, hidden.contains(a.key), on -> {
                 if (on) hidden.add(a.key);
                 else hidden.remove(a.key);

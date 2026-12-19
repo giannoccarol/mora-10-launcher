@@ -94,6 +94,13 @@ margins) is worked out from the size of the view, never from a device name.
   rooted emulator: `pm create-user --profileOf 0 --managed Work`, then with the number it gives
   `settings put --user N secure user_setup_complete 1` (without it the system keeps the profile's
   tasks out of the recent ones) and `am start-user N`; `pm remove-user N` takes it away.
+- A shortcut that an app asked the home to keep (`apps/PinActivity`, "Add to Home screen" of a
+  browser) is an `AppInfo` too, with `shortcut` set to its id: it has a key and a place in the
+  layout like an app, but no entry by package or by owner, no unread count, and it opens with
+  `LauncherApps.startShortcut`. The list of them is asked of the system at each reload; nothing
+  but the place is saved. Where a list of apps must hold apps only, leave out the ones with
+  `shortcut != null`. To ask for one as a browser does:
+  `am start -S -n demo.msg.chat/demo.msg.MainActivity --es pin "Train times"`.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

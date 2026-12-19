@@ -50,6 +50,12 @@ final class AppSource extends Source {
             r.markAt = Match.at(a.folded, q);
             r.markLen = q.folded.length();
         }
+        if (a.shortcut != null) {
+            // The line under it says which app it opens in.
+            AppInfo host = App.get().apps().hostOf(a);
+            r.subtitle = host != null ? c.getString(R.string.shortcut_of, host.label) : c.getString(R.string.shortcut_plain);
+            return r;
+        }
         if (a.work) {
             // The same name as the user's own copy: the line under it says which one this is.
             r.subtitle = c.getString(a.paused ? R.string.work_paused_short : R.string.work_profile);

@@ -17,6 +17,7 @@ the listing; Italian is the translation.
 | [release-0.7.1.md](release-0.7.1.md) | Widgets at the far right and off at first, the phone's font, the search in the guide |
 | [release-0.7.2.md](release-0.7.2.md) | The apps of a work profile, pinned apps in Active Frames |
 | [release-0.7.3.md](release-0.7.3.md) | The status bar can be hidden on the home |
+| [release-0.7.4.md](release-0.7.4.md) | Shortcuts from browsers on the home, a cleaner peek |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

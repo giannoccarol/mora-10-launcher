@@ -36,6 +36,9 @@ final class ReplyBar extends LinearLayout {
     interface Host {
         /** The text went to the app. */
         void sent();
+
+        /** A text message cannot be sent until the user allows the phone to. */
+        void askToSend();
     }
 
     private final Look look;
@@ -221,6 +224,10 @@ final class ReplyBar extends LinearLayout {
     private void send() {
         String text = input.getText().toString().trim();
         if (text.isEmpty() || item == null) return;
+        if (store.replyNeedsPermission(item)) {
+            host.askToSend();
+            return;
+        }
         if (store.reply(item, text)) {
             Haptics.done(input);
             removeCallbacks(saveDraft);

@@ -69,6 +69,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         Pager.Listener, Dock.Listener, PageIndicator.Listener, RemoteAnim.HomeTarget {
     public static final int REQ_CONTACTS = 1;
     public static final int REQ_CALENDAR = 2;
+    public static final int REQ_SMS = 5;
 
     private HomeRoot root;
     private LinearLayout content;

@@ -21,6 +21,15 @@
     <!-- Asked the first time the Hub's agenda is pulled down, and only if the user wants it there. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
+    <!--
+      The Hub with the phone's own call log and text messages. Not in the Google Play build, whose
+      rules keep these from a launcher (app/src/release/AndroidManifest.xml removes them): there the
+      Hub has calls and messages from their notifications only.
+    -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
     <!-- Granted by the user under "usage access", or to a priv-app by the ROM. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 

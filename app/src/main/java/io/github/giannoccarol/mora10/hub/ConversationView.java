@@ -58,6 +58,12 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
 
         /** The name or the picture at the top was touched: who this is, and how to reach them. */
         void personCard(HubItem item);
+
+        /** Call a number, or write it a text message. */
+        void reach(String number, boolean call);
+
+        /** A text message is about to be sent and the phone has not been allowed to yet. */
+        void askToSend();
     }
 
     private final HubStore store;
@@ -369,7 +375,7 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
     }
 
     private void bindReply(String newest) {
-        boolean can = store.replyFor(item) != null;
+        boolean can = store.canReply(item);
         replyBar.show(item, can, newest);
         boolean chat = item.kind == HubItem.KIND_MESSAGE || item.kind == HubItem.KIND_EMAIL
                 || item.kind == HubItem.KIND_SOCIAL;
@@ -397,6 +403,19 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
                 actions.addView(b, lp);
             }
         }
+        // A call or a text message is the phone's own record: its keys are to call and to write.
+        if (item.source != HubItem.SRC_NOTIFICATION && item.person != null && item.person.startsWith("tel:")) {
+            final String number = item.person.substring(4);
+            String[] labels = {c.getString(R.string.hub_card_call), c.getString(R.string.hub_card_text)};
+            for (int i = 0; i < (item.source == HubItem.SRC_SMS ? 1 : 2); i++) {
+                final boolean call = i == 0;
+                KeyButton b = new KeyButton(c, look, call ? Glyph.PHONE : Glyph.SMS).label(labels[i]);
+                b.setOnClickListener(v -> host.reach(number, call));
+                LayoutParams lp = new LayoutParams(Math.round(Ui.uf(23) * 0.56f * labels[i].length()) + Ui.u(96), Ui.u(58));
+                lp.setMargins(0, 0, Ui.u(8), 0);
+                actions.addView(b, lp);
+            }
+        }
         actionScroll.setVisibility(actions.getChildCount() > 0 ? VISIBLE : GONE);
         if (focusedAction && actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
     }
@@ -404,6 +423,11 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
     @Override
     public void sent() {
         reload();
+    }
+
+    @Override
+    public void askToSend() {
+        host.askToSend();
     }
 
     @Override

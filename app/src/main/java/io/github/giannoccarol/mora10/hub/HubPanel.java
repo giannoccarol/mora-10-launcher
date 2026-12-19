@@ -514,7 +514,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     /** Opens an entry; with a time, at the message of that time (one a search found). */
     private void openItem(HubItem it, boolean focusReply, long at) {
-        boolean chat = it.conv != null || store.replyFor(it) != null;
+        boolean chat = it.conv != null || store.canReply(it);
         StatusBarNotification live = store.liveFor(it);
         boolean hasActions = live != null && live.getNotification().actions != null
                 && live.getNotification().actions.length > 0;
@@ -649,7 +649,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         Context c = getContext();
         ArrayList<SideMenu.Action> a = new ArrayList<>();
         a.add(new SideMenu.Action(Glyph.solid(Glyph.OPEN), c.getString(R.string.open_in_app), () -> openInApp(it)));
-        if (store.replyFor(it) != null) {
+        if (store.canReply(it)) {
             a.add(new SideMenu.Action(Glyph.solid(Glyph.REPLY), c.getString(R.string.hub_reply), () -> openItem(it, true)));
         }
         a.add(new SideMenu.Action(it.unread ? Glyph.READ : Glyph.UNREAD,
@@ -747,7 +747,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             @Override
             public void openEntry(HubItem it, boolean reply) {
                 if (!store.items().contains(it)) return;
-                if (store.replyFor(it) != null) {
+                if (store.canReply(it)) {
                     openItem(it, reply);
                 } else {
                     // It cannot be answered from here: straight to its chat in the app.
@@ -782,6 +782,17 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     /** The card of a contact found by the home's search. */
     public void showPerson(String name, People.Person p) {
         PersonCard.show(home, cardHost, name, p, null);
+    }
+
+    @Override
+    public void reach(String number, boolean call) {
+        home.startSafely(call ? io.github.giannoccarol.mora10.search.SearchEngine.dial(getContext(), number)
+                : new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), null);
+    }
+
+    @Override
+    public void askToSend() {
+        home.requestPermissions(new String[] {android.Manifest.permission.SEND_SMS}, HomeActivity.REQ_SMS);
     }
 
     @Override

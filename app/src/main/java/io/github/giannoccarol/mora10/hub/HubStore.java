@@ -72,6 +72,9 @@ public final class HubStore {
     private final ArrayList<HubItem> bin = new ArrayList<>();
     private final Runnable emptyBin = this::commitDeletes;
     private final Runnable laterDue = this::bringBackDue;
+    /** Reads the call log and the text messages again, a moment after they changed. */
+    private final Runnable readPhone = this::reloadPhone;
+    private android.database.ContentObserver phoneObserver;
     private HashMap<String, HubDb.Rule> rules = new HashMap<>();
     private Set<String> hidden = new HashSet<>();
     private String smsPackage;
@@ -113,6 +116,7 @@ public final class HubStore {
         people = new People(context);
         loadAll();
         lookUpPeople();
+        sourcesChanged();
     }
 
     public Faces faces() {
@@ -491,6 +495,18 @@ public final class HubStore {
         Notification.Action reply = Replies.findReply(sbn.getNotification());
         if (reply != null) replies.put(replyKey(p.conv, key), reply);
         if (p.app != null) Accounts.learn(context, pkg, p.app);
+        // With the call log or the text messages read from the phone, their notifications say
+        // nothing new: the row comes from the phone's own record, a moment later.
+        if (p.kind == HubItem.KIND_CALL && Sources.callsOn(context)) {
+            scheduleReadPhone();
+            return false;
+        }
+        if (p.kind == HubItem.KIND_MESSAGE && pkg.equals(smsPackage()) && Sources.smsOn(context)
+                && SmsSource.has(context, p.lines == null || p.lines.isEmpty() ? p.text
+                        : p.lines.get(p.lines.size() - 1).msg.text)) {
+            scheduleReadPhone();
+            return false;
+        }
 
         HubItem it = null;
         for (HubItem i : items) {
@@ -666,6 +682,15 @@ public final class HubStore {
         it.unread = !read;
         if (read) it.seen = System.currentTimeMillis();
         save(it);
+        if (read && it.source == HubItem.SRC_SMS && Prefs.bool(context, Prefs.HUB_MARK_READ, true)) {
+            for (StatusBarNotification sbn : new ArrayList<>(live.values())) {
+                CharSequence title = sbn.getNotification().extras == null ? null
+                        : sbn.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+                if (sbn.getPackageName().equals(smsPackage()) && title != null && title.toString().equals(it.title)) {
+                    HubService.cancel(sbn.getKey());
+                }
+            }
+        }
         if (read && it.active && Prefs.bool(context, Prefs.HUB_MARK_READ, true)) {
             StatusBarNotification sbn = liveFor(it);
             if (sbn != null) {
@@ -747,6 +772,10 @@ public final class HubStore {
     }
 
     private void forget(final HubItem it, final boolean withMessages) {
+        if (it.source != HubItem.SRC_NOTIFICATION) {
+            Sources.setGone(context, it.conv, System.currentTimeMillis());
+            return;
+        }
         replies.remove(replyKey(it.conv, it.key));
         App.IO.execute(() -> {
             try {
@@ -769,6 +798,7 @@ public final class HubStore {
         suggestions.clear();
         drafts.clear();
         Diag.clear(context);
+        Sources.clear(context);
         App.IO.execute(() -> {
             try {
                 db.clear();
@@ -797,6 +827,8 @@ public final class HubStore {
     public void later(List<HubItem> subset, long until) {
         long now = System.currentTimeMillis();
         for (HubItem it : new ArrayList<>(subset)) {
+            // A call or a text message is the phone's own record: it cannot be put off.
+            if (it.source != HubItem.SRC_NOTIFICATION) continue;
             if (until > now) {
                 it.later = until;
                 it.unread = false;
@@ -1062,8 +1094,36 @@ public final class HubStore {
         }
     }
 
+    /** Whether an entry can be answered from the Hub: by its app's reply action, or as a text message. */
+    public boolean canReply(HubItem it) {
+        if (it.source == HubItem.SRC_SMS) {
+            return Sources.declared(context, android.Manifest.permission.SEND_SMS) && it.person != null;
+        }
+        return it.source == HubItem.SRC_NOTIFICATION && replyFor(it) != null;
+    }
+
+    /** True for a text message when sending has not been allowed yet: the user is asked first. */
+    public boolean replyNeedsPermission(HubItem it) {
+        return it.source == HubItem.SRC_SMS && !Sources.canSend(context);
+    }
+
     /** Answers a conversation through its reply action and records the sent text. */
     public boolean reply(HubItem it, String message) {
+        if (it.source == HubItem.SRC_SMS) {
+            String number = it.person != null && it.person.startsWith("tel:") ? it.person.substring(4) : null;
+            if (!Sources.canSend(context) || !SmsSource.send(context, number, message)) return false;
+            it.text = message;
+            it.lastOut = true;
+            it.unread = false;
+            it.time = System.currentTimeMillis();
+            it.seen = it.time;
+            save(it);
+            Collections.sort(items, BY_TIME);
+            changed();
+            // The phone writes the sent message down itself: the row is read again once it has.
+            App.MAIN.postDelayed(readPhone, 1500);
+            return true;
+        }
         Notification.Action a = replyFor(it);
         if (a == null || !Replies.send(context, a, message)) return false;
         if (it.conv != null) {
@@ -1089,15 +1149,116 @@ public final class HubStore {
     }
 
     public void loadMessages(final String conv, final MessagesCallback cb) {
+        final long since = System.currentTimeMillis() - keepMillis();
+        String name = "";
+        for (HubItem it : items) if (conv.equals(it.conv)) name = it.title;
+        final String title = name;
         App.IO.execute(() -> {
             List<HubItem.Msg> read;
             try {
-                read = db.messages(conv);
+                if (conv.startsWith("sms|")) read = SmsSource.history(context, conv, since, title);
+                else if (conv.startsWith("call|")) read = CallSource.history(context, conv, since);
+                else read = db.messages(conv);
             } catch (RuntimeException e) {
                 read = new ArrayList<>();
             }
             final List<HubItem.Msg> out = read;
             App.MAIN.post(() -> cb.onMessages(out));
+        });
+    }
+
+    // ---- the phone's own records: calls and text messages ---------------------------------
+
+    private long keepMillis() {
+        return Prefs.get(context).getInt(Prefs.HUB_KEEP_DAYS, 30) * 24L * 60 * 60 * 1000;
+    }
+
+    /** The sources were allowed, refused or switched: the Hub follows them, or lets them go. */
+    public void sourcesChanged() {
+        boolean any = Sources.callsOn(context) || Sources.smsOn(context);
+        if (any && phoneObserver == null) {
+            phoneObserver = new android.database.ContentObserver(App.MAIN) {
+                @Override
+                public void onChange(boolean self) {
+                    scheduleReadPhone();
+                }
+            };
+            try {
+                if (Sources.callsOn(context)) {
+                    context.getContentResolver().registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true,
+                            phoneObserver);
+                }
+                if (Sources.smsOn(context)) {
+                    context.getContentResolver().registerContentObserver(android.net.Uri.parse("content://sms"), true,
+                            phoneObserver);
+                }
+            } catch (RuntimeException ignored) {
+                // No such record on this phone: the rows are read when the Hub is asked to.
+            }
+        } else if (!any && phoneObserver != null) {
+            context.getContentResolver().unregisterContentObserver(phoneObserver);
+            phoneObserver = null;
+        }
+        reloadPhone();
+    }
+
+    private void scheduleReadPhone() {
+        App.MAIN.removeCallbacks(readPhone);
+        App.MAIN.postDelayed(readPhone, 600);
+    }
+
+    /** Reads the call log and the text messages and puts their rows among the Hub's own. */
+    private void reloadPhone() {
+        App.MAIN.removeCallbacks(readPhone);
+        final boolean calls = Sources.callsOn(context);
+        final boolean sms = Sources.smsOn(context);
+        final long since = System.currentTimeMillis() - keepMillis();
+        final String dialer = dialerPackage();
+        final String smsApp = smsPackage();
+        App.IO.execute(() -> {
+            final ArrayList<HubItem> read = new ArrayList<>();
+            if (calls) read.addAll(CallSource.read(context, since, dialer));
+            if (sms) read.addAll(SmsSource.read(context, since, smsApp));
+            App.MAIN.post(() -> {
+                boolean had = false;
+                // A row that is still there stays the same object, so that an entry open on it stays open.
+                HashMap<String, HubItem> before = new HashMap<>();
+                for (int i = items.size() - 1; i >= 0; i--) {
+                    HubItem old = items.get(i);
+                    if (old.source != HubItem.SRC_NOTIFICATION) {
+                        before.put(old.conv, old);
+                        items.remove(i);
+                        had = true;
+                    }
+                }
+                for (int i = 0; i < read.size(); i++) {
+                    HubItem now = read.get(i);
+                    HubItem old = before.get(now.conv);
+                    if (old == null) continue;
+                    old.title = now.title;
+                    old.text = now.text;
+                    old.time = now.time;
+                    old.unread = now.unread;
+                    old.lastOut = now.lastOut;
+                    old.flagged = now.flagged;
+                    old.seen = now.seen;
+                    old.person = now.person;
+                    read.set(i, old);
+                }
+                if (read.isEmpty() && !had) return;
+                // With the phone's own record of calls and messages, the rows their notifications left are doubles.
+                for (int i = items.size() - 1; i >= 0; i--) {
+                    HubItem it = items.get(i);
+                    if ((calls && it.kind == HubItem.KIND_CALL)
+                            || (sms && it.kind == HubItem.KIND_MESSAGE && it.pkg.equals(smsApp) && !it.active)) {
+                        removeAt(i);
+                    }
+                }
+                for (HubItem it : read) if (!hidden.contains(it.pkg)) items.add(it);
+                Collections.sort(items, BY_TIME);
+                for (HubItem it : read) findPerson(it, null);
+                changed();
+            });
         });
     }
 
@@ -1144,6 +1305,12 @@ public final class HubStore {
     }
 
     private void save(final HubItem it) {
+        if (it.source != HubItem.SRC_NOTIFICATION) {
+            // Not a row of the Hub's database: only what the Hub knows of it is written down.
+            Sources.setSeen(context, it.conv, it.unread ? 0 : Math.max(it.seen, it.time));
+            Sources.setFlagged(context, it.conv, it.flagged);
+            return;
+        }
         final ContentValues v = HubDb.values(it);
         App.IO.execute(() -> {
             try {

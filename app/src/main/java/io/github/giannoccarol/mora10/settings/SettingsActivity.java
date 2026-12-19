@@ -164,6 +164,7 @@ public final class SettingsActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         // Contacts may just have been allowed: the Hub looks its senders up.
         App.get().hub().peopleChanged();
+        App.get().hub().sourcesChanged();
         build();
     }
 

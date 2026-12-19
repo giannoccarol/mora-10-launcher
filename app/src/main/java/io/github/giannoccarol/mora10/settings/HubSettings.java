@@ -24,6 +24,7 @@ import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubItem;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.hub.People;
+import io.github.giannoccarol.mora10.hub.Sources;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -87,6 +88,15 @@ final class HubSettings {
                 a.requestPermissions(new String[] {Manifest.permission.READ_CALENDAR}, 4);
             }
         });
+        // Only in builds that may ask for them: the Google Play build has neither.
+        if (Sources.callsDeclared(a)) {
+            phoneSource(a, R.string.set_hub_calls, R.string.set_hub_calls_sum, Manifest.permission.READ_CALL_LOG,
+                    Prefs.HUB_CALLS, Sources.callsAllowed(a));
+        }
+        if (Sources.smsDeclared(a)) {
+            phoneSource(a, R.string.set_hub_sms, R.string.set_hub_sms_sum, Manifest.permission.READ_SMS, Prefs.HUB_SMS,
+                    Sources.smsAllowed(a));
+        }
         a.pickOne(R.string.set_hub_agenda, Prefs.HUB_AGENDA_DAYS, Glyph.CALENDAR,
                 new int[] {R.string.agenda_days_0, R.string.agenda_days_1, R.string.agenda_days_2});
 
@@ -107,6 +117,21 @@ final class HubSettings {
                 () -> Sheet.confirm(a, a.getString(R.string.set_hub_clear), a.getString(R.string.set_hub_clear_confirm),
                         a.getString(R.string.delete), true, store::clear));
         a.row(a.getString(R.string.set_hub_diag), a.getString(R.string.set_hub_diag_sum), null, () -> showDiagnostics(a));
+    }
+
+    /** A row for the call log or the text messages: it asks for the permission, then turns the source on and off. */
+    private static void phoneSource(final SettingsActivity a, int title, int summary, final String permission,
+            final String key, final boolean allowed) {
+        final boolean on = allowed && Prefs.bool(a, key, true);
+        a.row(a.getString(title), a.getString(summary), a.yesNo(on), () -> {
+            if (!allowed) {
+                a.requestPermissions(new String[] {permission}, 6);
+                return;
+            }
+            Prefs.put(a, key, !on);
+            App.get().hub().sourcesChanged();
+            a.build();
+        });
     }
 
     /** Every account; one touched shows its rules. */

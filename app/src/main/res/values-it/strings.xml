@@ -15,6 +15,7 @@
     <string name="yes">Sì</string>
     <string name="no">No</string>
     <string name="today">Oggi</string>
+    <string name="tomorrow">Domani</string>
     <string name="yesterday">Ieri</string>
     <string name="dock_phone">Telefono</string>
     <string name="dock_search">Cerca</string>
@@ -347,6 +348,19 @@
     <string name="hub_rule_up">Sposta su</string>
     <string name="hub_rule_down">Sposta giù</string>
     <string name="diag_face_contact">foto dai tuoi contatti</string>
+    <string name="sec_calendar">Calendario</string>
+    <string name="set_hub_calendar_sum">I tuoi appuntamenti quando tiri giù la lista dell\'Hub</string>
+    <string name="set_hub_agenda">L\'agenda mostra</string>
+    <string name="agenda_days_0">Oggi e domani</string>
+    <string name="agenda_days_1">Oggi</string>
+    <string name="agenda_days_2">Una settimana</string>
+    <string name="agenda_new">Nuovo appuntamento</string>
+    <string name="agenda_alarm">Prossima sveglia</string>
+    <string name="agenda_need">Consenti il calendario per vedere qui i tuoi appuntamenti. Sono letti quando si apre e non vengono conservati.</string>
+    <string name="agenda_allow">Mostra il mio calendario</string>
+    <string name="agenda_empty">Nient\'altro in programma.</string>
+    <string name="agenda_all_day">Tutto il giorno</string>
+    <string name="agenda_untitled">(Senza titolo)</string>
     <string name="set_hub_diag">Diagnostica</string>
     <string name="set_hub_diag_sum">Cosa capisce l\'Hub delle notifiche di ogni app</string>
     <string name="diag_note">Cosa capisce l\'Hub di ogni app che gli ha scritto, tipo per tipo. Qui non resta nulla di ciò che dicono i messaggi. Tocca un\'app per le sue impostazioni di notifica.</string>

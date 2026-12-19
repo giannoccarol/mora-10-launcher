@@ -18,6 +18,7 @@ import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.hub.AccountRules;
+import io.github.giannoccarol.mora10.hub.Agenda;
 import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubItem;
@@ -77,6 +78,17 @@ final class HubSettings {
                 a.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 1);
             }
         });
+
+        final boolean calendar = Agenda.allowed(a);
+        a.row(a.getString(R.string.sec_calendar), a.getString(R.string.set_hub_calendar_sum), a.yesNo(calendar), () -> {
+            if (calendar) {
+                a.open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.getPackageName(), null)));
+            } else {
+                a.requestPermissions(new String[] {Manifest.permission.READ_CALENDAR}, 4);
+            }
+        });
+        a.pickOne(R.string.set_hub_agenda, Prefs.HUB_AGENDA_DAYS, Glyph.CALENDAR,
+                new int[] {R.string.agenda_days_0, R.string.agenda_days_1, R.string.agenda_days_2});
 
         a.header(R.string.set_grp_hub_history);
         a.toggle(R.string.set_hub_pictures, R.string.set_hub_pictures_sum, Prefs.HUB_PICTURES, true);

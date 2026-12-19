@@ -15,6 +15,7 @@
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
     <string name="yesterday">Yesterday</string>
     <string name="dock_phone">Phone</string>
     <string name="dock_search">Search</string>
@@ -347,6 +348,19 @@
     <string name="hub_rule_up">Move up</string>
     <string name="hub_rule_down">Move down</string>
     <string name="diag_face_contact">picture from your contacts</string>
+    <string name="sec_calendar">Calendar</string>
+    <string name="set_hub_calendar_sum">Your appointments when the Hub\'s list is pulled down</string>
+    <string name="set_hub_agenda">The agenda shows</string>
+    <string name="agenda_days_0">Today and tomorrow</string>
+    <string name="agenda_days_1">Today</string>
+    <string name="agenda_days_2">A week</string>
+    <string name="agenda_new">New appointment</string>
+    <string name="agenda_alarm">Next alarm</string>
+    <string name="agenda_need">Allow the calendar to see your appointments here. They are read when this opens and not kept.</string>
+    <string name="agenda_allow">Show my calendar</string>
+    <string name="agenda_empty">Nothing else on.</string>
+    <string name="agenda_all_day">All day</string>
+    <string name="agenda_untitled">(No title)</string>
     <string name="set_hub_diag">Diagnostics</string>
     <string name="set_hub_diag_sum">What the Hub makes of each app\'s notifications</string>
     <string name="diag_note">What the Hub makes of each app that has written to it, kind by kind. Nothing of what the messages say is kept here. Touch an app for its notification settings.</string>

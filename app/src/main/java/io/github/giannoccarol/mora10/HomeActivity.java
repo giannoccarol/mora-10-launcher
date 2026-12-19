@@ -65,6 +65,7 @@ import java.util.Set;
 public final class HomeActivity extends Activity implements AppModel.Listener, TaskSource.Listener,
         Pager.Listener, Dock.Listener, PageIndicator.Listener, RemoteAnim.HomeTarget {
     public static final int REQ_CONTACTS = 1;
+    public static final int REQ_CALENDAR = 2;
 
     private HomeRoot root;
     private LinearLayout content;
@@ -367,6 +368,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == REQ_CONTACTS) App.get().hub().peopleChanged();
+        if (requestCode == REQ_CALENDAR) hub.calendarAnswered();
         if (requestCode == REQ_CONTACTS && search != null) search.rerun();
     }
 

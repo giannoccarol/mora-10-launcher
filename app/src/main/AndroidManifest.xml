@@ -18,6 +18,8 @@
     <!-- Asked at run time, only for the search features that use them. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Asked the first time the Hub's agenda is pulled down, and only if the user wants it there. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- Granted by the user under "usage access", or to a priv-app by the ROM. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />

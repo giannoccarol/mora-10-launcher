@@ -54,6 +54,8 @@ import java.util.List;
  */
 public final class HubPanel extends FrameLayout implements ConversationView.Host {
     private static final int SIDE = HubList.SIDE;
+    /** How far the list is pulled down, in units, before letting go leaves the agenda open. */
+    private static final int AGENDA_LATCH = 84;
 
     private final HomeActivity home;
     private final HubStore store;
@@ -85,6 +87,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final TextView undoText;
     /** The account that was shown before a pinch narrowed the list. */
     private Accounts.Account beforePinch;
+    /** The agenda that comes down over the top of the list, and the veil it casts on the rows below. */
+    private final AgendaView agenda;
+    private final View agendaVeil;
+    private boolean agendaOpen;
+    private boolean agendaArmed;
     /** Where the words searched for were found, entry by entry; null until the search has answered. */
     private HashMap<HubItem, HubStore.Found> found;
     private Accounts.Account account;
@@ -224,11 +231,42 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             public void picked() {
                 showPicking();
             }
+
+            @Override
+            public void agendaPull(float distance) {
+                pullAgenda(distance);
+            }
+
+            @Override
+            public void agendaRelease(float distance) {
+                setAgenda(distance > Ui.uf(AGENDA_LATCH), true);
+            }
         });
         body.addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         emptyBox = new EmptyState(c, look);
         body.addView(emptyBox, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        agendaVeil = new View(c);
+        agendaVeil.setBackgroundColor(look.scrim);
+        agendaVeil.setOnClickListener(v -> setAgenda(false, true));
+        agendaVeil.setVisibility(GONE);
+        body.addView(agendaVeil, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        agenda = new AgendaView(home, look, new AgendaView.Host() {
+            @Override
+            public void askCalendar() {
+                home.requestPermissions(new String[] {android.Manifest.permission.READ_CALENDAR}, HomeActivity.REQ_CALENDAR);
+            }
+
+            @Override
+            public void closeAgenda() {
+                setAgenda(false, true);
+            }
+        });
+        // Laid out from the start, out of sight above the list, so that a pull has its height to go by.
+        agenda.setVisibility(INVISIBLE);
+        LayoutParams aglp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        aglp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(70));
+        body.addView(agenda, aglp);
         column.addView(body, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         // The actions are a row of keys: accounts, unread, compose (the main one), search, more.
@@ -431,6 +469,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     /** Called when the Hub slides away: back to the list of the whole Hub next time. */
     public void onHidden() {
+        setAgenda(false, false);
         setTidy(false);
         list.setPicking(false);
         list.gatherPiles();
@@ -780,6 +819,73 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         home.startSafely(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null);
     }
 
+    // ---- the agenda ----------------------------------------------------------------------
+
+    /** The list is pulled down from its top by this much: the agenda follows the finger in. */
+    private void pullAgenda(float distance) {
+        if (agenda.getVisibility() != VISIBLE) {
+            agenda.reload();
+            agenda.animate().cancel();
+            agenda.setVisibility(VISIBLE);
+            agendaVeil.setVisibility(VISIBLE);
+        }
+        float h = Math.max(1, agenda.getHeight());
+        // It comes in as far as it is tall; past that it gives a little, like a thing at the end of its run.
+        float y = distance <= h ? distance - h : (distance - h) * 0.25f;
+        agenda.setTranslationY(y);
+        agendaVeil.setAlpha(Math.min(1f, distance / h));
+        boolean armed = distance > Ui.uf(AGENDA_LATCH);
+        if (armed != agendaArmed) {
+            agendaArmed = armed;
+            Haptics.threshold(list, armed);
+        }
+    }
+
+    private void setAgenda(boolean open, boolean animate) {
+        agendaArmed = false;
+        if (!open && !agendaOpen && agenda.getVisibility() != VISIBLE) return;
+        boolean was = agendaOpen;
+        agendaOpen = open;
+        float h = Math.max(1, agenda.getHeight());
+        agenda.animate().cancel();
+        agendaVeil.animate().cancel();
+        if (open) {
+            if (agenda.getVisibility() != VISIBLE) {
+                agenda.reload();
+                agenda.setVisibility(VISIBLE);
+                agendaVeil.setVisibility(VISIBLE);
+                agenda.setTranslationY(-h);
+                agendaVeil.setAlpha(0f);
+            }
+            if (animate && Motion.on()) {
+                agenda.animate().translationY(0f).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING)
+                        .withEndAction(null).start();
+                agendaVeil.animate().alpha(1f).setDuration(Motion.MOVE).withEndAction(null).start();
+            } else {
+                agenda.setTranslationY(0f);
+                agendaVeil.setAlpha(1f);
+            }
+        } else {
+            Runnable gone = () -> {
+                agenda.setVisibility(INVISIBLE);
+                agendaVeil.setVisibility(GONE);
+            };
+            if (animate && Motion.on()) {
+                agenda.animate().translationY(-h - Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+                        .withEndAction(gone).start();
+                agendaVeil.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(null).start();
+            } else {
+                gone.run();
+            }
+            if (was && !list.isInTouchMode()) focusList();
+        }
+    }
+
+    /** The user answered the question about the calendar: the agenda reads it, if it may. */
+    public void calendarAnswered() {
+        if (agenda.getVisibility() == VISIBLE) agenda.reload();
+    }
+
     // ---- sorting through rows ------------------------------------------------------------
 
     /** The list the Hub opens on: everything, or the priority entries if the user chose so. */
@@ -974,6 +1080,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             closeConversation();
             return true;
         }
+        if (agendaOpen) {
+            setAgenda(false, true);
+            return true;
+        }
         if (drawer.isOpen()) {
             drawer.set(false);
             return true;
@@ -1034,7 +1144,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             }
             return false;
         }
+        // The agenda has rows of its own to move among; the trackpad pushed up from the first row brings it.
+        if (agendaOpen) return false;
         int pos = list.getSelectedItemPosition();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && list.hasFocus() && pos <= 0 && !list.picking()) {
+            setAgenda(true, true);
+            post(agenda::focusFirst);
+            return true;
+        }
         if (event.isShiftPressed() && (keyCode == KeyEvent.KEYCODE_N || keyCode == KeyEvent.KEYCODE_P
                 || keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
             // Shift and a step: the row left behind and the one arrived at are picked.

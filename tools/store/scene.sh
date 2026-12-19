@@ -9,6 +9,7 @@
 #   scene.sh demo      status bar: Wi-Fi, full battery, the current time, no notifications
 #   scene.sh tap TEXT  tap the element whose text or description is TEXT
 #   scene.sh contacts  the four invented contacts (once per emulator)
+#   scene.sh agenda    a local calendar with three appointments, for the Hub's agenda
 #   scene.sh classic   square profile only, once: no navigation bar, no on-screen keyboard
 set -u
 P="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; A="$P/tools/store/adb.sh"; D="$P/tools/store/data"
@@ -65,6 +66,19 @@ case "${1:-}" in
       "$A" shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'${c#*:}' --bind data2:i:2"
     done
     "$A" shell content query --uri content://com.android.contacts/contacts --projection display_name
+    ;;
+  agenda)
+    # A local calendar with three appointments (two later today, one tomorrow), for the Hub's agenda.
+    # (The next alarm shows there too when one is set in the clock app.)
+    "$A" shell pm grant $M android.permission.READ_CALENDAR
+    "$A" shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=mora&account_type=LOCAL' --bind account_name:s:mora --bind account_type:s:LOCAL --bind name:s:Mora --bind calendar_displayName:s:Mora --bind calendar_color:i:-14575885 --bind calendar_access_level:i:700 --bind ownerAccount:s:mora --bind visible:i:1 --bind sync_events:i:1"
+    id=$("$A" shell content query --uri content://com.android.calendar/calendars --projection _id | tr -d '\r' | grep -o "_id=[0-9]*" | cut -d= -f2 | sort -n | tail -1)
+    now=$("$A" shell date +%s | tr -d '\r')
+    tz=$("$A" shell getprop persist.sys.timezone | tr -d '\r'); [ -z "$tz" ] && tz=UTC
+    ev() { "$A" shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$id --bind title:s:'$1' --bind eventLocation:s:'$2' --bind dtstart:l:$(( (now + $3) * 1000 )) --bind dtend:l:$(( (now + $4) * 1000 )) --bind eventTimezone:s:$tz"; }
+    ev "Call with the studio" "" 3600 5400
+    ev "Dentist" "Via Roma 12" 14400 18000
+    ev "Lunch with Anna" "Trattoria da Gino" 90000 95400
     ;;
   classic)
     # Like the Classic: hardware keys instead of a navigation bar (the Pixel launcher draws the

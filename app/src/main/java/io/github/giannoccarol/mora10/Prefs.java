@@ -42,6 +42,8 @@ public final class Prefs {
     public static final String HUB_PICTURES = "hub_pictures";
     /** The user's ready answers, one a line; absent until they are changed. */
     public static final String HUB_QUICK_REPLIES = "hub_quick_replies";
+    /** How far ahead the Hub's agenda looks: 0 (default) today and tomorrow, 1 today, 2 a week. */
+    public static final String HUB_AGENDA_DAYS = "hub_agenda_days";
     public static final String SHOW_BADGES = "show_badges";
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";

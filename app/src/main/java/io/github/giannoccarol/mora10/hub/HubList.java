@@ -70,6 +70,12 @@ final class HubList extends ListView {
 
         /** The rows picked changed. */
         void picked();
+
+        /** The list, at its top, is being pulled down by this much: the agenda comes with it. */
+        void agendaPull(float distance);
+
+        /** The pull was let go at this distance. */
+        void agendaRelease(float distance);
     }
 
     static final int ACT_DELETE = 0;
@@ -138,6 +144,8 @@ final class HubList extends ListView {
     private boolean swallow;
     private boolean pinching;
     private float pinchStart;
+    /** The list is being pulled down from its top, which brings the agenda. */
+    private boolean pulling;
 
     HubList(Context c, Look look, HubStore store, final Host host) {
         super(c);
@@ -461,12 +469,25 @@ final class HubList extends ListView {
                 }
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (startsRowDrag(e)) return true;
+                if (startsRowDrag(e) || startsPull(e)) return true;
                 break;
             default:
                 break;
         }
         return super.onInterceptTouchEvent(e);
+    }
+
+    /** Whether the touch, at the top of the list, has moved down far enough to pull the agenda. */
+    private boolean startsPull(MotionEvent e) {
+        if (pulling || dragged != null || pinching || picking || e.getPointerCount() > 1 || open != null) return false;
+        if (canScrollVertically(-1)) return false;
+        float dx = e.getX() - downX;
+        float dy = e.getY() - downY;
+        if (dy < slop * 1.5f || dy < Math.abs(dx) * 1.5f) return false;
+        pulling = true;
+        downY = e.getY();
+        getParent().requestDisallowInterceptTouchEvent(true);
+        return true;
     }
 
     /** Takes hold of the row under the finger once the touch has moved to the left far enough. */
@@ -489,11 +510,31 @@ final class HubList extends ListView {
         // With no child to take the touch the list gets the moves itself, without being asked
         // whether to intercept them: the row is taken hold of here too, and the list's own touch
         // (a press that would become a click) is called off.
-        if (!swallow && dragged == null && e.getActionMasked() == MotionEvent.ACTION_MOVE && startsRowDrag(e)) {
+        if (!swallow && dragged == null && !pulling && e.getActionMasked() == MotionEvent.ACTION_MOVE
+                && (startsRowDrag(e) || startsPull(e))) {
             MotionEvent cancel = MotionEvent.obtain(e);
             cancel.setAction(MotionEvent.ACTION_CANCEL);
             super.onTouchEvent(cancel);
             cancel.recycle();
+            return true;
+        }
+        if (pulling) {
+            float d = Math.max(0f, e.getY() - downY);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    host.agendaPull(d);
+                    break;
+                case MotionEvent.ACTION_UP:
+                    pulling = false;
+                    host.agendaRelease(d);
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    pulling = false;
+                    host.agendaRelease(0f);
+                    break;
+                default:
+                    break;
+            }
             return true;
         }
         if (swallow) {

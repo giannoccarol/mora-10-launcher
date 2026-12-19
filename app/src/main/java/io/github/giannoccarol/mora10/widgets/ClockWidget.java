@@ -49,8 +49,17 @@ final class ClockWidget extends MoraWidget {
         setContentDescription(home.getString(R.string.widget_clock));
     }
 
+    private static final String[] FACES = {"", "stack", "hands", "day"};
+
+    /** How the time is shown: 0 in figures, 1 hours over minutes, 2 with hands, 3 the day first. */
+    private int face() {
+        String first = item.conf.split(";")[0];
+        for (int i = 1; i < FACES.length; i++) if (FACES[i].equals(first)) return i;
+        return 0;
+    }
+
     private boolean hands() {
-        return item.conf.contains("hands");
+        return face() == 2;
     }
 
     /** The time zone of the second city, or null when there is none. */
@@ -75,9 +84,10 @@ final class ClockWidget extends MoraWidget {
         return () -> {
             Sheet s = new Sheet(c, c.getString(R.string.widget_clock));
             s.keys(c.getString(R.string.widget_clock_face), new String[] {c.getString(R.string.widget_clock_figures),
-                    c.getString(R.string.widget_clock_hands)}, hands() ? 1 : 0, which -> {
+                    c.getString(R.string.widget_clock_stack), c.getString(R.string.widget_clock_hands),
+                    c.getString(R.string.widget_clock_day)}, face(), which -> {
                         String zone = zone();
-                        item.conf = (which == 1 ? "hands" : "") + (zone == null ? "" : ";zone=" + zone);
+                        item.conf = FACES[which] + (zone == null ? "" : ";zone=" + zone);
                         changed.run();
                         invalidate();
                     });
@@ -94,7 +104,7 @@ final class ClockWidget extends MoraWidget {
     }
 
     private void setZone(String zone, Runnable changed) {
-        item.conf = (hands() ? "hands" : "") + (zone == null ? "" : ";zone=" + zone);
+        item.conf = FACES[face()] + (zone == null ? "" : ";zone=" + zone);
         changed.run();
         invalidate();
     }
@@ -114,13 +124,50 @@ final class ClockWidget extends MoraWidget {
 
         String date = DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
                 | DateUtils.FORMAT_NO_YEAR);
-        if (!date.isEmpty()) date = date.substring(0, 1).toUpperCase(Locale.getDefault()) + date.substring(1);
+        date = capital(date);
+        // The same, shorter, for a narrow widget.
+        String brief = capital(DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
+                | DateUtils.FORMAT_NO_YEAR | DateUtils.FORMAT_ABBREV_ALL));
         long alarm = Agenda.nextAlarm(ctx);
         String alarmAt = alarm == 0 ? null : (DateUtils.isToday(alarm) ? "" : DateUtils.formatDateTime(ctx, alarm,
                 DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_WEEKDAY) + " ") + DateFormat.getTimeFormat(ctx).format(alarm);
 
         float textLeft = pad;
-        if (hands()) {
+        int face = face();
+        if (face == 1) {
+            // Hours over minutes, as large as the height allows: the hours heavy, the minutes light.
+            Calendar cal = Calendar.getInstance();
+            boolean day24 = DateFormat.is24HourFormat(ctx);
+            int hour = day24 ? cal.get(Calendar.HOUR_OF_DAY) : cal.get(Calendar.HOUR) == 0 ? 12 : cal.get(Calendar.HOUR);
+            String hh = String.format(Locale.US, day24 ? "%02d" : "%d", hour);
+            String mm = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE));
+            float size = Math.min((h - Ui.uf(30)) / 1.86f, w * 0.3f);
+            tp.setTextSize(size);
+            tp.setTypeface(Ui.semibold);
+            tp.setColor(look.text);
+            float top = (h - size * 1.86f) / 2f;
+            c.drawText(hh, pad - size * 0.04f, top + size * 0.84f, tp);
+            float wide = tp.measureText(hh);
+            tp.setTypeface(Ui.light);
+            tp.setColor(look.accent);
+            c.drawText(mm, pad - size * 0.04f, top + size * 1.74f, tp);
+            wide = Math.max(wide, tp.measureText(mm));
+            textLeft = pad + wide + Ui.uf(26);
+        } else if (face == 3) {
+            // The day of the month first, like a leaf of a calendar; the time among the lines beside it.
+            Calendar cal = Calendar.getInstance();
+            String dd = String.valueOf(cal.get(Calendar.DAY_OF_MONTH));
+            float size = Math.min(h * 0.62f, w * 0.3f);
+            tp.setTypeface(Ui.light);
+            tp.setTextSize(size);
+            tp.setColor(look.accent);
+            c.drawText(dd, pad - size * 0.04f, h / 2f + size * 0.35f, tp);
+            textLeft = pad + tp.measureText(dd) + Ui.uf(24);
+            String time = DateFormat.getTimeFormat(ctx).format(now);
+            date = capital(DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_WEEKDAY)) + ", " + time;
+            brief = capital(DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL))
+                    + ", " + time;
+        } else if (hands()) {
             // A plain face: twelve marks, two hands.
             float r = Math.min(h / 2f - Ui.uf(18), w * 0.2f);
             float cx = pad + r;
@@ -153,7 +200,20 @@ final class ClockWidget extends MoraWidget {
 
         float lines = 1 + (alarmAt != null ? 1 : 0) + (zone != null ? 1 : 0);
         float y;
-        if (!hands()) {
+        if (face == 3) {
+            // Under the weekday and the time, the month and the year.
+            lines += 1;
+            y = h / 2f - (lines - 1) * Ui.uf(17) + Ui.uf(9);
+            tp.setTypeface(Ui.semibold);
+            tp.setTextSize(Ui.uf(27));
+            tp.setColor(look.text);
+            c.drawText(pick(w - textLeft - Ui.uf(14), date, brief), textLeft, y, tp);
+            y += Ui.uf(34);
+            date = capital(DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_MONTH_DAY
+                    | DateUtils.FORMAT_SHOW_YEAR));
+            brief = capital(DateUtils.formatDateTime(ctx, now, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_MONTH_DAY
+                    | DateUtils.FORMAT_SHOW_YEAR | DateUtils.FORMAT_ABBREV_ALL));
+        } else if (face == 0) {
             float size = Math.min(h * 0.46f, w * 0.26f);
             tp.setTypeface(Ui.light);
             tp.setTextSize(size);
@@ -169,7 +229,7 @@ final class ClockWidget extends MoraWidget {
         tp.setTypeface(Ui.regular);
         tp.setTextSize(Ui.uf(26));
         tp.setColor(look.textDim);
-        c.drawText(date, textLeft, y, tp);
+        c.drawText(pick(w - textLeft - Ui.uf(14), date, brief), textLeft, y, tp);
         if (alarmAt != null) {
             y += Ui.uf(34);
             float g = Ui.uf(22);
@@ -187,7 +247,22 @@ final class ClockWidget extends MoraWidget {
             there.setTimeZone(TimeZone.getTimeZone(zone));
             tp.setTextSize(Ui.uf(23));
             tp.setColor(look.textFaint);
-            c.drawText(city(zone) + "  " + there.format(new java.util.Date(now)), textLeft, y, tp);
+            c.drawText(fit(city(zone) + "  " + there.format(new java.util.Date(now)), w - textLeft - Ui.uf(14)), textLeft, y, tp);
         }
+    }
+
+    private static String capital(String s) {
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.getDefault()) + s.substring(1);
+    }
+
+    /** The first of the lines that fits the room, with the paint as it is set; else the last, cut. */
+    private String pick(float room, String... lines) {
+        for (String line : lines) if (tp.measureText(line) <= room) return line;
+        return fit(lines[lines.length - 1], room);
+    }
+
+    /** A line cut to the room it has, with the paint as it is set. */
+    private String fit(String text, float room) {
+        return android.text.TextUtils.ellipsize(text, tp, Math.max(1, room), android.text.TextUtils.TruncateAt.END).toString();
     }
 }

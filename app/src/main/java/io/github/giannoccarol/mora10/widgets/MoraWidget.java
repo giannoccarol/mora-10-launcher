@@ -26,13 +26,16 @@ public abstract class MoraWidget extends View {
     public static final String DEVICE = "mora:device";
     public static final String NOTE = "mora:note";
     public static final String COUNTDOWN = "mora:countdown";
+    public static final String STOPWATCH = "mora:stopwatch";
     /** Every kind, in the order the picker shows them. */
-    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN};
+    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN,
+            STOPWATCH};
 
     protected final HomeActivity home;
     protected final Look look;
     protected final WidgetModel.Item item;
     private boolean shown;
+    private Runnable saver;
 
     protected MoraWidget(HomeActivity home, Look look, WidgetModel.Item item) {
         super(home);
@@ -63,6 +66,8 @@ public abstract class MoraWidget extends View {
                 return new NoteWidget(home, look, item);
             case COUNTDOWN:
                 return new CountdownWidget(home, look, item);
+            case STOPWATCH:
+                return new StopwatchWidget(home, look, item);
             default:
                 return null;
         }
@@ -88,6 +93,8 @@ public abstract class MoraWidget extends View {
                 return R.string.widget_note;
             case COUNTDOWN:
                 return R.string.widget_countdown;
+            case STOPWATCH:
+                return R.string.widget_stopwatch;
             default:
                 return R.string.widget_clock;
         }
@@ -113,6 +120,8 @@ public abstract class MoraWidget extends View {
                 return R.string.widget_note_about;
             case COUNTDOWN:
                 return R.string.widget_countdown_about;
+            case STOPWATCH:
+                return R.string.widget_stopwatch_about;
             default:
                 return R.string.widget_clock_about;
         }
@@ -133,6 +142,7 @@ public abstract class MoraWidget extends View {
             case DEVICE:
             case NOTE:
             case COUNTDOWN:
+            case STOPWATCH:
                 return new int[] {2, 2};
             default:
                 return new int[] {4, 2};
@@ -152,6 +162,16 @@ public abstract class MoraWidget extends View {
     }
 
     protected void onShown() {}
+
+    /** The page gives each widget the way to have what it keeps in its item written down. */
+    public final void setSaver(Runnable r) {
+        saver = r;
+    }
+
+    /** What the widget keeps in its item changed, by itself and not from its settings. */
+    protected final void saved() {
+        if (saver != null) saver.run();
+    }
 
     protected void onHidden() {}
 

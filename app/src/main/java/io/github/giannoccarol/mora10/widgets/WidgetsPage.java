@@ -125,6 +125,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
             MoraWidget w = MoraWidget.create(home, look, it);
             if (w == null) return null;
             content = w;
+            w.setSaver(() -> model.save(home));
             settings = w.settings(home, () -> model.save(home));
         } else {
             AppWidgetHostView v = host.view(it.id);

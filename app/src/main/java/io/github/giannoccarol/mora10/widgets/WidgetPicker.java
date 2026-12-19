@@ -91,6 +91,8 @@ public final class WidgetPicker {
                 return Glyph.NOTE;
             case MoraWidget.COUNTDOWN:
                 return Glyph.CALENDAR;
+            case MoraWidget.STOPWATCH:
+                return Glyph.CLOCK;
             default:
                 return Glyph.CLOCK;
         }

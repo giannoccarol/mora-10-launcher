@@ -15,6 +15,7 @@ import android.os.BatteryManager;
 import android.os.Environment;
 import android.os.StatFs;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.text.format.Formatter;
 
 import io.github.giannoccarol.mora10.HomeActivity;
@@ -70,8 +71,24 @@ final class DeviceWidget extends MoraWidget {
         int w = getWidth();
         int h = getHeight();
         Context ctx = getContext();
-        float pad = Ui.uf(24);
-        float r = Math.min(h / 2f - Ui.uf(20), Ui.uf(70));
+        float pad = Ui.uf(22);
+        float gap = Ui.uf(20);
+        String state = ctx.getString(charging ? R.string.widget_device_charging : R.string.widget_device_battery);
+        String room = null;
+        try {
+            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+            room = ctx.getString(R.string.widget_device_free, Formatter.formatShortFileSize(ctx, fs.getAvailableBytes()));
+        } catch (RuntimeException ignored) {
+            // The battery alone.
+        }
+        tp.setTypeface(Ui.regular);
+        tp.setTextSize(Ui.uf(26));
+        float words = tp.measureText(state);
+        tp.setTextSize(Ui.uf(22));
+        if (room != null) words = Math.max(words, tp.measureText(room));
+        // The ring is as large as the words beside it allow.
+        float r = Math.min(Math.min(h / 2f - Ui.uf(20), Ui.uf(70)), (w - pad * 2 - gap - words) / 2f);
+        r = Math.max(r, Ui.uf(36));
         float cx = pad + r;
         float cy = h / 2f;
         rect.set(cx - r, cy - r, cx + r, cy + r);
@@ -91,20 +108,17 @@ final class DeviceWidget extends MoraWidget {
         tp.setColor(look.text);
         c.drawText(pct, cx - tp.measureText(pct) / 2f, cy + r * 0.18f, tp);
 
-        float left = cx + r + Ui.uf(26);
+        float left = cx + r + gap;
+        float fits = w - left - Ui.uf(14);
         tp.setTypeface(Ui.regular);
         tp.setTextSize(Ui.uf(26));
         tp.setColor(look.text);
-        c.drawText(ctx.getString(charging ? R.string.widget_device_charging : R.string.widget_device_battery), left,
-                cy - Ui.uf(8), tp);
-        try {
-            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-            String free = Formatter.formatShortFileSize(ctx, fs.getAvailableBytes());
+        c.drawText(TextUtils.ellipsize(state, tp, fits, TextUtils.TruncateAt.END).toString(), left,
+                room == null ? cy + Ui.uf(9) : cy - Ui.uf(8), tp);
+        if (room != null) {
             tp.setTextSize(Ui.uf(22));
             tp.setColor(look.textDim);
-            c.drawText(ctx.getString(R.string.widget_device_free, free), left, cy + Ui.uf(26), tp);
-        } catch (RuntimeException ignored) {
-            // The battery alone.
+            c.drawText(TextUtils.ellipsize(room, tp, fits, TextUtils.TruncateAt.END).toString(), left, cy + Ui.uf(26), tp);
         }
     }
 }

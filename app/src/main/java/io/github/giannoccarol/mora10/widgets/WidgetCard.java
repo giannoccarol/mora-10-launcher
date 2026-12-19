@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -20,6 +21,8 @@ import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
+
+import java.util.ArrayList;
 
 /**
  * The frame every widget on the page stands in: soft corners, the same for the launcher's own
@@ -47,6 +50,9 @@ final class WidgetCard extends FrameLayout {
     private final Host host;
     private final View content;
     private FrameLayout keys;
+    private LinearLayout box;
+    /** Every key of the arranging, in order: up, down, width, taller, shorter, settings if any, remove, done. */
+    private final ArrayList<KeyButton> all = new ArrayList<>();
     private boolean arranging;
     private float downX;
     private float downY;
@@ -84,6 +90,8 @@ final class WidgetCard extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (content instanceof AppWidgetHostView && w > 0 && h > 0) host.widgets().size((AppWidgetHostView) content, w, h);
+        // Made wider, taller or shorter while its keys are out: they take the new room.
+        if (arranging) post(this::layoutKeys);
     }
 
     @Override
@@ -114,18 +122,12 @@ final class WidgetCard extends FrameLayout {
         if (on) {
             Haptics.lift(this);
             if (keys == null) buildKeys();
+            layoutKeys();
             keys.setVisibility(VISIBLE);
             keys.setAlpha(0f);
             keys.animate().alpha(1f).setDuration(Motion.QUICK).start();
             animate().scaleX(1.03f).scaleY(1.03f).translationZ(Ui.uf(14)).setDuration(Motion.SETTLE)
                     .setInterpolator(Motion.SPRING).start();
-            if (!isInTouchMode() && keys.getChildCount() > 0) {
-                post(() -> {
-                    View first = ((LinearLayout) keys.getChildAt(0)).getChildAt(0);
-                    if (first instanceof LinearLayout) first = ((LinearLayout) first).getChildAt(0);
-                    if (first != null) first.requestFocus();
-                });
-            }
         } else {
             Haptics.drop(this);
             if (keys != null) keys.setVisibility(GONE);
@@ -139,44 +141,73 @@ final class WidgetCard extends FrameLayout {
         Context c = getContext();
         keys = new FrameLayout(c);
         keys.setBackgroundColor(Ui.withAlpha(look.base, 0.72f));
-        LinearLayout box = new LinearLayout(c);
+        box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        LinearLayout top = new LinearLayout(c);
-        top.setGravity(Gravity.CENTER);
-        LinearLayout bottom = new LinearLayout(c);
-        bottom.setGravity(Gravity.CENTER);
-        add(top, Glyph.UP, R.string.hub_rule_up, false, () -> host.move(this, -1));
-        add(top, Glyph.DOWN, R.string.hub_rule_down, false, () -> host.move(this, 1));
-        add(top, Glyph.FRAMES, R.string.widget_width, false, () -> host.resize(this, true, 0));
-        add(top, Glyph.PLUS, R.string.widget_taller, false, () -> host.resize(this, false, 1));
-        add(top, Glyph.MINUS, R.string.widget_shorter, false, () -> host.resize(this, false, -1));
-        if (settings != null) add(bottom, Glyph.GEAR, R.string.settings_title, false, settings);
-        add(bottom, Glyph.TRASH, R.string.widget_remove, true, () -> host.remove(this));
+        all.add(key(Glyph.UP, R.string.hub_rule_up, false, () -> host.move(this, -1)));
+        all.add(key(Glyph.DOWN, R.string.hub_rule_down, false, () -> host.move(this, 1)));
+        all.add(key(Glyph.FRAMES, R.string.widget_width, false, () -> host.resize(this, true, 0)));
+        all.add(key(Glyph.PLUS, R.string.widget_taller, false, () -> host.resize(this, false, 1)));
+        all.add(key(Glyph.MINUS, R.string.widget_shorter, false, () -> host.resize(this, false, -1)));
+        if (settings != null) all.add(key(Glyph.GEAR, R.string.sec_settings, false, settings));
+        all.add(key(Glyph.TRASH, R.string.widget_remove, true, () -> host.remove(this)));
         KeyButton done = new KeyButton(c, look, Glyph.CHECK).round().primary();
         done.setContentDescription(c.getString(R.string.hub_done));
         done.setOnClickListener(v -> setArranging(false));
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.u(58), Ui.u(58));
-        dlp.leftMargin = Ui.u(8);
-        bottom.addView(done, dlp);
-        // Each row as wide as its keys: left to itself the first would take the width of the second.
-        box.addView(top, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        blp.topMargin = Ui.u(8);
-        box.addView(bottom, blp);
+        all.add(done);
         keys.addView(box, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         addView(keys, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
-    private void add(LinearLayout row, String glyph, int name, boolean danger, final Runnable run) {
+    private KeyButton key(String glyph, int name, boolean danger, final Runnable run) {
         Context c = getContext();
         KeyButton k = new KeyButton(c, look, glyph).round();
         if (danger) k.tone(look.dangerTonal, look.danger);
         k.setContentDescription(c.getString(name));
         k.setOnClickListener(v -> run.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.u(58), Ui.u(58));
-        if (row.getChildCount() > 0) lp.leftMargin = Ui.u(8);
-        row.addView(k, lp);
+        return k;
+    }
+
+    /**
+     * Lays the keys in the room the card has: two rows, or one on a card one row high. A card too
+     * small for all of them (half the width, one row) keeps the keys that make it larger and those
+     * that end the arranging; made larger, it shows the rest.
+     */
+    private void layoutKeys() {
+        if (keys == null || getWidth() == 0) return;
+        View focused = keys.findFocus();
+        for (int i = 0; i < box.getChildCount(); i++) ((ViewGroup) box.getChildAt(i)).removeAllViews();
+        box.removeAllViews();
+        int gap = Ui.u(8);
+        int full = Ui.u(58);
+        int w = getWidth() - gap;
+        int h = getHeight() - gap;
+        ArrayList<KeyButton> show = new ArrayList<>(all);
+        int rows = h >= full * 2 + gap ? 2 : 1;
+        if (rows == 1 && show.size() * (full + gap) - gap > w) {
+            show.clear();
+            show.add(all.get(2));
+            show.add(all.get(3));
+            show.add(all.get(all.size() - 2));
+            show.add(all.get(all.size() - 1));
+        }
+        int perRow = rows == 1 ? show.size() : (show.size() + 1) / 2;
+        int side = Math.min(full, Math.min((w - gap * (perRow - 1)) / perRow, (h - gap * (rows - 1)) / rows));
+        LinearLayout row = null;
+        for (int i = 0; i < show.size(); i++) {
+            if (i % perRow == 0) {
+                row = new LinearLayout(getContext());
+                row.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                if (i > 0) rlp.topMargin = gap;
+                box.addView(row, rlp);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(side, side);
+            if (i % perRow != 0) lp.leftMargin = gap;
+            row.addView(show.get(i), lp);
+        }
+        if (focused != null && show.contains(focused)) focused.requestFocus();
+        else if (focused != null || !isInTouchMode()) show.get(0).requestFocus();
     }
 
     // While it is being arranged the card follows the finger, to be dropped on another's place.

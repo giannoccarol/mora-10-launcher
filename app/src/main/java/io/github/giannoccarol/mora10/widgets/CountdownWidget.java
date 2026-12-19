@@ -114,16 +114,24 @@ final class CountdownWidget extends MoraWidget {
         String what = ctx.getString(days == 0 ? R.string.widget_countdown_today
                 : days > 0 ? (days == 1 ? R.string.widget_countdown_day : R.string.widget_countdown_days)
                 : R.string.widget_countdown_since);
-        c.drawText(what, left, h / 2f - Ui.uf(8), tp);
+        c.drawText(TextUtils.ellipsize(what, tp, w - left - Ui.uf(14), TextUtils.TruncateAt.END).toString(), left,
+                h / 2f - Ui.uf(8), tp);
         tp.setTypeface(Ui.semibold);
         tp.setTextSize(Ui.uf(27));
         tp.setColor(look.text);
-        c.drawText(TextUtils.ellipsize(name, tp, w - left - pad, TextUtils.TruncateAt.END).toString(), left,
+        c.drawText(TextUtils.ellipsize(name, tp, w - left - Ui.uf(14), TextUtils.TruncateAt.END).toString(), left,
                 h / 2f + Ui.uf(26), tp);
         tp.setTypeface(Ui.regular);
         tp.setTextSize(Ui.uf(20));
         tp.setColor(look.textFaint);
-        c.drawText(DateUtils.formatDateTime(ctx, at, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
-                | DateUtils.FORMAT_SHOW_YEAR | DateUtils.FORMAT_ABBREV_ALL), left, h / 2f + Ui.uf(56), tp);
+        // The day with its year, then without, then without the weekday: the longest that fits.
+        String day = null;
+        for (int flags : new int[] {DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_SHOW_YEAR,
+                DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_NO_YEAR, DateUtils.FORMAT_NO_YEAR}) {
+            day = DateUtils.formatDateTime(ctx, at, flags | DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_ALL);
+            if (tp.measureText(day) <= w - left - Ui.uf(14)) break;
+        }
+        c.drawText(TextUtils.ellipsize(day, tp, w - left - Ui.uf(14), TextUtils.TruncateAt.END).toString(), left,
+                h / 2f + Ui.uf(56), tp);
     }
 }

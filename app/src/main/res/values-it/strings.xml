@@ -38,6 +38,10 @@
     <string name="widget_clock_face">Mostrato con</string>
     <string name="widget_clock_figures">Cifre</string>
     <string name="widget_clock_hands">Lancette</string>
+    <string name="widget_clock_stack">In pila</string>
+    <string name="widget_clock_day">Giorno</string>
+    <string name="widget_stopwatch">Cronometro</string>
+    <string name="widget_stopwatch_about">Un tocco lo avvia e lo ferma</string>
     <string name="widget_clock_second">Un\'altra città</string>
     <string name="widget_clock_none">Nessuna</string>
     <string name="widget_agenda">Agenda</string>

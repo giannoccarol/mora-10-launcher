@@ -38,6 +38,10 @@
     <string name="widget_clock_face">Shown with</string>
     <string name="widget_clock_figures">Figures</string>
     <string name="widget_clock_hands">Hands</string>
+    <string name="widget_clock_stack">Stacked</string>
+    <string name="widget_clock_day">Day</string>
+    <string name="widget_stopwatch">Stopwatch</string>
+    <string name="widget_stopwatch_about">A touch starts and stops it</string>
     <string name="widget_clock_second">Another city</string>
     <string name="widget_clock_none">None</string>
     <string name="widget_agenda">Agenda</string>

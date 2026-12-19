@@ -61,6 +61,8 @@ public final class Prefs {
         return get(c).getBoolean(WIDGETS_PAGE, WIDGETS_PAGE_DEFAULT);
     }
     public static final String WALL_DIM = "wallpaper_dim";
+    /** false (default): the home shows the status bar; true: it hides it, for the room it takes. */
+    public static final String HIDE_STATUS_BAR = "hide_status_bar";
     public static final String HIDDEN_APPS = "hidden_apps";
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
     /** true (default): an app opens by taking a frame on Active Frames and growing out of it. */

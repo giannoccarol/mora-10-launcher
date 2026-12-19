@@ -90,6 +90,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private static final int FIRST_GRID = 1;
     /** The typeface this screen was made with: see onStart(). */
     private android.graphics.Typeface madeWith;
+    /** Whether this home was laid out without its status bar: see Bars.hidesStatus(). */
+    private boolean madeWithoutStatus;
     private final ArrayList<GridPage> grids = new ArrayList<>();
     private Layout layout;
     private DragController drag;
@@ -140,6 +142,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         super.onCreate(savedInstanceState);
         Ui.init(this);
         madeWith = Ui.regular;
+        madeWithoutStatus = Bars.hidesStatus(this);
         apps = App.get().apps();
         tasks = App.get().tasks();
         hubStore = App.get().hub();
@@ -231,8 +234,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         started = true;
         // Another font was chosen in the settings: every text on the home is made again with it.
         Ui.fonts(this);
-        if (madeWith != Ui.regular) {
+        // The same when the status bar was turned off or on: the window is laid out another way.
+        if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this)) {
             madeWith = Ui.regular;
+            madeWithoutStatus = Bars.hidesStatus(this);
             recreate();
         }
         // The page of widgets may have been turned on or off in the settings meanwhile.

@@ -67,6 +67,9 @@ holds something, the page of widgets.
   neighbours make room, and sliding along the row flicks through the pages. Hold the finger still
   and the marks gather into a search field.
 - **Unread counts** on icons, taken from the Hub.
+- **The whole screen**: the status bar can be hidden on the home (Settings, Home, Screen), for
+  the room it takes on a small screen. A swipe down still opens the notifications, and the bar
+  is back as soon as an app is in front.
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
@@ -293,6 +296,10 @@ Version 0.7.2 adds the apps of a work profile and pinned apps in Active Frames, 
 by the first people who tried it: [0.7.2](docs/release/release-0.7.2.md). Checked on the
 emulators with a work profile made for the purpose, not on a phone; sent to the closed test on
 Google Play the same day.
+
+Version 0.7.3 lets the home hide the status bar, asked for by one of them for phones with a
+small screen: [0.7.3](docs/release/release-0.7.3.md). Checked on the emulators, not on a phone;
+not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

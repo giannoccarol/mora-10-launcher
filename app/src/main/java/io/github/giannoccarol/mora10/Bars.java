@@ -12,8 +12,10 @@ import android.graphics.Paint;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 /**
@@ -24,6 +26,11 @@ import android.widget.FrameLayout;
  * lay out an app that targets them under the bars, ignore those colours and leave the keyboard to
  * the app. There the screen is wrapped in a {@link Frame} that keeps its content clear of bars and
  * keyboard and paints the strips itself, so the layout and the look are the same on every version.
+ *
+ * A home that hides its status bar ({@link #hidesStatus}) is wrapped in a Frame on every version,
+ * and that Frame leaves no room for the status bar at all. The bar comes back whenever something
+ * else is in front (an app that is opening, a system dialog, the swipe from the top edge): the
+ * home must not move each time, so the bar passes over it.
  */
 public final class Bars {
     private Bars() {}
@@ -35,26 +42,38 @@ public final class Bars {
 
     /** What to give to setContentView: the view itself, or the view inside a {@link Frame}. */
     public static View wrap(Activity a, View content) {
-        if (!edgeToEdge(a)) return content;
-        a.getWindow().setNavigationBarContrastEnforced(false);
-        a.getWindow().setStatusBarContrastEnforced(false);
-        Frame f = new Frame(a);
+        boolean hide = hidesStatus(a);
+        if (!edgeToEdge(a) && !hide) return content;
+        Window w = a.getWindow();
+        w.setNavigationBarContrastEnforced(false);
+        w.setStatusBarContrastEnforced(false);
+        // Before Android 15 the window is told to leave bars and keyboard to the Frame.
+        if (!edgeToEdge(a)) w.setDecorFitsSystemWindows(false);
+        Frame f = new Frame(a, hide);
         f.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        if (hide) hideStatus(w);
         return f;
+    }
+
+    private static Frame frame(Activity a) {
+        View content = a.findViewById(android.R.id.content);
+        if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0
+                && ((ViewGroup) content).getChildAt(0) instanceof Frame) {
+            return (Frame) ((ViewGroup) content).getChildAt(0);
+        }
+        return null;
     }
 
     /** Colours both strips, and sets dark bar icons when they sit on something light. */
     public static void set(Activity a, int color, boolean lightBars) {
-        a.getWindow().setStatusBarColor(color);
-        a.getWindow().setNavigationBarColor(color);
+        Frame f = frame(a);
+        // Where a Frame paints the strips the window's own stay clear, or the tint would count twice.
+        a.getWindow().setStatusBarColor(f != null ? 0 : color);
+        a.getWindow().setNavigationBarColor(f != null ? 0 : color);
+        if (f != null) f.setStripColor(color);
         View decor = a.getWindow().getDecorView();
         if (edgeToEdge(a)) {
-            View content = a.findViewById(android.R.id.content);
-            if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0
-                    && ((ViewGroup) content).getChildAt(0) instanceof Frame) {
-                ((Frame) ((ViewGroup) content).getChildAt(0)).setStripColor(color);
-            }
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             WindowInsetsController ic = decor.getWindowInsetsController();
@@ -65,18 +84,41 @@ public final class Bars {
         }
     }
 
+    /** True for the home screen, and for what it opens over itself, while its status bar is turned off. */
+    public static boolean hidesStatus(Context c) {
+        return c instanceof HomeActivity && Prefs.bool(c, Prefs.HIDE_STATUS_BAR, false);
+    }
+
+    /**
+     * Hides the status bar while this window is in front. A swipe from the top edge shows it for a
+     * moment. The window then reaches under a camera cutout, so that the wallpaper and not a black
+     * band fills that strip; what it shows keeps clear of it.
+     */
+    public static void hideStatus(Window w) {
+        WindowManager.LayoutParams lp = w.getAttributes();
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setAttributes(lp);
+        WindowInsetsController ic = w.getDecorView().getWindowInsetsController();
+        if (ic == null) return;
+        ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        ic.hide(WindowInsets.Type.statusBars());
+    }
+
     /** Keeps its child clear of the bars and the keyboard, and paints the strips it leaves. */
     public static final class Frame extends FrameLayout {
         private final Paint paint = new Paint();
 
-        Frame(Context c) {
+        Frame(Context c, boolean underStatus) {
             super(c);
             setWillNotDraw(false);
             paint.setColor(0);
+            // Under a hidden status bar its room is not kept, shown or not: see the class comment.
+            final int bars = (underStatus ? WindowInsets.Type.systemBars() & ~WindowInsets.Type.statusBars()
+                    : WindowInsets.Type.systemBars()) | WindowInsets.Type.displayCutout();
             setOnApplyWindowInsetsListener((v, in) -> {
-                Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets edge = in.getInsets(bars);
                 Insets ime = in.getInsets(WindowInsets.Type.ime());
-                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                v.setPadding(edge.left, edge.top, edge.right, Math.max(edge.bottom, ime.bottom));
                 return WindowInsets.CONSUMED;
             });
         }

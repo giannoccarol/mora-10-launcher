@@ -154,6 +154,8 @@ public final class Sheet extends Dialog {
                 ic.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
             }
+            // Over a home that hides its status bar the panel must not bring it back.
+            if (Bars.hidesStatus(c)) Bars.hideStatus(w);
         }
     }
 

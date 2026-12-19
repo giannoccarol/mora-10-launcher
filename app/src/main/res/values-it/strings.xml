@@ -411,6 +411,9 @@
     <string name="set_grp_grid">Icone</string>
     <string name="set_grp_corners">Angoli in basso</string>
     <string name="set_grp_apps">App e gesti</string>
+    <string name="set_grp_screen">Schermo</string>
+    <string name="set_hide_status">Nascondi la barra di stato</string>
+    <string name="set_hide_status_sum">Più spazio per la home. Scorrendo in giù dal bordo in alto ricompare per un momento</string>
     <string name="set_grp_widgets">Widget</string>
     <string name="set_widgets_page">Pagina dei widget</string>
     <string name="set_widgets_page_sum">L\'ultima pagina, a destra delle app. I widget si aggiungono dal menu della home; da spenta restano salvati</string>

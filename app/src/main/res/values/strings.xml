@@ -411,6 +411,9 @@
     <string name="set_grp_grid">Icons</string>
     <string name="set_grp_corners">Bottom corners</string>
     <string name="set_grp_apps">Apps and gestures</string>
+    <string name="set_grp_screen">Screen</string>
+    <string name="set_hide_status">Hide the status bar</string>
+    <string name="set_hide_status_sum">More room for the home. A swipe down from the top edge shows it for a moment</string>
     <string name="set_grp_widgets">Widgets</string>
     <string name="set_widgets_page">Page of widgets</string>
     <string name="set_widgets_page_sum">The last page, to the right of the apps. Widgets are added from the home\'s menu; off, they are kept</string>

@@ -202,6 +202,12 @@ Android 15 and later lay the window out under the system bars and leave the keyb
 search above the on-screen keyboard and Back on the Android 16 emulator (`moraplay`, see
 `docs/release/README.md`) as well as on the square Android 11 one.
 
+A home that hides its status bar (`Prefs.HIDE_STATUS_BAR`, `Bars.hidesStatus()`) is wrapped by
+`Bars` on every version, Android 11 included, and leaves no room for the bar whether it shows or
+not: the bar comes back over the home each time an app opens or the system puts something in
+front, and the home must not move. A `Sheet` opened from that home hides the bar too. Try a
+change there with the switch on and off, and with a cutout turned on in the developer options.
+
 ## Commits
 
 - Messages in English, saying what changed and why.

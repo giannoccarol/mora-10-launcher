@@ -759,6 +759,9 @@ public final class SettingsActivity extends Activity {
                 () -> Wallpapers.apply(c));
         toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
 
+        header(R.string.set_grp_screen);
+        toggle(R.string.set_hide_status, R.string.set_hide_status_sum, Prefs.HIDE_STATUS_BAR, false);
+
         header(R.string.set_grp_widgets);
         toggle(R.string.set_widgets_page, R.string.set_widgets_page_sum, Prefs.WIDGETS_PAGE, Prefs.WIDGETS_PAGE_DEFAULT);
 

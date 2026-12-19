@@ -48,6 +48,10 @@ launcher, e viene cancellato quando lo disinstalli.
 - **Ciò che scegli nella ricerca.** Per mettere per primo quello che apri di solito, la ricerca
   ricorda quali risultati hai scelto, per quali lettere, e le ultime ricerche. Resta nella memoria
   privata del launcher; puoi svuotarla o disattivarla dalle impostazioni.
+- **I widget.** Un widget di un'altra app che metti nella pagina dei widget è disegnato da
+  quell'app; il launcher gli dà un posto e non legge ciò che mostra. I widget del launcher mostrano
+  ciò che esso legge già quando lo hai consentito: l'Hub, i tuoi appuntamenti, i contatti
+  preferiti, e il titolo e la copertina del brano in riproduzione (con l'accesso alle notifiche).
 - **La disposizione della home e le impostazioni**, conservate nella memoria privata del launcher.
 
 ## Che cosa esce dal telefono

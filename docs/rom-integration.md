@@ -65,6 +65,7 @@ privileged install still works; it just does less.
 | `START_TASKS_FROM_RECENTS` | signature\|privileged | priv-app + allowlist XML | A frame resumes exactly where the app was left |
 | `CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS` | signature\|privileged | priv-app + allowlist XML | The app's window shrinks into its frame and grows out of it |
 | `PACKAGE_USAGE_STATS` | signature\|privileged\|appop | priv-app + allowlist XML | Only used by the unprivileged fallback |
+| `BIND_APPWIDGET` | signature\|privileged | priv-app + allowlist XML | Other apps' widgets go on the page of widgets without the system asking first |
 | `READ_FRAME_BUFFER` | signature | platform certificate | Frames show the app's last screenshot |
 | `REMOVE_TASKS` | signature | platform certificate | The cross on a frame really closes the app |
 

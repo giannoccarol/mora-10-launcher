@@ -48,7 +48,8 @@ app, and does more when a ROM ships it as a system app.
 
 ### Home
 
-From left to right: the Hub, the Active Frames, then pages of apps.
+From left to right: the Hub, the Active Frames, the page of widgets when there are any, then
+pages of apps.
 
 - **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
   Columns and rows are settings.
@@ -172,6 +173,23 @@ The Italian verbs work too: `chiama`, `scrivi`, `rispondi`, `evento`, `sveglia`,
 `suona`, `traduci`, `copia`, `torcia`, `cerca`. The launcher has no network permission: a web
 search or a keyword opens an address in your browser.
 
+### Widgets
+
+A page of widgets stands between Active Frames and the apps, once the first widget is put on it
+(the home's menu, or `add widget` in the search). It scrolls; a widget takes half the width or all
+of it, and as many rows as you give it. Hold a widget to lift it: keys move it up and down, change
+its width and height, open its settings or take it off the page, and it can be dragged onto
+another to take its place.
+
+- **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
+  **Clock** (figures or hands, the date, the next alarm, a second city), **Hub** (what is unread
+  and the newest entries: a touch opens one), **Agenda** (your next appointments), **Now playing**
+  (song, cover and keys of whichever player is on), **People** (your favourite contacts: a touch
+  opens the person's card), **Quick actions** (the torch, and whatever apps and launcher actions
+  you put there).
+- **Other apps' widgets** live on the same page, in the same frames. The first time, Android asks
+  whether the launcher may hold widgets; a ROM that ships the launcher grants that beforehand.
+
 ### Look
 
 <p align="center">
@@ -273,6 +291,10 @@ Not done or not verified yet:
   has only test apps that post notifications of the same shapes. Settings → Hub → Diagnostics
   says, app by app and without any message text, what the Hub understood.
 - **The pinch on the Hub's list** could not be tried on the emulator, which has one finger.
+- **Widgets were tried on the emulators only**: the launcher's own, and a few of other apps
+  (Gallery, the Google search bar, the Clock's digital one). A widget with a list that scrolls
+  inside the page that scrolls was not tried. A widget of another app is drawn by that app: how it
+  looks in these frames depends on it.
 - **The search has no network.** It works out sums, measures and dates itself, but it has no
   weather, no currency rates and no suggestions from the web. It does not look through photos or
   documents: Android and Google Play do not give those to a launcher.
@@ -378,8 +400,10 @@ app/src/main/java/io/github/giannoccarol/mora10/
   Motion, Haptics                                                how it moves and what the hand feels
   apps/       app list, saved layout, grid pages, icons, folders, dragging
   frames/     Active Frames and where they come from (TaskSource)
-  hub/        notification listener, store, accounts, list, conversation, replies
-  search/     search screen and engine (instant actions)
+  hub/        notification listener, store and database, accounts and their rules, list,
+              conversation, replies, people, agenda
+  search/     search screen, the sources it asks, sums, measures and dates
+  widgets/    the page of widgets, other apps' widgets, the launcher's own
   settings/   launcher settings (index and pages), grid preview, key shortcuts and their keyboard
   setup/      the first-launch guide
   priv/       everything that needs system rights (Priv, RemoteAnim)

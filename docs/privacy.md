@@ -46,6 +46,10 @@ when you uninstall it.
 - **What you choose in the search.** To put first what you usually open, the search remembers
   which results you chose, for which letters, and your last few searches. It is kept in the
   launcher's private storage; you can empty it or turn it off in the settings.
+- **Widgets.** A widget of another app that you put on the page of widgets is drawn by that app;
+  the launcher gives it a place and does not read what it shows. The launcher's own widgets show
+  what it already reads when you allowed it: the Hub, your appointments, your favourite contacts,
+  and the name and cover of the song that is playing (through notification access).
 - **Your layout and settings**, kept in the launcher's private storage.
 
 ## What leaves your phone

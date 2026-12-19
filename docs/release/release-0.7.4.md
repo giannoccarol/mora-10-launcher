@@ -6,8 +6,11 @@ redrawn after seeing it on a phone with a light Hub.
 
 ## Status
 
-Built and checked on the emulators on 19 December 2026. **Not pushed, not sent to Google Play,
-not in a ROM and not installed on a phone yet.**
+Built and checked on the emulators on 19 December 2026, pushed to GitHub, uploaded to "Closed
+testing - Alpha" and sent for review the same day (it takes the place of 70300, which by then was
+approved and available to the testers). The only message of the Console was the usual one about
+the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
+`main` still pins 0.7.2.
 
 ## What changed from 0.7.3
 

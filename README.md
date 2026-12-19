@@ -309,7 +309,7 @@ sent to the closed test on Google Play the same day.
 Version 0.7.4 takes the shortcuts that browsers and other apps ask the home to keep, and redraws
 the strip of the peek in the Hub's colour: [0.7.4](docs/release/release-0.7.4.md). Checked on
 the emulators with a demo app that asks for a shortcut as a browser does, not with Chrome and
-not on a phone; not published yet.
+not on a phone; sent to the closed test on Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

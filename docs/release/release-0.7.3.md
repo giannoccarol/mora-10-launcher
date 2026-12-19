@@ -11,6 +11,8 @@ approved and available to the testers). The only message of the Console was the 
 the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
 `main` still pins 0.7.2.
 
+Approved and available to the testers later the same day; 0.7.4 was then sent in its place.
+
 ## What changed from 0.7.2
 
 - **Hide the status bar.** A switch in the settings, under Home, Screen. Off, as it has always

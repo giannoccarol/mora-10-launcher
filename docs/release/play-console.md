@@ -20,7 +20,7 @@ Contact: lorenzo.giannoccaro998@gmail.com.
 
 ## Permissions in the release build
 
-Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.0):
+Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.1, the build that was uploaded):
 
 | Permission | Why | Play declaration |
 |---|---|---|

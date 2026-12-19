@@ -270,7 +270,7 @@ the agenda, and outside Google Play the phone's own calls and text messages), re
 (order by use, answers worked out on the phone, more to find and to do) and added the page of
 widgets with eleven of the launcher's own. They were built and checked on the Android 11 and
 Android 16 emulators, on a square and on a tall screen, with test apps that post notifications of
-the shapes real apps use; **none of them has been on a phone, in a ROM or on Google Play yet.**
+the shapes real apps use; **none of them has been on a phone or in a ROM yet.**
 What was checked and what was not is in the notes of each:
 [0.4.0](docs/release/release-0.4.0.md), [0.5.0](docs/release/release-0.5.0.md),
 [0.6.0](docs/release/release-0.6.0.md), [0.7.0](docs/release/release-0.7.0.md).
@@ -278,7 +278,8 @@ What was checked and what was not is in the notes of each:
 Version 0.7.1 moves the page of widgets to the far right and leaves it off until it is turned on,
 writes everything in the phone's font, and teaches the guide to show how the search opens on a
 phone without a keyboard: [0.7.1](docs/release/release-0.7.1.md). It was checked the same way and
-has not been on a phone either.
+has not been on a phone either. It is the first of them on Google Play: sent to the closed test
+on 19 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

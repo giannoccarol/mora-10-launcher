@@ -1,11 +1,15 @@
 # Release 0.7.1: widgets at the far right, the phone's font, the search in the guide
 
-Version code 70100, version name 0.7.1. It contains 0.4.0 to 0.7.0, which were not published.
+Version code 70100, version name 0.7.1, for the "Closed testing - Alpha" track. It contains 0.4.0
+to 0.7.0, which were not published by themselves.
 
 ## Status
 
-Built and checked on the emulators on 19 December 2026. **Not uploaded to Google Play, not in a
-ROM and not installed on a phone yet.**
+Built and checked on the emulators on 19 December 2026, pushed to GitHub the same day, uploaded to
+"Closed testing - Alpha" and sent for review (it takes the place of 30000) together with the new
+full descriptions of the store listing in English and Italian. The only message of the Console
+was the usual one about the missing deobfuscation file, and its quick checks found nothing. **Not
+in a ROM and not installed on a phone yet.**
 
 ## What changed from 0.7.0
 
@@ -34,9 +38,13 @@ ROM and not installed on a phone yet.**
 
 - Nothing changes in what the build may do: `aapt2 dump permissions` on the release APK lists the
   same ten permissions as 0.7.0, without the call log and text messages.
-- The store listing says where the page of widgets is and that it is turned on in the settings
-  ([store-listing.md](store-listing.md)); nothing was uploaded. The screenshots of the listing
-  were taken with Source Sans 3: new ones would show the phone's font.
+- The store listing's full descriptions were replaced with those of
+  [store-listing.md](store-listing.md): the Hub's sorting, pictures and agenda, the search's
+  answers, the widgets and where their page is, the calendar among the permissions. The
+  screenshots were left as they are: they were taken with Source Sans 3, and new ones would show
+  the phone's font.
+- The privacy policy that the listing links to was published with the push, before the upload:
+  it now covers the calendar, the pictures the Hub keeps, what the search remembers and widgets.
 
 ## For a ROM
 
@@ -46,7 +54,28 @@ ROM and not installed on a phone yet.**
 
 ## Release notes
 
-English:
+On Google Play the testers had 0.3.0, so the notes sent there cover everything since:
+
+```
+<en-US>
+A bigger Hub, a search that answers, widgets.
+• Hub: drag a row for Later, Flag and Delete; priority; pictures, links and codes in messages; people; today's agenda
+• Search: what you choose comes first; sums, measures and dates; new things to type; ? shows them all
+• Widgets: a page after your apps, turned on in the settings, with eleven of the launcher's own
+• Your phone's font; Mora 10's own is a choice in the settings
+• Without a keyboard, the guide shows how to open the search
+</en-US>
+<it-IT>
+Un Hub più grande, una ricerca che risponde, i widget.
+• Hub: trascina una riga per Più tardi, Contrassegna ed Elimina; priorità; immagini, link e codici; persone; l'agenda di oggi
+• Ricerca: prima quello che scegli di solito; calcoli, misure e date; scrivi ? per vedere tutto
+• Widget: una pagina dopo le app, da accendere nelle impostazioni
+• Il carattere del telefono; quello di Mora 10 si sceglie nelle impostazioni
+• Senza tastiera, la guida mostra come aprire la ricerca
+</it-IT>
+```
+
+For a release that follows 0.7.0, English:
 
 ```
 Closer to your phone.

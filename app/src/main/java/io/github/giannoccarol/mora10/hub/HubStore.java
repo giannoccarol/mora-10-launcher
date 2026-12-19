@@ -48,6 +48,7 @@ public final class HubStore {
     private final HubDb db;
     private final Faces faces;
     private final Pictures pictures;
+    private final People people;
     /** Answers offered for a conversation: the app's own choices, then those Android works out. */
     private final HashMap<String, List<CharSequence>> suggestions = new HashMap<>();
     /** What was typed in answer to an entry and not sent, by conversation or entry. */
@@ -103,7 +104,9 @@ public final class HubStore {
         db = new HubDb(context);
         faces = new Faces(context);
         pictures = new Pictures(context);
+        people = new People(context);
         loadAll();
+        lookUpPeople();
     }
 
     public Faces faces() {
@@ -112,6 +115,56 @@ public final class HubStore {
 
     public Pictures pictures() {
         return pictures;
+    }
+
+    // ---- contacts ------------------------------------------------------------------------
+
+    public People people() {
+        return people;
+    }
+
+    /** The contact an entry is from, as far as it has been looked up; null when none is known. */
+    public People.Person personOf(HubItem it) {
+        return people.cached(senderKey(it));
+    }
+
+    /** Looks the entry's sender up among the contacts, if that is allowed; answers on the main thread. */
+    public void findPerson(final HubItem it, final People.Callback cb) {
+        if (it.kind == HubItem.KIND_NOTIFICATION) {
+            if (cb != null) cb.onPerson(null);
+            return;
+        }
+        final boolean had = people.lookedUp(senderKey(it));
+        people.find(senderKey(it), it.person, it.conv != null && it.title != null ? it.title : it.title, p -> {
+            if (p != null && !had) usePerson(it, p);
+            if (cb != null) cb.onPerson(p);
+        });
+    }
+
+    /** A contact was found for an entry: its picture is the one to show, and a favourite is a priority sender. */
+    private void usePerson(HubItem it, People.Person p) {
+        if (p.photo != null) {
+            String key = it.conv != null ? it.conv : it.pkg + "|" + it.title;
+            String name = faces.keep(key, null, Icon.createWithContentUri(p.photo));
+            if (name != null && !name.equals(it.face)) {
+                it.face = name;
+                save(it);
+            }
+        }
+        changed();
+    }
+
+    /** Contacts were allowed, or changed: every sender is looked up afresh. */
+    public void peopleChanged() {
+        people.forget();
+        lookUpPeople();
+    }
+
+    private void lookUpPeople() {
+        if (!People.allowed(context)) return;
+        for (HubItem it : new ArrayList<>(items)) {
+            if (it.kind != HubItem.KIND_NOTIFICATION) findPerson(it, null);
+        }
     }
 
     /** The answers offered for an entry, as the app and Android gave them; empty when there are none. */
@@ -511,6 +564,7 @@ public final class HubStore {
         d.suggestions = (p.choices == null ? 0 : p.choices.length) + (p.smartReplies == null ? 0 : p.smartReplies.size());
         d.time = System.currentTimeMillis();
         Diag.note(context, d);
+        if (isNew) findPerson(it, null);
         return true;
     }
 
@@ -540,7 +594,15 @@ public final class HubStore {
         }
         if (p.shortcutInfo != null) from = "shortcut";
         String key = p.conv != null ? p.conv : it.pkg + "|" + p.title;
-        String name = faces.keep(key, p.shortcutInfo, icon);
+        People.Person contact = people.cached(senderKey(it));
+        String name;
+        if (contact != null && contact.photo != null && !p.group) {
+            // The picture in the user's own contacts comes before the one the app sends.
+            name = faces.keep(key, null, Icon.createWithContentUri(contact.photo));
+            from = "contact";
+        } else {
+            name = faces.keep(key, p.shortcutInfo, icon);
+        }
         if (name != null) it.face = name;
         if (p.group && p.lines != null) {
             for (Notes.Line l : p.lines) {
@@ -781,6 +843,8 @@ public final class HubStore {
     /** Marked by the user, a priority conversation for Android, or flagged. */
     public boolean isPriority(HubItem it) {
         if (it.flagged || it.important) return true;
+        People.Person contact = people.cached(senderKey(it));
+        if (contact != null && contact.starred) return true;
         HubDb.Rule r = rules.get(senderKey(it));
         if (r != null && r.priority) return true;
         r = rules.get("p:" + it.pkg);

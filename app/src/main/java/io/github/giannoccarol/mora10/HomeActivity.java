@@ -366,6 +366,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_CONTACTS) App.get().hub().peopleChanged();
         if (requestCode == REQ_CONTACTS && search != null) search.rerun();
     }
 

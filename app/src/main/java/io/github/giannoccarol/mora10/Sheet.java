@@ -281,6 +281,18 @@ public final class Sheet extends Dialog {
         return this;
     }
 
+    /**
+     * A column of the caller's own, as wide as the panel, for entries that change while the panel
+     * is up (what a search finds): empty it, call {@link #into} with it and add them again.
+     */
+    public LinearLayout column() {
+        LinearLayout column = new LinearLayout(getContext());
+        column.setOrientation(LinearLayout.VERTICAL);
+        body.addView(column, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return column;
+    }
+
     /** Anything else, between the title and the keys. */
     public Sheet view(View v, int heightPx) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx);

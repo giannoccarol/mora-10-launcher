@@ -613,6 +613,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 () -> store.setRead(it, it.unread)));
         final ArrayList<HubItem> one = new ArrayList<>();
         one.add(it);
+        if (it.kind != HubItem.KIND_NOTIFICATION) {
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.PERSON), c.getString(R.string.hub_card), () -> personCard(it)));
+        }
         a.add(new SideMenu.Action(Glyph.solid(Glyph.FLAG), c.getString(it.flagged ? R.string.hub_unflag : R.string.hub_flag),
                 () -> store.setFlagged(one, !it.flagged)));
         if (it.later > 0) {
@@ -694,21 +697,47 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
     }
 
+    /** Writing to someone, starting from who; see {@link Compose}. */
     private void showCompose() {
-        final Context c = getContext();
-        ArrayList<SideMenu.Action> a = new ArrayList<>();
-        a.add(new SideMenu.Action(Glyph.solid(Glyph.SMS), c.getString(R.string.hub_text_message),
-                () -> home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), null)));
-        a.add(new SideMenu.Action(Glyph.solid(Glyph.MAIL), c.getString(R.string.hub_email),
-                () -> home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), null)));
-        for (final Accounts.Account acc : Accounts.build(c, store)) {
-            if (acc.type != Accounts.APP) continue;
-            a.add(new SideMenu.Action(Glyph.solid(Glyph.COMPOSE), acc.label, () -> {
-                Intent i = c.getPackageManager().getLaunchIntentForPackage(acc.pkg);
-                if (i != null) home.startSafely(i, null);
-            }));
+        Compose.show(home, new Compose.Host() {
+            @Override
+            public void openEntry(HubItem it, boolean reply) {
+                if (!store.items().contains(it)) return;
+                if (store.replyFor(it) != null) {
+                    openItem(it, reply);
+                } else {
+                    // It cannot be answered from here: straight to its chat in the app.
+                    home.noteExternalLaunch(it.pkg);
+                    if (!store.open(home, it)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void personCard(String name, People.Person p) {
+                PersonCard.show(home, cardHost, name, p, null);
+            }
+        });
+    }
+
+    private final PersonCard.Host cardHost = new PersonCard.Host() {
+        @Override
+        public void openEntry(HubItem it) {
+            if (store.items().contains(it)) openItem(it, false);
         }
-        SideMenu.show(home.root(), c.getString(R.string.hub_compose), a);
+
+        @Override
+        public void everythingFrom(String name) {
+            if (conversationOpen) closeConversation();
+            account = Accounts.all(getContext());
+            if (search.getVisibility() != VISIBLE) toggleSearch(true);
+            search.setText(name);
+            search.setSelection(name.length());
+        }
+    };
+
+    @Override
+    public void personCard(HubItem it) {
+        if (it != null && it.kind != HubItem.KIND_NOTIFICATION) PersonCard.show(home, cardHost, it);
     }
 
     private void showMore() {

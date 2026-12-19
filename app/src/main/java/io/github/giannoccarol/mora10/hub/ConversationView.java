@@ -55,6 +55,9 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
 
         /** A message held: what can be done with its words. */
         void bubbleMenu(HubItem item, HubItem.Msg m);
+
+        /** The name or the picture at the top was touched: who this is, and how to reach them. */
+        void personCard(HubItem item);
     }
 
     private final HubStore store;
@@ -132,6 +135,8 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         names.addView(title);
         names.addView(subtitle);
         header.addView(names, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        face.setOnClickListener(v -> host.personCard(item));
+        names.setOnClickListener(v -> host.personCard(item));
         KeyButton more = new KeyButton(c, look, Glyph.MORE).round().bare();
         more.setContentDescription(c.getString(R.string.more));
         more.setOnClickListener(v -> host.conversationMenu(item));

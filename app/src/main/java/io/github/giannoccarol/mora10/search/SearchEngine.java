@@ -351,7 +351,7 @@ public final class SearchEngine {
     }
 
     /** Calls directly when the user allowed it; otherwise opens the dialler with the number. */
-    private static Intent dial(Context c, String number) {
+    public static Intent dial(Context c, String number) {
         boolean direct = c.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
         return new Intent(direct ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.fromParts("tel", number, null));
     }

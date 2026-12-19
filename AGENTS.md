@@ -127,6 +127,14 @@ How the Hub gets on with real apps (WhatsApp, Telegram, Gmail) cannot be seen on
 Diagnostics page under the Hub's settings says, app by app and without any message text, what the
 Hub understood.
 
+## The search's sums, measures and dates are checked on the computer
+
+`search/Calc.java`, `Units.java` and `When.java` are plain Java on purpose, with no Android class in
+them: `tools/search-check.sh` compiles them with `javac` and runs a table of cases
+(`tools/search-check/Checks.java`) in a second, without a phone. Add a case there for every form of
+question taught to them, in both languages, and for what must *not* be taken for a sum or a date
+(a phone number, "timer 5", a name).
+
 ## Build
 
 ```bash

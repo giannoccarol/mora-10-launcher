@@ -116,7 +116,7 @@ public final class SearchEngine {
         Uri uri;
     }
 
-    private static final Source[] SOURCES = {new ActionSource(), new AppSource(), new ContactSource(), new HubSource(),
+    private static final Source[] SOURCES = {new AnswerSource(), new ActionSource(), new AppSource(), new ContactSource(), new HubSource(),
             new SettingSource(), new WebSource()};
 
     public static boolean contactsAllowed(Context c) {

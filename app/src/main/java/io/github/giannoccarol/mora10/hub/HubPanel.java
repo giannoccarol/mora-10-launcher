@@ -5,6 +5,7 @@
 package io.github.giannoccarol.mora10.hub;
 
 import android.content.Context;
+import android.text.format.DateUtils;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
@@ -22,6 +23,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.giannoccarol.mora10.Prefs;
+import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.Glyph;
@@ -37,6 +40,7 @@ import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 /**
@@ -54,6 +58,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final Look look;
     private final TextView title;
     private final TextView counter;
+    /** The mark beside the title that says it opens the accounts. */
+    private final View arrow;
     private final EditText search;
     private final HubList list;
     private final EmptyState emptyBox;
@@ -69,6 +75,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final AccountsDrawer drawer;
     private final ConversationView conversation;
     private final KeyButton unreadButton;
+    /** The keys of the bottom row, and those that take their place while rows are being picked. */
+    private final LinearLayout bar;
+    private final LinearLayout pickBar;
+    /** "Deleted", with a key to have it back, for a few seconds after a delete. */
+    private final LinearLayout undoBar;
+    private final TextView undoText;
+    /** The account that was shown before a pinch narrowed the list. */
+    private Accounts.Account beforePinch;
     private Accounts.Account account;
     private String filter = "";
     private boolean conversationOpen;
@@ -80,7 +94,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         home = (HomeActivity) c;
         store = App.get().hub();
         look = Look.get(c);
-        account = Accounts.all(c);
+        account = startAccount();
         setBackgroundColor(look.base);
         setClickable(true);
 
@@ -96,7 +110,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         Ui.pad(header, 28, 6, 24, 0);
         title = Ui.line(c, 46, look.text, Ui.light);
         header.addView(title, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        View arrow = new View(c);
+        arrow = new View(c);
         arrow.setBackground(new Glyph(Glyph.DOWN, look.textDim).stroke(2.0f));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.u(26), Ui.u(26));
         alp.setMargins(Ui.u(12), Ui.u(10), 0, 0);
@@ -169,7 +183,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         final FrameLayout body = new FrameLayout(c);
         listBox = body;
-        list = new HubList(c, look, new HubList.Host() {
+        list = new HubList(c, look, store, new HubList.Host() {
             @Override
             public void open(HubItem it) {
                 openItem(it, false);
@@ -181,8 +195,18 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             }
 
             @Override
-            public void remove(HubItem it) {
-                store.delete(it);
+            public void act(int action, List<HubItem> items) {
+                HubPanel.this.act(action, items);
+            }
+
+            @Override
+            public void pinch(boolean in) {
+                onPinch(in);
+            }
+
+            @Override
+            public void picked() {
+                showPicking();
             }
         });
         body.addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -192,7 +216,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         column.addView(body, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         // The actions are a row of keys: accounts, unread, compose (the main one), search, more.
-        LinearLayout bar = new LinearLayout(c);
+        bar = new LinearLayout(c);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         Ui.pad(bar, 12, 8, 12, 12);
         KeyButton accounts = barKey(Glyph.LIST, R.string.hub_accounts, false, 0);
@@ -208,6 +232,40 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             bar.addView(keys[i], klp);
         }
         column.addView(bar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
+
+        // While rows are picked the keys are what can be done with them all.
+        pickBar = new LinearLayout(c);
+        pickBar.setOrientation(LinearLayout.HORIZONTAL);
+        Ui.pad(pickBar, 12, 8, 12, 12);
+        KeyButton[] pickKeys = {
+                pickKey(Glyph.READ, R.string.hub_read, 0), pickKey(Glyph.solid(Glyph.FLAG), R.string.hub_flag, 1),
+                pickKey(Glyph.solid(Glyph.CLOCK), R.string.hub_later, 2),
+                pickKey(Glyph.solid(Glyph.TRASH), R.string.delete, 3).tone(look.dangerTonal, look.danger),
+                pickKey(Glyph.CHECK, R.string.hub_done, 4).primary()};
+        for (int i = 0; i < pickKeys.length; i++) {
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) klp.leftMargin = Ui.u(8);
+            pickBar.addView(pickKeys[i], klp);
+        }
+        pickBar.setVisibility(GONE);
+        column.addView(pickBar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
+
+        undoBar = new LinearLayout(c);
+        undoBar.setOrientation(LinearLayout.HORIZONTAL);
+        undoBar.setGravity(Gravity.CENTER_VERTICAL);
+        undoBar.setBackground(look.sheet());
+        undoBar.setElevation(Ui.uf(12));
+        undoBar.setClickable(true);
+        Ui.pad(undoBar, 26, 8, 8, 8);
+        undoText = Ui.line(c, 25, look.text, Ui.regular);
+        undoBar.addView(undoText, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        KeyButton undo = new KeyButton(c, look, Glyph.UNDO).label(c.getString(R.string.hub_undo));
+        undo.setOnClickListener(v -> store.undoDelete());
+        undoBar.addView(undo, new LinearLayout.LayoutParams(Ui.u(190), Ui.u(58)));
+        undoBar.setVisibility(GONE);
+        LayoutParams ulp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(74), Gravity.BOTTOM);
+        ulp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(100));
+        addView(undoBar, ulp);
 
         drawer = new AccountsDrawer(c, look, store, new AccountsDrawer.Host() {
             @Override
@@ -235,6 +293,16 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         store.addListener(onStoreChanged);
         refresh();
+    }
+
+    private KeyButton pickKey(String glyph, int name, final int which) {
+        KeyButton b = new KeyButton(getContext(), look, glyph);
+        String text = getContext().getString(name);
+        b.setContentDescription(text);
+        // On a narrow screen five words do not fit: the icons speak for themselves.
+        if (Ui.widthUnits() >= 700) b.label(text);
+        b.setOnClickListener(v -> onPickBar(which));
+        return b;
     }
 
     private KeyButton barKey(String glyph, int name, boolean labelled, final int which) {
@@ -275,12 +343,15 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
         list.show(match, otherList);
         otherList = false;
-        final List<HubItem> visible = list.visible();
+        final List<HubItem> visible = list.items();
+        showUndo();
         int unread = 0;
         for (HubItem it : visible) if (it.unread) unread++;
-        title.setText(account.label);
+        boolean picking = list.picking();
+        title.setText(picking ? getContext().getString(R.string.hub_selected, list.picks().size()) : account.label);
         counter.setText(String.valueOf(unread));
-        counter.setVisibility(unread > 0 ? VISIBLE : INVISIBLE);
+        counter.setVisibility(unread > 0 && !picking ? VISIBLE : INVISIBLE);
+        arrow.setVisibility(picking ? INVISIBLE : VISIBLE);
         // A count that changes while the Hub is in sight shows it.
         if (unreadShown >= 0 && unread != unreadShown && unread > 0 && getVisibility() == VISIBLE) Motion.pop(counter);
         unreadShown = unread;
@@ -314,7 +385,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             emptyBox.setVisibility(VISIBLE);
         }
         if (selected != null) {
-            int i = visible.indexOf(selected);
+            int i = selected instanceof HubItem ? list.positionOf((HubItem) selected) : -1;
             if (i >= 0 && list.hasFocus()) list.setSelection(i);
         }
         if (conversationOpen) {
@@ -335,6 +406,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     /** Called when the Hub slides away: back to the list of the whole Hub next time. */
     public void onHidden() {
         setTidy(false);
+        list.setPicking(false);
+        list.gatherPiles();
+        beforePinch = null;
         drawer.set(false);
         if (conversationOpen) closeConversationNow();
         if (search.getVisibility() == VISIBLE) toggleSearch(false);
@@ -364,7 +438,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             return;
         }
         list.requestFocus();
-        if (list.getSelectedItemPosition() < 0 && !list.visible().isEmpty()) list.setSelection(0);
+        if (list.getSelectedItemPosition() < 0 && list.count() > 0) list.setSelection(0);
     }
 
     // ---- opening rows --------------------------------------------------------------------
@@ -442,9 +516,29 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         a.add(new SideMenu.Action(it.unread ? Glyph.READ : Glyph.UNREAD,
                 c.getString(it.unread ? R.string.hub_mark_read : R.string.hub_mark_unread),
                 () -> store.setRead(it, it.unread)));
+        final ArrayList<HubItem> one = new ArrayList<>();
+        one.add(it);
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.FLAG), c.getString(it.flagged ? R.string.hub_unflag : R.string.hub_flag),
+                () -> store.setFlagged(one, !it.flagged)));
+        if (it.later > 0) {
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later_now),
+                    () -> store.later(one, 0)));
+        } else {
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later), () -> askLater(one)));
+        }
+        final boolean prio = store.prioritySender(it);
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.STAR), c.getString(prio ? R.string.hub_priority_off
+                : R.string.hub_priority_on), () -> store.setPrioritySender(it, !prio)));
+        final boolean muted = store.isMuted(it);
+        a.add(new SideMenu.Action(Glyph.MUTE, c.getString(muted ? R.string.hub_unmute : R.string.hub_mute),
+                () -> store.setMuted(it, !muted)));
+        a.add(new SideMenu.Action(Glyph.SELECT, c.getString(R.string.hub_select), () -> {
+            list.setPicking(true);
+            list.togglePick(one);
+        }));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.EYE_OFF), c.getString(R.string.hub_hide_app, Accounts.label(c, it.pkg)),
                 () -> store.setHidden(it.pkg, true)));
-        a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.delete), () -> store.delete(it)).danger());
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.delete), () -> store.deleteAll(one)).danger());
         SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title, a);
     }
 
@@ -525,13 +619,16 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void showMore() {
         final Context c = getContext();
         ArrayList<SideMenu.Action> a = new ArrayList<>();
+        if (list.count() > 0) {
+            a.add(new SideMenu.Action(Glyph.SELECT, c.getString(R.string.hub_select), () -> list.setPicking(true)));
+        }
         a.add(new SideMenu.Action(Glyph.solid(Glyph.CHECK), c.getString(R.string.hub_mark_all_read),
-                () -> store.markAllRead(list.visible())));
+                () -> store.markAllRead(list.items())));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.BELL), c.getString(R.string.hub_access), this::openAccessSettings));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.GEAR), c.getString(R.string.hub_settings),
                 () -> c.startActivity(new Intent(c, SettingsActivity.class))));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.hub_delete_all),
-                () -> store.deleteAll(list.visible())).danger());
+                () -> store.deleteAll(list.items())).danger());
         SideMenu.show(home.root(), account.label, a);
     }
 
@@ -554,6 +651,194 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         home.startSafely(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null);
     }
 
+    // ---- sorting through rows ------------------------------------------------------------
+
+    /** The list the Hub opens on: everything, or the priority entries if the user chose so. */
+    private Accounts.Account startAccount() {
+        Context c = getContext();
+        return Prefs.get(c).getInt(Prefs.HUB_START, 0) == 1 ? Accounts.fixed(c, Accounts.PRIORITY) : Accounts.all(c);
+    }
+
+    /** One of the list's actions, on the entries of a row or on those picked. */
+    private void act(int action, final List<HubItem> items) {
+        if (items.isEmpty()) return;
+        switch (action) {
+            case HubList.ACT_DELETE:
+                store.deleteAll(items);
+                break;
+            case HubList.ACT_FLAG: {
+                boolean all = true;
+                for (HubItem it : items) all &= it.flagged;
+                store.setFlagged(items, !all);
+                break;
+            }
+            case HubList.ACT_LATER:
+                askLater(items);
+                break;
+            case HubList.ACT_APP: {
+                // The app's own first action, the one the row offered.
+                StatusBarNotification sbn = store.liveFor(items.get(0));
+                if (sbn == null || sbn.getNotification().actions == null) break;
+                for (android.app.Notification.Action a : sbn.getNotification().actions) {
+                    if (a == null || a.actionIntent == null || TextUtils.isEmpty(a.title)) continue;
+                    if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
+                    if (!Replies.fire(getContext(), a.actionIntent)) {
+                        Toast.makeText(getContext(), R.string.hub_action_failed, Toast.LENGTH_SHORT).show();
+                    }
+                    break;
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /** Asks until when; whatever is answered, the rows are drawn afresh (one may have been pushed aside). */
+    private void askLater(final List<HubItem> items) {
+        final Context c = getContext();
+        Sheet s = new Sheet(home, c.getString(R.string.hub_later));
+        long now = System.currentTimeMillis();
+        Calendar cal = Calendar.getInstance();
+        ArrayList<long[]> times = new ArrayList<>();
+        ArrayList<Integer> names = new ArrayList<>();
+        names.add(R.string.hub_later_hour);
+        times.add(new long[] {now + 60 * 60 * 1000L});
+        if (cal.get(Calendar.HOUR_OF_DAY) < 17) {
+            cal.set(Calendar.HOUR_OF_DAY, 18);
+            cal.set(Calendar.MINUTE, 0);
+            cal.set(Calendar.SECOND, 0);
+            names.add(R.string.hub_later_evening);
+            times.add(new long[] {cal.getTimeInMillis()});
+        }
+        cal.setTimeInMillis(now);
+        cal.add(Calendar.DAY_OF_YEAR, 1);
+        cal.set(Calendar.HOUR_OF_DAY, 8);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        names.add(R.string.hub_later_tomorrow);
+        times.add(new long[] {cal.getTimeInMillis()});
+        cal.add(Calendar.DAY_OF_YEAR, 6);
+        names.add(R.string.hub_later_week);
+        times.add(new long[] {cal.getTimeInMillis()});
+        for (int i = 0; i < names.size(); i++) {
+            final long until = times.get(i)[0];
+            String at = DateUtils.formatDateTime(c, until, DateUtils.FORMAT_SHOW_TIME
+                    | (DateUtils.isToday(until) ? 0 : DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_SHOW_DATE
+                            | DateUtils.FORMAT_ABBREV_ALL));
+            s.choice(Glyph.CLOCK, null, c.getString(names.get(i)), at, false, () -> {
+                store.later(items, until);
+                if (list.picking()) list.setPicking(false);
+            });
+        }
+        s.onClosed(this::refresh);
+        s.show();
+    }
+
+    private void onPinch(boolean in) {
+        Context c = getContext();
+        int to;
+        switch (Prefs.get(c).getInt(Prefs.HUB_PINCH, 0)) {
+            case 1:
+                to = Accounts.FLAGGED;
+                break;
+            case 2:
+                to = Accounts.PRIORITY;
+                break;
+            default:
+                to = Accounts.UNREAD;
+                break;
+        }
+        if (in) {
+            if (account.type == to) return;
+            beforePinch = account;
+            account = Accounts.fixed(c, to);
+        } else {
+            if (beforePinch == null && account.same(startAccount())) return;
+            account = beforePinch != null ? beforePinch : startAccount();
+            beforePinch = null;
+        }
+        otherList = true;
+        refresh();
+    }
+
+    /** The keys and the title follow whether rows are being picked, and how many are. */
+    private void showPicking() {
+        boolean picking = list.picking();
+        if (picking == (pickBar.getVisibility() == VISIBLE)) {
+            refresh();
+            return;
+        }
+        pickBar.setVisibility(picking ? VISIBLE : GONE);
+        bar.setVisibility(picking ? GONE : VISIBLE);
+        tidyKey.setVisibility(picking ? INVISIBLE : VISIBLE);
+        if (Motion.on()) Motion.rise(picking ? pickBar : bar, 0);
+        refresh();
+    }
+
+    private void onPickBar(int which) {
+        List<HubItem> picks = list.picks();
+        if (which == 4 || picks.isEmpty()) {
+            list.setPicking(false);
+            return;
+        }
+        switch (which) {
+            case 0: {
+                boolean anyUnread = false;
+                for (HubItem it : picks) anyUnread |= it.unread;
+                for (HubItem it : picks) store.setRead(it, anyUnread);
+                list.setPicking(false);
+                break;
+            }
+            case 1:
+                act(HubList.ACT_FLAG, picks);
+                list.setPicking(false);
+                break;
+            case 2:
+                askLater(picks);
+                break;
+            default:
+                act(HubList.ACT_DELETE, picks);
+                list.setPicking(false);
+                break;
+        }
+    }
+
+    /** Shows "deleted" with its key while what was deleted can still be had back. */
+    private void showUndo() {
+        int n = store.deletedJustNow();
+        boolean show = n > 0;
+        if (show) undoText.setText(getContext().getString(R.string.hub_deleted, n));
+        if (show == (undoBar.getVisibility() == VISIBLE)) return;
+        undoBar.animate().cancel();
+        if (show) {
+            undoBar.setVisibility(VISIBLE);
+            undoBar.setAlpha(0f);
+            undoBar.setTranslationY(Ui.uf(30));
+            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT)
+                    .withEndAction(null).start();
+        } else {
+            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+                    .withEndAction(() -> undoBar.setVisibility(GONE)).start();
+        }
+    }
+
+    /**
+     * Whether a drag to the left starting at this point of the home's root is for a row of the
+     * list (which then shows its actions) and not for sending the Hub away.
+     */
+    public boolean rowSwipeAt(View root, float x, float y) {
+        if (conversationOpen || drawer.isOpen() || emptyBox.getVisibility() == VISIBLE) return false;
+        int[] mine = new int[2];
+        int[] theirs = new int[2];
+        list.getLocationInWindow(mine);
+        root.getLocationInWindow(theirs);
+        float lx = x - (mine[0] - theirs[0]);
+        float ly = y - (mine[1] - theirs[1]);
+        if (lx < 0 || ly < 0 || lx > list.getWidth() || ly > list.getHeight()) return false;
+        return list.rowSwipeAt(lx, ly);
+    }
+
     /** Back key inside the Hub. Returns false when the Hub itself should close. */
     public boolean onBack() {
         if (conversationOpen) {
@@ -568,12 +853,18 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             toggleSearch(false);
             return true;
         }
+        if (list.picking()) {
+            list.setPicking(false);
+            return true;
+        }
         if (list.tidy()) {
             setTidy(false);
             return true;
         }
-        if (account.type != Accounts.ALL) {
-            account = Accounts.all(getContext());
+        if (!account.same(startAccount())) {
+            account = startAccount();
+            beforePinch = null;
+            otherList = true;
             refresh();
             return true;
         }
@@ -596,7 +887,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     /**
      * Hub keyboard shortcuts, active while no text field has the focus: T top, B bottom, N next,
      * P previous, U next unread, R reply, C compose, S search, A accounts, M mark read or unread,
-     * Del delete.
+     * W flag, L later, X pick (Shift with N, P or the trackpad picks while moving), Del delete.
      */
     public boolean onShortcut(int keyCode, KeyEvent event) {
         if (typing() || event.isCtrlPressed() || event.isAltPressed()) return false;
@@ -609,12 +900,70 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             return false;
         }
         int pos = list.getSelectedItemPosition();
+        if (event.isShiftPressed() && (keyCode == KeyEvent.KEYCODE_N || keyCode == KeyEvent.KEYCODE_P
+                || keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
+            // Shift and a step: the row left behind and the one arrived at are picked.
+            boolean down = keyCode == KeyEvent.KEYCODE_N || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
+            if (!list.picking()) {
+                list.setPicking(true);
+                if (!list.selectedItems().isEmpty()) list.togglePick(list.selectedItems());
+            }
+            list.select(pos + (down ? 1 : -1));
+            post(() -> {
+                List<HubItem> now = list.selectedItems();
+                if (!now.isEmpty() && !list.picks().containsAll(now)) list.togglePick(now);
+            });
+            return true;
+        }
+        if (list.picking()) {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_X:
+                case KeyEvent.KEYCODE_SPACE:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                    if (!list.selectedItems().isEmpty()) list.togglePick(list.selectedItems());
+                    return true;
+                case KeyEvent.KEYCODE_M:
+                    onPickBar(0);
+                    return true;
+                case KeyEvent.KEYCODE_W:
+                    onPickBar(1);
+                    return true;
+                case KeyEvent.KEYCODE_L:
+                    onPickBar(2);
+                    return true;
+                case KeyEvent.KEYCODE_DEL:
+                case KeyEvent.KEYCODE_FORWARD_DEL:
+                    onPickBar(3);
+                    return true;
+                default:
+                    break;
+            }
+        }
         switch (keyCode) {
+            case KeyEvent.KEYCODE_W: {
+                List<HubItem> sel = list.selectedItems();
+                if (!sel.isEmpty()) act(HubList.ACT_FLAG, sel);
+                return true;
+            }
+            case KeyEvent.KEYCODE_L: {
+                List<HubItem> sel = list.selectedItems();
+                if (!sel.isEmpty()) act(HubList.ACT_LATER, sel);
+                return true;
+            }
+            case KeyEvent.KEYCODE_X: {
+                List<HubItem> sel = list.selectedItems();
+                if (!sel.isEmpty()) {
+                    list.setPicking(true);
+                    list.togglePick(sel);
+                }
+                return true;
+            }
             case KeyEvent.KEYCODE_T:
                 list.select(0);
                 return true;
             case KeyEvent.KEYCODE_B:
-                list.select(list.visible().size() - 1);
+                list.select(list.count() - 1);
                 return true;
             case KeyEvent.KEYCODE_N:
                 list.select(pos + 1);
@@ -623,8 +972,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 list.select(pos - 1);
                 return true;
             case KeyEvent.KEYCODE_U:
-                for (int i = pos + 1; i < list.visible().size(); i++) {
-                    if (list.visible().get(i).unread) {
+                for (int i = pos + 1; i < list.count(); i++) {
+                    if (list.unreadAt(i)) {
                         list.select(i);
                         break;
                     }
@@ -637,7 +986,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             }
             case KeyEvent.KEYCODE_M: {
                 HubItem it = list.selectedItem();
-                if (it != null) store.setRead(it, it.unread);
+                if (it != null) {
+                    boolean read = it.unread;
+                    for (HubItem each : list.selectedItems()) store.setRead(each, read);
+                }
                 return true;
             }
             case KeyEvent.KEYCODE_C:
@@ -651,8 +1003,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 return true;
             case KeyEvent.KEYCODE_DEL:
             case KeyEvent.KEYCODE_FORWARD_DEL: {
-                HubItem it = list.selectedItem();
-                if (it != null) store.delete(it);
+                List<HubItem> sel = list.selectedItems();
+                if (!sel.isEmpty()) act(HubList.ACT_DELETE, sel);
                 return true;
             }
             case KeyEvent.KEYCODE_MENU: {
@@ -682,7 +1034,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     public List<Accounts.Account> peekAccounts() {
         ArrayList<Accounts.Account> out = new ArrayList<>();
         for (Accounts.Account a : Accounts.build(getContext(), store)) {
-            if (a.type == Accounts.ALL || a.type == Accounts.UNREAD) continue;
+            if (a.type == Accounts.ALL || a.type == Accounts.UNREAD || a.type == Accounts.PRIORITY
+                    || a.type == Accounts.FLAGGED || a.type == Accounts.LATER) {
+                continue;
+            }
             if (a.unread > 0) out.add(a);
         }
         return out;

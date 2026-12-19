@@ -54,6 +54,17 @@ public final class HubService extends NotificationListenerService {
         }
     }
 
+    /** Puts a notification off: the system takes it away and posts it again after that long. */
+    public static void snooze(String key, long millis) {
+        if (instance != null && key != null && millis > 0) {
+            try {
+                instance.snoozeNotification(key, millis);
+            } catch (RuntimeException ignored) {
+                // Listener got disconnected in the meantime: the Hub brings the row back itself.
+            }
+        }
+    }
+
     public static void resync() {
         if (instance != null) instance.sync();
     }

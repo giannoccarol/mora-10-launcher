@@ -62,6 +62,14 @@ public final class Glyph extends Drawable {
     public static final String FOLDER = "M3.5 7 H10 L12 9.5 H20.5 V19 H3.5 Z";
     public static final String PLUS = "M12 5 V19 M5 12 H19";
     public static final String FLAG = "M6 20 V4.5 M6 5 H18 L15.5 9 L18 13 H6";
+    public static final String FLAG_SOLID = "F:M5.1 4 H6.9 V20.5 H5.1 Z M6.9 5 H18.4 L15.7 9 L18.4 13 H6.9 Z";
+    private static final String STAR_SHAPE =
+            "M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 17 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z";
+    public static final String STAR = STAR_SHAPE;
+    public static final String STAR_SOLID = "F:" + STAR_SHAPE;
+    public static final String SELECT = "O12 12 8.5 M8 12.4 L11 15.4 L16.3 9";
+    public static final String ARCHIVE = "R4 5 20 9.5 1 M5.5 9.5 V19 H18.5 V9.5 M10 13.5 H14";
+    public static final String UNDO = "M9 5.5 L4.5 10 L9 14.5 M4.5 10 H14.5 C17.5 10 19.5 12 19.5 14.8 C19.5 17.5 17.5 19.5 14.5 19.5 H11";
     public static final String NOTE = "R5 3.5 19 20.5 1.5 M8 8 H16 M8 12 H16 M8 16 H13";
     public static final String PIN =
             "M12 21 C12 21 5.5 14.5 5.5 10 C5.5 6.4 8.4 3.5 12 3.5 C15.6 3.5 18.5 6.4 18.5 10 C18.5 14.5 12 21 12 21 Z "
@@ -164,6 +172,8 @@ public final class Glyph extends Drawable {
         SOLID.put(GEAR, GEAR_SOLID);
         SOLID.put(SEND, SEND_SOLID);
         SOLID.put(TRASH, TRASH_SOLID);
+        SOLID.put(FLAG, FLAG_SOLID);
+        SOLID.put(STAR, STAR_SOLID);
     }
 
     /** The filled form of a line icon, for the bottom row and the Hub; the icon itself where it has none. */

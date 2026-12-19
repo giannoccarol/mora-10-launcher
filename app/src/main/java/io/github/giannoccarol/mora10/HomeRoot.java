@@ -109,6 +109,8 @@ public final class HomeRoot extends FrameLayout {
 
     /** Decides whether the movement so far is one of the root's own gestures. */
     private boolean detect(MotionEvent e) {
+        // Two fingers are a pinch on what lies under them (the Hub's list), never a swipe of the root.
+        if (e.getPointerCount() > 1) return false;
         {
             {
                 float dx = e.getX() - downX;
@@ -131,6 +133,8 @@ public final class HomeRoot extends FrameLayout {
                     }
                 } else if (horizontal && home.hubListShowing()) {
                     if (dx < 0) {
+                        // On a row of the list the drag is the row's: it shows its actions.
+                        if (home.hubRowSwipeAt(downX, downY)) return false;
                         mode = HUB;
                         downX = e.getX();
                         return true;

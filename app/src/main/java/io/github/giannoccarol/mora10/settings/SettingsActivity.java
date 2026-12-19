@@ -964,6 +964,17 @@ public final class SettingsActivity extends Activity {
         header(R.string.set_grp_hub_list);
         toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
         toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
+        toggle(R.string.set_hub_stacks, R.string.set_hub_stacks_sum, Prefs.HUB_STACKS, true);
+        pickOne(R.string.set_hub_start, Prefs.HUB_START, Glyph.LIST,
+                new int[] {R.string.set_hub_start_all, R.string.hub_priority});
+
+        header(R.string.set_grp_hub_gestures);
+        toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE, true);
+        pickOne(R.string.set_hub_full_swipe, Prefs.HUB_SWIPE_ACTION, Glyph.FORWARD,
+                new int[] {R.string.set_hub_full_delete, R.string.set_hub_full_later, R.string.set_hub_full_flag,
+                        R.string.set_hub_full_none});
+        pickOne(R.string.set_hub_pinch, Prefs.HUB_PINCH, Glyph.UNREAD,
+                new int[] {R.string.hub_unread, R.string.hub_flagged, R.string.hub_priority});
         final HubStore store = App.get().hub();
         row(getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_sum),
                 String.valueOf(store.hiddenPackages().size()), this::chooseHubHidden);
@@ -982,8 +993,24 @@ public final class SettingsActivity extends Activity {
         });
         row(getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_sum), null,
                 () -> Sheet.confirm(c, getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_confirm),
-                        getString(R.string.delete), true, () -> store.deleteAll(store.items())));
+                        getString(R.string.delete), true, store::clear));
         row(getString(R.string.set_hub_diag), getString(R.string.set_hub_diag_sum), null, this::showHubDiagnostics);
+    }
+
+    /** A row for a setting that is one of a few: it shows the present one and asks in a sheet. */
+    private void pickOne(final int title, final String key, final String glyph, final int[] names) {
+        final int now = Math.max(0, Math.min(names.length - 1, Prefs.get(this).getInt(key, 0)));
+        row(getString(title), null, getString(names[now]), () -> {
+            Sheet s = new Sheet(this, getString(title));
+            for (int i = 0; i < names.length; i++) {
+                final int value = i;
+                s.choice(glyph, null, getString(names[i]), null, i == now, () -> {
+                    Prefs.put(this, key, value);
+                    build();
+                });
+            }
+            s.show();
+        });
     }
 
     /** What the Hub made of each app's latest notification; see {@link Diag}. */

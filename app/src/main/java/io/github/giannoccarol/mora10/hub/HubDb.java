@@ -28,7 +28,7 @@ final class HubDb extends SQLiteOpenHelper {
     private static final int VERSION = 2;
 
     private static final String[] ITEM_COLS = {"id", "nkey", "pkg", "kind", "conv", "title", "body", "time", "unread",
-            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic"};
+            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout"};
     private static final String[] MSG_COLS = {"sender", "body", "time", "outgoing", "face", "pic", "state"};
 
     /** What the user decided for one app ("p:" and its package) or one conversation ("c:" and its id). */
@@ -80,7 +80,7 @@ final class HubDb extends SQLiteOpenHelper {
         for (String col : new String[] {"flagged INTEGER NOT NULL DEFAULT 0", "later INTEGER NOT NULL DEFAULT 0",
                 "source INTEGER NOT NULL DEFAULT 0", "user INTEGER NOT NULL DEFAULT 0",
                 "important INTEGER NOT NULL DEFAULT 0", "shortcut TEXT", "person TEXT", "sub TEXT", "face TEXT",
-                "pic TEXT", "fold TEXT"}) {
+                "pic TEXT", "fold TEXT", "lastout INTEGER NOT NULL DEFAULT 0"}) {
             d.execSQL("ALTER TABLE items ADD COLUMN " + col);
         }
         for (String col : new String[] {"face TEXT", "pic TEXT", "fold TEXT", "state INTEGER NOT NULL DEFAULT 0"}) {
@@ -143,6 +143,7 @@ final class HubDb extends SQLiteOpenHelper {
                 it.sub = c.getString(16);
                 it.face = c.getString(17);
                 it.pic = c.getString(18);
+                it.lastOut = c.getInt(19) != 0;
                 out.add(it);
             }
         }
@@ -170,6 +171,7 @@ final class HubDb extends SQLiteOpenHelper {
         v.put("sub", it.sub);
         v.put("face", it.face);
         v.put("pic", it.pic);
+        v.put("lastout", it.lastOut ? 1 : 0);
         v.put("fold", fold(it.title, it.text));
         return v;
     }
@@ -180,11 +182,12 @@ final class HubDb extends SQLiteOpenHelper {
         else it.id = w.insert("items", null, v);
     }
 
-    void delete(HubItem it) {
+    /** Removes a row; its conversation's messages go with it unless another row carries it on. */
+    void delete(HubItem it, boolean withMessages) {
         SQLiteDatabase w = getWritableDatabase();
         // The id is read here: a pending insert of this row has finished by now.
         if (it.id > 0) w.delete("items", "id=?", new String[] {String.valueOf(it.id)});
-        if (it.conv != null) {
+        if (it.conv != null && withMessages) {
             w.delete("messages", "conv=?", new String[] {it.conv});
             w.delete("drafts", "conv=?", new String[] {it.conv});
         }

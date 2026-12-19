@@ -50,6 +50,8 @@ public final class HubItem {
     public String face;
     /** File of the picture the notification carried, or null. */
     public String pic;
+    /** The newest line of the conversation is the user's own. */
+    public boolean lastOut;
 
     /** One message of a conversation. */
     public static final class Msg {

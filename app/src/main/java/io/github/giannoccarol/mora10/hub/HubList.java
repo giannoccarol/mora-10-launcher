@@ -4,37 +4,57 @@
  */
 package io.github.giannoccarol.mora10.hub;
 
+import android.animation.ValueAnimator;
+import android.app.Notification;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
+import android.service.notification.StatusBarNotification;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.ListView;
 
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.WeakHashMap;
 
 /**
  * The Hub's entries: newest first, grouped by day, each day one soft-cornered block of rows. It
- * is told which entries to show; what a touch on a row does is up to its host.
+ * is told which entries to show; what is done with a row is up to its host.
+ *
+ * A row dragged to the left shows what can be done with it (put it off, flag it, delete it, and
+ * the app's own first action); dragged all the way, it does the one the user chose. A pinch
+ * narrows the list. While picking, a touch marks rows instead of opening them. An app's plain
+ * notifications of one day are gathered in one row, which opens out at a touch.
  */
 final class HubList extends ListView {
     interface Host {
@@ -42,26 +62,88 @@ final class HubList extends ListView {
 
         void menu(HubItem it);
 
-        /** The mark that removes an entry, shown while tidying, was touched. */
-        void remove(HubItem it);
+        /** One of the ACT_ actions was chosen for a row, by its keys or by dragging it all the way. */
+        void act(int action, List<HubItem> items);
+
+        /** Fingers closed on the list (true) or opened on it. */
+        void pinch(boolean in);
+
+        /** The rows picked changed. */
+        void picked();
     }
 
+    static final int ACT_DELETE = 0;
+    static final int ACT_LATER = 1;
+    static final int ACT_FLAG = 2;
+    static final int ACT_APP = 3;
+    static final int ACT_NONE = 4;
+
     private static final int ROW_H = 104;
+    /** With room for it (a tall screen), a row shows two lines of what was said. */
+    private static final int ROW_H2 = 134;
     private static final int DAY_H = 58;
     private static final int ACTION_W = 82;
+    private static final int KEY_W = 96;
+    /** A row's notifications are gathered from this many on. */
+    private static final int PILE_FROM = 3;
     static final int SIDE = 14;
 
+    /** One row: an entry, or an app's notifications of a day gathered together. */
+    private static final class Entry {
+        HubItem item;
+        ArrayList<HubItem> pile;
+        String pileKey;
+        String header;
+        boolean last;
+
+        List<HubItem> all() {
+            if (pile != null) return pile;
+            ArrayList<HubItem> one = new ArrayList<>();
+            one.add(item);
+            return one;
+        }
+
+        boolean unread() {
+            if (pile == null) return item.unread;
+            for (HubItem it : pile) if (it.unread) return true;
+            return false;
+        }
+    }
+
     private final Look look;
+    private final HubStore store;
+    private final Host host;
     private final Rows adapter = new Rows();
-    private final ArrayList<HubItem> visible = new ArrayList<>();
-    private final ArrayList<String> headers = new ArrayList<>();
+    private final ArrayList<Entry> entries = new ArrayList<>();
+    private final ArrayList<HubItem> shown = new ArrayList<>();
+    private final HashSet<String> opened = new HashSet<>();
+    private final LinkedHashSet<HubItem> picks = new LinkedHashSet<>();
+    private final WeakHashMap<Bitmap, BitmapShader> shaders = new WeakHashMap<>();
+    private final Matrix matrix = new Matrix();
+    private final ScaleGestureDetector pinch;
+    private final int slop;
+    private final Runnable facesChanged = this::redraw;
     /** Tidying up: every row shows a mark that removes it at a touch. Off unless asked for. */
     private boolean tidy;
+    private boolean picking;
+    private boolean twoLines;
     private float lastTouchX = -1;
 
-    HubList(Context c, Look look, final Host host) {
+    // A row being dragged, and the one left open with its keys showing.
+    private ItemRow dragged;
+    private ItemRow open;
+    private float downX;
+    private float downY;
+    private boolean swallow;
+    private boolean pinching;
+    private float pinchStart;
+
+    HubList(Context c, Look look, HubStore store, final Host host) {
         super(c);
         this.look = look;
+        this.store = store;
+        this.host = host;
+        slop = ViewConfiguration.get(c).getScaledTouchSlop();
         setDivider(null);
         // Rows draw their own highlight, so that it follows the rounded block.
         setSelector(new ColorDrawable(0));
@@ -72,30 +154,101 @@ final class HubList extends ListView {
         setPadding(0, 0, 0, Ui.u(10));
         setAdapter(adapter);
         setOnItemClickListener((parent, view, position, id) -> {
-            final HubItem it = visible.get(position);
-            // While tidying, the mark at the right end of a row removes it without opening it.
-            // Deleting waits for the touch to finish, so the list is not rebuilt under the finger.
-            if (tidy && isInTouchMode() && lastTouchX > getWidth() - Ui.u(SIDE + ACTION_W)) {
-                post(() -> host.remove(it));
+            final Entry e = entries.get(position);
+            if (picking) {
+                togglePick(e.all());
+            } else if (tidy && isInTouchMode() && lastTouchX > getWidth() - Ui.u(SIDE + ACTION_W)) {
+                // While tidying, the mark at the right end of a row removes it without opening it.
+                // Deleting waits for the touch to finish, so the list is not rebuilt under the finger.
+                post(() -> host.act(ACT_DELETE, e.all()));
+            } else if (e.pile != null) {
+                opened.add(e.pileKey);
+                show(new ArrayList<>(shown), false);
             } else {
-                host.open(it);
+                host.open(e.item);
             }
         });
         setOnItemLongClickListener((parent, view, position, id) -> {
-            host.menu(visible.get(position));
+            Entry e = entries.get(position);
+            if (picking) togglePick(e.all());
+            else host.menu(e.item);
             return true;
         });
+        setOnScrollListener(new OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL) closeOpen(true);
+            }
+
+            @Override
+            public void onScroll(AbsListView view, int first, int count, int total) {}
+        });
+        pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScaleBegin(ScaleGestureDetector d) {
+                pinchStart = d.getCurrentSpan();
+                pinching = true;
+                return true;
+            }
+
+            @Override
+            public void onScaleEnd(ScaleGestureDetector d) {
+                float ratio = pinchStart > 0 ? d.getCurrentSpan() / pinchStart : 1f;
+                if (ratio < 0.78f) {
+                    Haptics.tick(HubList.this);
+                    host.pinch(true);
+                } else if (ratio > 1.28f) {
+                    Haptics.tick(HubList.this);
+                    host.pinch(false);
+                }
+            }
+        });
+        pinch.setQuickScaleEnabled(false);
     }
 
     @Override
-    public boolean dispatchTouchEvent(MotionEvent e) {
-        lastTouchX = e.getX();
-        return super.dispatchTouchEvent(e);
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        store.faces().addListener(facesChanged);
     }
 
-    /** The entries in sight, in order. */
-    List<HubItem> visible() {
-        return visible;
+    @Override
+    protected void onDetachedFromWindow() {
+        store.faces().removeListener(facesChanged);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        boolean roomy = h / Math.max(0.01f, Ui.scale) >= 780;
+        if (roomy != twoLines) {
+            twoLines = roomy;
+            post(adapter::notifyDataSetChanged);
+        }
+    }
+
+    // ---- what is shown -------------------------------------------------------------------
+
+    /** Every entry the list stands for, those gathered in a row included. */
+    List<HubItem> items() {
+        return shown;
+    }
+
+    int count() {
+        return entries.size();
+    }
+
+    boolean unreadAt(int position) {
+        return position >= 0 && position < entries.size() && entries.get(position).unread();
+    }
+
+    int positionOf(HubItem it) {
+        for (int i = 0; i < entries.size(); i++) {
+            Entry e = entries.get(i);
+            if (e.item == it || (e.pile != null && e.pile.contains(it))) return i;
+        }
+        return -1;
     }
 
     boolean tidy() {
@@ -105,6 +258,7 @@ final class HubList extends ListView {
     void setTidy(boolean on) {
         if (tidy == on) return;
         tidy = on;
+        closeOpen(false);
         adapter.notifyDataSetChanged();
     }
 
@@ -113,19 +267,64 @@ final class HubList extends ListView {
      * list altogether (an account, a search) clears in.
      */
     void show(List<HubItem> items, boolean otherList) {
-        visible.clear();
-        headers.clear();
-        long lastDay = -1;
+        closeOpen(false);
+        shown.clear();
+        shown.addAll(items);
+        entries.clear();
+        boolean stacks = Prefs.bool(getContext(), Prefs.HUB_STACKS, true) && !picking;
         Calendar cal = Calendar.getInstance();
-        for (HubItem it : items) {
+        // How many plain notifications each app left on each day.
+        HashMap<String, Integer> counts = new HashMap<>();
+        long[] days = new long[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            HubItem it = items.get(i);
             cal.setTimeInMillis(it.time);
-            long day = cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR);
-            headers.add(day != lastDay ? dayLabel(it.time) : null);
-            lastDay = day;
-            visible.add(it);
+            days[i] = cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR);
+            if (stacks && it.kind == HubItem.KIND_NOTIFICATION) {
+                String key = days[i] + "|" + it.pkg;
+                Integer n = counts.get(key);
+                counts.put(key, n == null ? 1 : n + 1);
+            }
         }
+        HashMap<String, Entry> piles = new HashMap<>();
+        long lastDay = -1;
+        for (int i = 0; i < items.size(); i++) {
+            HubItem it = items.get(i);
+            String key = days[i] + "|" + it.pkg;
+            Integer n = it.kind == HubItem.KIND_NOTIFICATION ? counts.get(key) : null;
+            if (n != null && n >= PILE_FROM && !opened.contains(key)) {
+                Entry pile = piles.get(key);
+                if (pile != null) {
+                    pile.pile.add(it);
+                    continue;
+                }
+                Entry e = new Entry();
+                e.item = it;
+                e.pile = new ArrayList<>();
+                e.pile.add(it);
+                e.pileKey = key;
+                piles.put(key, e);
+                e.header = days[i] != lastDay ? dayLabel(it.time) : null;
+                entries.add(e);
+            } else {
+                Entry e = new Entry();
+                e.item = it;
+                e.header = days[i] != lastDay ? dayLabel(it.time) : null;
+                entries.add(e);
+            }
+            lastDay = days[i];
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            entries.get(i).last = i == entries.size() - 1 || entries.get(i + 1).header != null;
+        }
+        picks.retainAll(shown);
         settleRows(otherList);
         adapter.notifyDataSetChanged();
+    }
+
+    /** Rows opened out of their pile close up again: for when the Hub goes out of sight. */
+    void gatherPiles() {
+        opened.clear();
     }
 
     /** Redraws the rows in sight, for something that changed in how they look and not in what they are. */
@@ -134,15 +333,200 @@ final class HubList extends ListView {
     }
 
     void select(int position) {
-        if (visible.isEmpty()) return;
+        if (entries.isEmpty()) return;
         requestFocus();
-        setSelection(Math.max(0, Math.min(visible.size() - 1, position)));
+        setSelection(Math.max(0, Math.min(entries.size() - 1, position)));
     }
 
+    /** The entry under the trackpad's focus (for a pile, its newest), or null. */
     HubItem selectedItem() {
         Object o = getSelectedItem();
         return o instanceof HubItem ? (HubItem) o : null;
     }
+
+    /** What the focused row stands for: one entry, or all those gathered in it. */
+    List<HubItem> selectedItems() {
+        int p = getSelectedItemPosition();
+        return p >= 0 && p < entries.size() ? entries.get(p).all() : new ArrayList<>();
+    }
+
+    // ---- picking several -----------------------------------------------------------------
+
+    boolean picking() {
+        return picking;
+    }
+
+    void setPicking(boolean on) {
+        if (picking == on) return;
+        picking = on;
+        picks.clear();
+        closeOpen(false);
+        // Piles open out while picking, so that every entry can be picked by itself.
+        show(new ArrayList<>(shown), false);
+        host.picked();
+    }
+
+    List<HubItem> picks() {
+        return new ArrayList<>(picks);
+    }
+
+    void togglePick(List<HubItem> items) {
+        boolean all = picks.containsAll(items);
+        if (all) picks.removeAll(items);
+        else picks.addAll(items);
+        Haptics.tick(this);
+        redraw();
+        host.picked();
+    }
+
+    void pickAll() {
+        picks.addAll(shown);
+        redraw();
+        host.picked();
+    }
+
+    // ---- touch: a row dragged aside, a pinch ---------------------------------------------
+
+    /**
+     * Whether a drag to the left that starts here belongs to a row. The strip along the right
+     * edge is left to the gesture that sends the Hub away.
+     */
+    boolean rowSwipeAt(float x, float y) {
+        if (picking || tidy || !Prefs.bool(getContext(), Prefs.HUB_ROW_SWIPE, true)) return false;
+        if (x > getWidth() - Ui.u(52)) return false;
+        return rowAt(x, y) != null;
+    }
+
+    private ItemRow rowAt(float x, float y) {
+        int pos = pointToPosition((int) x, (int) y);
+        if (pos == INVALID_POSITION) return null;
+        View v = getChildAt(pos - getFirstVisiblePosition());
+        if (!(v instanceof ItemRow)) return null;
+        ItemRow r = (ItemRow) v;
+        // The name of the day above the first row of a block is not the row.
+        return y >= r.entryTop() ? r : null;
+    }
+
+    private void closeOpen(boolean animate) {
+        if (open == null) return;
+        ItemRow r = open;
+        open = null;
+        if (animate) r.settleTo(0f, null);
+        else r.setPull(0f);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        lastTouchX = e.getX();
+        pinch.onTouchEvent(e);
+        if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && dragged != null) {
+            dragged.settleTo(0f, null);
+            dragged = null;
+        }
+        if (pinching) {
+            // Two fingers on the list are a pinch: it neither scrolls nor opens a row.
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                pinching = false;
+            }
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downY = e.getY();
+                swallow = false;
+                if (open != null) {
+                    // A touch on the open row's keys is for them; anywhere else it closes the row.
+                    swallow = true;
+                    return true;
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (startsRowDrag(e)) return true;
+                break;
+            default:
+                break;
+        }
+        return super.onInterceptTouchEvent(e);
+    }
+
+    /** Takes hold of the row under the finger once the touch has moved to the left far enough. */
+    private boolean startsRowDrag(MotionEvent e) {
+        if (dragged != null || pinching || e.getPointerCount() > 1) return false;
+        float dx = e.getX() - downX;
+        float dy = e.getY() - downY;
+        if (dx > -slop || Math.abs(dx) < Math.abs(dy) * 1.3f || !rowSwipeAt(downX, downY)) return false;
+        ItemRow r = rowAt(downX, downY);
+        if (r == null) return false;
+        dragged = r;
+        r.beginDrag();
+        downX = e.getX();
+        getParent().requestDisallowInterceptTouchEvent(true);
+        return true;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        // With no child to take the touch the list gets the moves itself, without being asked
+        // whether to intercept them: the row is taken hold of here too, and the list's own touch
+        // (a press that would become a click) is called off.
+        if (!swallow && dragged == null && e.getActionMasked() == MotionEvent.ACTION_MOVE && startsRowDrag(e)) {
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.onTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
+        if (swallow) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && open != null) {
+                ItemRow r = open;
+                float moved = Math.abs(e.getX() - downX) + Math.abs(e.getY() - downY);
+                int key = moved < slop * 2 && rowAt(e.getX(), e.getY()) == r ? r.keyAt(e.getX()) : -1;
+                closeOpen(true);
+                if (key >= 0) {
+                    final int action = key;
+                    final List<HubItem> items = r.entry.all();
+                    post(() -> host.act(action, items));
+                }
+            } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                closeOpen(true);
+            }
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                swallow = false;
+            }
+            return true;
+        }
+        if (dragged != null) {
+            final ItemRow r = dragged;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    r.drag(downX - e.getX());
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    dragged = null;
+                    r.release();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    dragged = null;
+                    r.settleTo(0f, null);
+                    return true;
+                default:
+                    return true;
+            }
+        }
+        return super.onTouchEvent(e);
+    }
+
+    // ---- moving the rows -----------------------------------------------------------------
 
     /**
      * Called before the list is told its content changed: once it is laid out again, every row
@@ -157,7 +541,7 @@ final class HubList extends ListView {
             animate().alpha(1f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
             return;
         }
-        final java.util.HashMap<String, Integer> before = new java.util.HashMap<>();
+        final HashMap<String, Integer> before = new HashMap<>();
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             if (v instanceof ItemRow && ((ItemRow) v).item != null) {
@@ -204,17 +588,31 @@ final class HubList extends ListView {
         return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.getDefault()) + s.substring(1);
     }
 
+    /** The action a row dragged all the way does, as the user set it. */
+    private int fullAction() {
+        switch (Prefs.get(getContext()).getInt(Prefs.HUB_SWIPE_ACTION, 0)) {
+            case 1:
+                return ACT_LATER;
+            case 2:
+                return ACT_FLAG;
+            case 3:
+                return ACT_NONE;
+            default:
+                return ACT_DELETE;
+        }
+    }
+
     // ---- rows ----------------------------------------------------------------------------
 
     private final class Rows extends BaseAdapter {
         @Override
         public int getCount() {
-            return visible.size();
+            return entries.size();
         }
 
         @Override
         public Object getItem(int position) {
-            return visible.get(position);
+            return entries.get(position).item;
         }
 
         @Override
@@ -230,16 +628,16 @@ final class HubList extends ListView {
             r.setTranslationY(0f);
             r.setTranslationZ(0f);
             r.setAlpha(1f);
-            boolean last = position == visible.size() - 1 || headers.get(position + 1) != null;
-            r.bind(visible.get(position), headers.get(position), last);
+            if (r != dragged && r != open) r.setPull(0f);
+            r.bind(entries.get(position));
             return r;
         }
     }
 
     /**
-     * One Hub entry. Rows of the same day join into one soft-cornered block: the first row rounds
-     * the top, the last one the bottom. People get a disc with their initial and the app's icon
-     * as a small mark; plain notifications show the app's icon.
+     * One row of the Hub. Rows of the same day join into one soft-cornered block: the first row
+     * rounds the top, the last one the bottom. People show their picture, or a disc with their
+     * initial, with the app's icon as a small mark; plain notifications show the app's icon.
      */
     private final class ItemRow extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -248,15 +646,31 @@ final class HubList extends ListView {
         private final Path shape = new Path();
         private final Path scratch = new Path();
         private final float[] radii = new float[8];
+        private Entry entry;
         private HubItem item;
         private Bitmap icon;
         private String when = "";
-        private String header;
-        private boolean last;
+        private String name = "";
+        private String body = "";
+        private boolean person;
+        private boolean unread;
+        private boolean starred;
+        private boolean muted;
+        /** The app's own first action for this notification, offered among the row's keys. */
+        private Notification.Action quick;
+        private int[] keys = {};
+        /** How far the row is dragged aside, and whether letting go now does the full action. */
+        private float pull;
+        private boolean armed;
+        private ValueAnimator settle;
 
         ItemRow(Context c) {
             super(c);
-            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
+            setLayoutParams(new ListView.LayoutParams(LayoutParams.MATCH_PARENT, rowH()));
+        }
+
+        private int rowH() {
+            return Ui.u(twoLines ? ROW_H2 : ROW_H);
         }
 
         /**
@@ -264,23 +678,50 @@ final class HubList extends ListView {
          * carries it. A row that gains or loses that name keeps its entry where it was.
          */
         int entryTop() {
-            return getTop() + (header != null ? Ui.u(DAY_H) : 0);
+            return getTop() + (entry != null && entry.header != null ? Ui.u(DAY_H) : 0);
         }
 
-        void bind(HubItem it, String dayHeader, boolean lastOfDay) {
-            item = it;
-            header = dayHeader;
-            last = lastOfDay;
-            int height = Ui.u(ROW_H) + (header != null ? Ui.u(DAY_H) : 0);
+        void bind(Entry e) {
+            entry = e;
+            item = e.item;
+            int height = rowH() + (e.header != null ? Ui.u(DAY_H) : 0);
             if (getLayoutParams().height != height) {
                 getLayoutParams().height = height;
                 requestLayout();
             }
-            icon = Accounts.icon(getContext(), it.pkg);
-            when = DateUtils.isToday(it.time) ? DateFormat.getTimeFormat(getContext()).format(it.time)
-                    : DateUtils.formatDateTime(getContext(), it.time, DateUtils.FORMAT_SHOW_DATE
+            Context c = getContext();
+            icon = Accounts.icon(c, item.pkg);
+            when = DateUtils.isToday(item.time) ? DateFormat.getTimeFormat(c).format(item.time)
+                    : DateUtils.formatDateTime(c, item.time, DateUtils.FORMAT_SHOW_DATE
                             | DateUtils.FORMAT_NUMERIC_DATE | DateUtils.FORMAT_NO_YEAR);
-            setContentDescription(it.title + ". " + it.text);
+            unread = e.unread();
+            quick = null;
+            if (e.pile != null) {
+                person = false;
+                name = Accounts.label(c, item.pkg);
+                String first = TextUtils.isEmpty(item.title) ? item.text : item.title;
+                body = first == null ? "" : first.replace('\n', ' ');
+                starred = false;
+                muted = false;
+            } else {
+                person = item.kind != HubItem.KIND_NOTIFICATION;
+                name = TextUtils.isEmpty(item.title) ? Accounts.label(c, item.pkg) : item.title;
+                body = item.text == null ? "" : item.text.replace('\n', ' ');
+                starred = item.important || store.prioritySender(item);
+                muted = store.isMuted(item);
+                StatusBarNotification sbn = store.liveFor(item);
+                if (sbn != null && sbn.getNotification().actions != null) {
+                    for (Notification.Action a : sbn.getNotification().actions) {
+                        if (a == null || a.actionIntent == null || TextUtils.isEmpty(a.title)) continue;
+                        if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
+                        quick = a;
+                        break;
+                    }
+                }
+            }
+            keys = quick != null ? new int[] {ACT_DELETE, ACT_FLAG, ACT_LATER, ACT_APP}
+                    : new int[] {ACT_DELETE, ACT_FLAG, ACT_LATER};
+            setContentDescription(name + ". " + body);
             invalidate();
         }
 
@@ -290,10 +731,197 @@ final class HubList extends ListView {
             invalidate();
         }
 
+        // ---- dragged aside ---------------------------------------------------------------
+
+        void setPull(float p) {
+            if (settle != null) settle.cancel();
+            settle = null;
+            pull = p;
+            armed = false;
+            invalidate();
+        }
+
+        void beginDrag() {
+            if (settle != null) settle.cancel();
+            settle = null;
+            if (open != null && open != this) closeOpen(true);
+            open = null;
+            setPressed(false);
+        }
+
+        private float keysWidth() {
+            return keys.length * Ui.uf(KEY_W);
+        }
+
+        void drag(float distance) {
+            float max = getWidth() - 2 * Ui.uf(SIDE);
+            float p = Math.max(0f, Math.min(max, distance));
+            // Past the keys the row follows the finger less, until it is far enough to let go.
+            float open = keysWidth();
+            if (p > open) p = open + (p - open) * 0.85f;
+            pull = p;
+            boolean now = fullAction() != ACT_NONE && pull > max * 0.58f;
+            if (now != armed) {
+                armed = now;
+                Haptics.threshold(this, armed);
+            }
+            invalidate();
+        }
+
+        void release() {
+            if (armed) {
+                final int action = fullAction();
+                final List<HubItem> items = entry.all();
+                Haptics.done(this);
+                if (action == ACT_FLAG) {
+                    settleTo(0f, null);
+                    host.act(action, items);
+                } else {
+                    // It leaves by the side it was pushed to; then the list closes over it.
+                    settleTo(getWidth(), () -> host.act(action, items));
+                }
+                return;
+            }
+            // One key's worth of drag is enough to mean it, however many keys there are.
+            if (pull > Ui.uf(KEY_W) * 0.8f) {
+                open = this;
+                settleTo(keysWidth(), null);
+            } else {
+                settleTo(0f, null);
+            }
+        }
+
+        void settleTo(final float to, final Runnable then) {
+            if (settle != null) settle.cancel();
+            armed = armed && to > keysWidth();
+            if (!Motion.on() || !isAttachedToWindow()) {
+                pull = to;
+                invalidate();
+                if (then != null) then.run();
+                return;
+            }
+            final ValueAnimator a = ValueAnimator.ofFloat(pull, to);
+            boolean leaving = to > keysWidth() + 1;
+            a.setDuration(leaving ? Motion.EXIT : Motion.SETTLE);
+            a.setInterpolator(leaving ? Motion.IN : Motion.SPRING);
+            a.addUpdateListener(x -> {
+                pull = Math.max(0f, (float) x.getAnimatedValue());
+                invalidate();
+            });
+            a.addListener(new android.animation.AnimatorListenerAdapter() {
+                private boolean cancelled;
+
+                @Override
+                public void onAnimationCancel(android.animation.Animator animation) {
+                    cancelled = true;
+                }
+
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    if (!cancelled && then != null) then.run();
+                }
+            });
+            settle = a;
+            a.start();
+        }
+
+        /** The action of the key under x while the row is open, or -1. */
+        int keyAt(float x) {
+            float right = getWidth() - Ui.uf(SIDE);
+            if (x > right || x < right - keysWidth()) return -1;
+            int i = (int) ((right - x) / Ui.uf(KEY_W));
+            return i >= 0 && i < keys.length ? keys[i] : -1;
+        }
+
+        private String keyGlyph(int action) {
+            switch (action) {
+                case ACT_DELETE:
+                    return Glyph.TRASH_SOLID;
+                case ACT_FLAG:
+                    return Glyph.FLAG_SOLID;
+                case ACT_LATER:
+                    return Glyph.CLOCK_SOLID;
+                default:
+                    return Glyph.ARCHIVE;
+            }
+        }
+
+        private String keyLabel(int action) {
+            Context c = getContext();
+            switch (action) {
+                case ACT_DELETE:
+                    return c.getString(R.string.delete);
+                case ACT_FLAG:
+                    return c.getString(allFlagged() ? R.string.hub_unflag : R.string.hub_flag);
+                case ACT_LATER:
+                    return c.getString(R.string.hub_later);
+                default:
+                    return quick == null ? "" : quick.title.toString();
+            }
+        }
+
+        private boolean allFlagged() {
+            for (HubItem it : entry.all()) if (!it.flagged) return false;
+            return true;
+        }
+
+        private void drawKeys(Canvas c, float right, int h) {
+            float left = right - pull;
+            int full = fullAction();
+            if (armed) {
+                // Let go now and it is done: the whole strip says which.
+                boolean danger = full == ACT_DELETE;
+                paint.setColor(danger ? look.danger : look.accentFill);
+                c.drawRect(left, 0, right, h, paint);
+                int ink = danger ? 0xFFFFFFFF : look.onAccent;
+                float g = Ui.uf(34);
+                float cx = left + Math.min(pull / 2f, Ui.uf(120));
+                paint.setColor(ink);
+                Glyph.draw(c, keyGlyph(full), cx - g / 2f, h / 2f - g / 2f - Ui.uf(12), g, paint, 2f, scratch);
+                paint.setStyle(Paint.Style.FILL);
+                tp.setTypeface(Ui.semibold);
+                tp.setTextSize(Ui.uf(19));
+                tp.setColor(ink);
+                String label = keyLabel(full);
+                c.drawText(label, cx - tp.measureText(label) / 2f, h / 2f + Ui.uf(30), tp);
+                return;
+            }
+            paint.setColor(look.key);
+            c.drawRect(left, 0, right, h, paint);
+            // The keys open out with the row: each as wide as its share of what shows.
+            float each = Math.max(pull, 1f) / keys.length;
+            float seen = Math.max(0f, Math.min(1f, pull / (keysWidth() * 0.7f)));
+            for (int i = 0; i < keys.length; i++) {
+                int action = keys[i];
+                float cx = right - each * (i + 0.5f);
+                int ink = action == ACT_DELETE ? look.danger : action == ACT_FLAG ? look.accent : look.text;
+                float g = Ui.uf(30) * (0.6f + 0.4f * seen);
+                if (action == ACT_APP && icon != null) {
+                    rect.set(cx - g / 2f, h / 2f - g / 2f - Ui.uf(12), cx + g / 2f, h / 2f + g / 2f - Ui.uf(12));
+                    paint.setColor(Ui.withAlpha(0xFFFFFFFF, seen));
+                    c.drawBitmap(icon, null, rect, paint);
+                } else {
+                    paint.setColor(Ui.withAlpha(ink, seen));
+                    Glyph.draw(c, keyGlyph(action), cx - g / 2f, h / 2f - g / 2f - Ui.uf(12), g, paint, 2f, scratch);
+                    paint.setStyle(Paint.Style.FILL);
+                }
+                tp.setTypeface(Ui.regular);
+                tp.setTextSize(Ui.uf(17));
+                tp.setColor(Ui.withAlpha(look.textDim, seen));
+                String label = TextUtils.ellipsize(keyLabel(action), tp, Math.max(1f, each - Ui.uf(8)),
+                        TextUtils.TruncateAt.END).toString();
+                c.drawText(label, cx - tp.measureText(label) / 2f, h / 2f + Ui.uf(30), tp);
+            }
+        }
+
+        // ---- drawing ---------------------------------------------------------------------
+
         @Override
         protected void onDraw(Canvas c) {
             if (item == null) return;
             int w = getWidth();
+            String header = entry.header;
+            boolean last = entry.last;
             int band = header != null ? Ui.u(DAY_H) : 0;
             if (header != null) {
                 tp.setTypeface(Ui.regular);
@@ -317,29 +945,92 @@ final class HubList extends ListView {
             shape.rewind();
             shape.addRoundRect(rect, radii, Path.Direction.CW);
             paint.setStyle(Paint.Style.FILL);
-            boolean active = isSelected() || isPressed();
-            paint.setColor(active ? look.tonal : look.surface);
+            boolean picked = picking && picks.containsAll(entry.all());
+            boolean active = isSelected() || isPressed() || picked;
+            int fill = active ? look.tonal : look.surface;
+            paint.setColor(fill);
             c.drawPath(shape, paint);
 
+            c.save();
+            c.clipPath(shape);
+            if (pull > 0f) drawKeys(c, r, h);
+            // What the row says moves aside with the finger, over the keys it uncovers.
+            c.clipRect(l, 0, r - pull, h);
+            if (pull > 0f) {
+                paint.setColor(fill);
+                c.drawRect(l, 0, r - pull, h, paint);
+            }
+            c.translate(-pull, 0);
+            drawContent(c, l, r, h, fill);
+            c.restore();
+
+            if (!last) {
+                paint.setColor(look.line);
+                c.drawRect(l + Ui.uf(96), h - Math.max(1, Ui.u(1.5f)), r - Ui.uf(22), h, paint);
+            }
+            c.restore();
+        }
+
+        private void drawContent(Canvas c, float l, float r, int h, int fill) {
             // Who or what it is from.
             float disc = Ui.uf(60);
             float ax = l + Ui.uf(18);
-            float ay = (h - disc) / 2f;
-            boolean person = item.kind != HubItem.KIND_NOTIFICATION;
-            String name = TextUtils.isEmpty(item.title) ? Accounts.label(getContext(), item.pkg) : item.title;
-            if (person) {
-                paint.setColor(look.avatar(item.conv != null ? item.conv : name));
-                c.drawCircle(ax + disc / 2f, ay + disc / 2f, disc / 2f, paint);
-                tp.setTypeface(Ui.semibold);
-                tp.setTextSize(Ui.uf(28));
-                tp.setColor(0xFFFFFFFF);
-                String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.getDefault());
-                c.drawText(initial, ax + disc / 2f - tp.measureText(initial) / 2f, ay + disc / 2f + Ui.uf(10), tp);
+            float ay = twoLines ? Ui.uf(24) : (h - disc) / 2f;
+            float cx = ax + disc / 2f;
+            float cy = ay + disc / 2f;
+            if (picking) {
+                boolean on = picks.containsAll(entry.all());
+                if (on) {
+                    paint.setColor(look.accentFill);
+                    c.drawCircle(cx, cy, disc / 2f - Ui.uf(6), paint);
+                    paint.setColor(look.onAccent);
+                    float g = Ui.uf(26);
+                    Glyph.draw(c, Glyph.CHECK, cx - g / 2f, cy - g / 2f, g, paint, 2.6f, scratch);
+                    paint.setStyle(Paint.Style.FILL);
+                } else {
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(Ui.uf(2.5f));
+                    paint.setColor(look.textFaint);
+                    c.drawCircle(cx, cy, disc / 2f - Ui.uf(7), paint);
+                    paint.setStyle(Paint.Style.FILL);
+                }
+            } else if (person) {
+                Bitmap face = store.faces().get(item.face);
+                if (face != null) {
+                    BitmapShader shader = shaders.get(face);
+                    if (shader == null) {
+                        shader = new BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        shaders.put(face, shader);
+                    }
+                    matrix.setScale(disc / face.getWidth(), disc / face.getHeight());
+                    matrix.postTranslate(ax, ay);
+                    shader.setLocalMatrix(matrix);
+                    paint.setColor(0xFFFFFFFF);
+                    paint.setShader(shader);
+                    c.drawCircle(cx, cy, disc / 2f, paint);
+                    paint.setShader(null);
+                } else if (item.kind == HubItem.KIND_CALL) {
+                    // A call says "missed call" where others say who they are: a handset, not a letter.
+                    paint.setColor(look.tonal);
+                    c.drawCircle(cx, cy, disc / 2f, paint);
+                    paint.setColor(look.tonalText);
+                    float g = Ui.uf(30);
+                    Glyph.draw(c, Glyph.PHONE_SOLID, cx - g / 2f, cy - g / 2f, g, paint, 1.8f, scratch);
+                    paint.setStyle(Paint.Style.FILL);
+                } else {
+                    paint.setColor(look.avatar(item.conv != null ? item.conv : name));
+                    c.drawCircle(cx, cy, disc / 2f, paint);
+                    tp.setTypeface(Ui.semibold);
+                    tp.setTextSize(Ui.uf(28));
+                    tp.setColor(0xFFFFFFFF);
+                    String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.getDefault());
+                    c.drawText(initial, cx - tp.measureText(initial) / 2f, cy + Ui.uf(10), tp);
+                }
                 if (icon != null) {
                     float b = Ui.uf(27);
                     float bx = ax + disc - b + Ui.uf(4);
                     float by = ay + disc - b + Ui.uf(4);
-                    paint.setColor(active ? look.tonal : look.surface);
+                    paint.setColor(fill);
                     c.drawCircle(bx + b / 2f, by + b / 2f, b / 2f + Ui.uf(3), paint);
                     rect.set(bx, by, bx + b, by + b);
                     paint.setColor(0xFFFFFFFF);
@@ -372,35 +1063,82 @@ final class HubList extends ListView {
 
             float left = ax + disc + Ui.uf(18);
             tp.setTextSize(Ui.uf(20));
-            tp.setTypeface(item.unread ? Ui.semibold : Ui.regular);
-            tp.setColor(item.unread ? look.accent : look.textFaint);
+            tp.setTypeface(unread ? Ui.semibold : Ui.regular);
+            tp.setColor(unread ? look.accent : look.textFaint);
             float tw = tp.measureText(when);
             c.drawText(when, right - tw, Ui.uf(43), tp);
 
+            // Small marks before the time: flagged, a priority sender, muted, a picture.
+            float mark = right - tw - Ui.uf(10);
+            float ms = Ui.uf(19);
+            if (entry.pile == null) {
+                if (item.flagged) mark = drawMark(c, Glyph.FLAG_SOLID, look.accent, mark, ms);
+                if (starred) mark = drawMark(c, Glyph.STAR_SOLID, look.textDim, mark, ms);
+                if (muted) mark = drawMark(c, Glyph.MUTE, look.textFaint, mark, ms);
+                if (item.pic != null) mark = drawMark(c, Glyph.IMAGE, look.textFaint, mark, ms);
+            }
+
             tp.setTextSize(Ui.uf(28));
-            tp.setTypeface(item.unread ? Ui.semibold : Ui.regular);
+            tp.setTypeface(unread ? Ui.semibold : Ui.regular);
             tp.setColor(look.text);
-            c.drawText(TextUtils.ellipsize(name, tp, right - tw - Ui.uf(14) - left, TextUtils.TruncateAt.END).toString(),
+            c.drawText(TextUtils.ellipsize(name, tp, mark - Ui.uf(6) - left, TextUtils.TruncateAt.END).toString(),
                     left, Ui.uf(46), tp);
 
             float bodyLeft = left;
-            if (item.unread) {
+            float bodyRight = right;
+            if (unread) {
                 paint.setColor(look.accent);
                 c.drawCircle(left + Ui.uf(6), Ui.uf(71), Ui.uf(6), paint);
                 bodyLeft += Ui.uf(22);
+            } else if (entry.pile == null && item.lastOut) {
+                // The last word was the user's own.
+                paint.setColor(look.textFaint);
+                float g = Ui.uf(20);
+                Glyph.draw(c, Glyph.REPLY, left, Ui.uf(61), g, paint, 2f, scratch);
+                paint.setStyle(Paint.Style.FILL);
+                bodyLeft += Ui.uf(28);
+            }
+            if (entry.pile != null) {
+                // How many are gathered here.
+                String count = String.valueOf(entry.pile.size());
+                tp.setTypeface(Ui.semibold);
+                tp.setTextSize(Ui.uf(20));
+                float cw = tp.measureText(count) + Ui.uf(22);
+                rect.set(right - cw, Ui.uf(58), right, Ui.uf(90));
+                paint.setColor(look.tonal);
+                c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+                tp.setColor(look.tonalText);
+                c.drawText(count, right - cw + Ui.uf(11), Ui.uf(81), tp);
+                bodyRight = right - cw - Ui.uf(12);
             }
             tp.setTextSize(Ui.uf(24));
             tp.setTypeface(Ui.regular);
             tp.setColor(look.textDim);
-            String body = item.text == null ? "" : item.text.replace('\n', ' ');
-            c.drawText(TextUtils.ellipsize(body, tp, right - bodyLeft, TextUtils.TruncateAt.END).toString(), bodyLeft,
-                    Ui.uf(79), tp);
-
-            if (!last) {
-                paint.setColor(look.line);
-                c.drawRect(left, h - Math.max(1, Ui.u(1.5f)), r - Ui.uf(22), h, paint);
+            float room = Math.max(1f, bodyRight - bodyLeft);
+            if (!twoLines) {
+                c.drawText(TextUtils.ellipsize(body, tp, room, TextUtils.TruncateAt.END).toString(), bodyLeft,
+                        Ui.uf(79), tp);
+            } else {
+                // Two lines: the first breaks at a word, the second runs out in an ellipsis.
+                int n = tp.breakText(body, true, room, null);
+                if (n >= body.length()) {
+                    c.drawText(body, bodyLeft, Ui.uf(79), tp);
+                } else {
+                    int cut = body.lastIndexOf(' ', n);
+                    if (cut < n / 2) cut = n;
+                    c.drawText(body, 0, cut, bodyLeft, Ui.uf(79), tp);
+                    String rest = body.substring(cut).trim();
+                    c.drawText(TextUtils.ellipsize(rest, tp, Math.max(1f, bodyRight - left), TextUtils.TruncateAt.END)
+                            .toString(), left, Ui.uf(110), tp);
+                }
             }
-            c.restore();
+        }
+
+        private float drawMark(Canvas c, String glyph, int ink, float right, float size) {
+            paint.setColor(ink);
+            Glyph.draw(c, glyph, right - size, Ui.uf(27), size, paint, 1.9f, scratch);
+            paint.setStyle(Paint.Style.FILL);
+            return right - size - Ui.uf(8);
         }
     }
 }

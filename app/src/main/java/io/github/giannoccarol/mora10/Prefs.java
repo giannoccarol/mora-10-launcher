@@ -28,6 +28,16 @@ public final class Prefs {
     public static final String HUB_KEEP_DAYS = "hub_keep_days";
     public static final String HUB_SILENT = "hub_show_silent";
     public static final String HUB_MARK_READ = "hub_mark_read_on_open";
+    /** true (default): a row dragged to the left shows its actions. */
+    public static final String HUB_ROW_SWIPE = "hub_row_swipe";
+    /** What a row dragged all the way does: 0 (default) delete, 1 later, 2 flag, 3 nothing. */
+    public static final String HUB_SWIPE_ACTION = "hub_swipe_action";
+    /** What a pinch on the list narrows it to: 0 (default) unread, 1 flagged, 2 priority. */
+    public static final String HUB_PINCH = "hub_pinch";
+    /** The list the Hub opens on: 0 (default) everything, 1 priority. */
+    public static final String HUB_START = "hub_start";
+    /** true (default): an app's plain notifications of one day are gathered in one row. */
+    public static final String HUB_STACKS = "hub_stacks";
     public static final String SHOW_BADGES = "show_badges";
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";

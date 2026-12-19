@@ -38,6 +38,9 @@ public final class HubStore {
     }
 
     private static final int MAX_ITEMS = 500;
+    /** How long a deleted entry can be had back. */
+    public static final int UNDO_MILLIS = 6000;
+    private static final java.util.Comparator<HubItem> BY_TIME = (a, b) -> Long.compare(b.time, a.time);
     /** Where the hidden apps were kept before the rules table; read once and moved there. */
     private static final String KEY_HIDDEN_OLD = "hub_hidden";
 
@@ -48,6 +51,10 @@ public final class HubStore {
     private final HashMap<String, StatusBarNotification> live = new HashMap<>();
     private final HashMap<String, Notification.Action> replies = new HashMap<>();
     private final ArrayList<Runnable> listeners = new ArrayList<>();
+    /** Deleted a moment ago: gone from the list, not yet from the database. */
+    private final ArrayList<HubItem> bin = new ArrayList<>();
+    private final Runnable emptyBin = this::commitDeletes;
+    private final Runnable laterDue = this::bringBackDue;
     private HashMap<String, HubDb.Rule> rules = new HashMap<>();
     private Set<String> hidden = new HashSet<>();
     private String smsPackage;
@@ -106,20 +113,20 @@ public final class HubStore {
 
     public int unreadTotal() {
         int n = 0;
-        for (HubItem it : items) if (it.unread) n++;
+        for (HubItem it : items) if (it.unread && it.later == 0) n++;
         return n;
     }
 
     public int unreadFor(String pkg) {
         int n = 0;
-        for (HubItem it : items) if (it.unread && it.pkg.equals(pkg)) n++;
+        for (HubItem it : items) if (it.unread && it.later == 0 && it.pkg.equals(pkg)) n++;
         return n;
     }
 
     /** The newest unread line of an app, shown on its Active Frame. */
     public String snippetFor(String pkg) {
         for (HubItem it : items) {
-            if (it.unread && it.pkg.equals(pkg)) {
+            if (it.unread && it.later == 0 && it.pkg.equals(pkg)) {
                 if (TextUtils.isEmpty(it.title)) return it.text;
                 if (TextUtils.isEmpty(it.text)) return it.title;
                 return it.title + ": " + it.text;
@@ -321,11 +328,22 @@ public final class HubStore {
         it.person = p.person;
         it.sub = p.sub;
         String faceFrom = keepFaces(it, p);
+        it.lastOut = lastOutgoing;
         if (isNew || differs) {
             it.time = p.time;
             it.unread = !lastOutgoing && (fresh || isNew);
         }
-        if (isNew || differs) Collections.sort(items, (a, b) -> Long.compare(b.time, a.time));
+        if (it.later > 0 && (differs || it.later <= System.currentTimeMillis() + 60000)) {
+            // Put off, and here again: its time has come, or something new was said meanwhile.
+            it.later = 0;
+            if (!differs) {
+                it.unread = true;
+                it.time = System.currentTimeMillis();
+            }
+            scheduleLater();
+        }
+        if (isMuted(it)) it.unread = false;
+        Collections.sort(items, BY_TIME);
         save(it);
         if (p.conv != null && !msgs.isEmpty()) saveMessages(p.conv, msgs);
         while (items.size() > MAX_ITEMS && trimOldest()) {
@@ -426,33 +444,207 @@ public final class HubStore {
     }
 
     public void delete(HubItem it) {
-        int i = items.indexOf(it);
-        if (i < 0) return;
-        if (it.active) HubService.cancel(it.key);
-        removeAt(i);
-        changed();
+        ArrayList<HubItem> one = new ArrayList<>();
+        one.add(it);
+        deleteAll(one);
     }
 
+    /**
+     * Takes entries out of the Hub. For a few seconds they can be had back with
+     * {@link #undoDelete()}; then they go from the database, and their notifications from the
+     * status bar.
+     */
     public void deleteAll(List<HubItem> subset) {
+        commitDeletes();
         for (HubItem it : new ArrayList<>(subset)) {
-            int i = items.indexOf(it);
-            if (i < 0) continue;
-            if (it.active) HubService.cancel(it.key);
-            removeAt(i);
+            if (items.remove(it)) bin.add(it);
         }
+        if (bin.isEmpty()) return;
+        App.MAIN.postDelayed(emptyBin, UNDO_MILLIS);
         changed();
     }
 
-    private void removeAt(int index) {
-        final HubItem it = items.remove(index);
+    /** How many entries the last delete took, while they can still be had back. */
+    public int deletedJustNow() {
+        return bin.size();
+    }
+
+    public void undoDelete() {
+        if (bin.isEmpty()) return;
+        App.MAIN.removeCallbacks(emptyBin);
+        for (HubItem it : bin) {
+            if (it.conv != null && findConv(it.conv) != null) {
+                // The conversation went on while it was in the bin: the new row carries it.
+                forget(it, false);
+            } else {
+                items.add(it);
+            }
+        }
+        bin.clear();
+        Collections.sort(items, BY_TIME);
+        changed();
+    }
+
+    private void commitDeletes() {
+        App.MAIN.removeCallbacks(emptyBin);
+        if (bin.isEmpty()) return;
+        for (HubItem it : bin) {
+            if (it.active) HubService.cancel(it.key);
+            forget(it, it.conv == null || findConv(it.conv) == null);
+        }
+        bin.clear();
+        changed();
+    }
+
+    private HubItem findConv(String conv) {
+        for (HubItem i : items) if (conv.equals(i.conv)) return i;
+        return null;
+    }
+
+    private void forget(final HubItem it, final boolean withMessages) {
         replies.remove(replyKey(it.conv, it.key));
         App.IO.execute(() -> {
             try {
-                db.delete(it);
+                db.delete(it, withMessages);
             } catch (RuntimeException ignored) {
                 // Already gone.
             }
         });
+    }
+
+    /** Empties the Hub for good: rows, messages, pictures and what the diagnostics page remembers. */
+    public void clear() {
+        App.MAIN.removeCallbacks(emptyBin);
+        bin.clear();
+        for (HubItem it : items) if (it.active) HubService.cancel(it.key);
+        items.clear();
+        replies.clear();
+        faces.clear();
+        Diag.clear(context);
+        App.IO.execute(() -> {
+            try {
+                db.clear();
+            } catch (RuntimeException ignored) {
+                // The rows are gone from memory; the next start drops what is too old.
+            }
+        });
+        changed();
+    }
+
+    // ---- flag, later, priority, mute -----------------------------------------------------
+
+    public void setFlagged(List<HubItem> subset, boolean on) {
+        for (HubItem it : new ArrayList<>(subset)) {
+            if (it.flagged == on) continue;
+            it.flagged = on;
+            save(it);
+        }
+        changed();
+    }
+
+    /**
+     * Puts entries off until a time, when they come back to the top as unread; with 0 they come
+     * back now. A notification still posted is put off in the status bar too.
+     */
+    public void later(List<HubItem> subset, long until) {
+        long now = System.currentTimeMillis();
+        for (HubItem it : new ArrayList<>(subset)) {
+            if (until > now) {
+                it.later = until;
+                it.unread = false;
+                if (it.active) HubService.snooze(it.key, until - now);
+            } else if (it.later > 0) {
+                it.later = 0;
+                it.unread = true;
+                it.time = now;
+            }
+            save(it);
+        }
+        Collections.sort(items, BY_TIME);
+        scheduleLater();
+        changed();
+    }
+
+    private void scheduleLater() {
+        App.MAIN.removeCallbacks(laterDue);
+        long next = Long.MAX_VALUE;
+        for (HubItem it : items) if (it.later > 0) next = Math.min(next, it.later);
+        if (next != Long.MAX_VALUE) {
+            App.MAIN.postDelayed(laterDue, Math.max(0, next - System.currentTimeMillis()) + 500);
+        }
+    }
+
+    private void bringBackDue() {
+        long now = System.currentTimeMillis();
+        boolean any = false;
+        for (HubItem it : items) {
+            if (it.later > 0 && it.later <= now) {
+                it.later = 0;
+                it.unread = !isMuted(it);
+                it.time = now;
+                save(it);
+                any = true;
+            }
+        }
+        if (any) {
+            Collections.sort(items, BY_TIME);
+            changed();
+        }
+        scheduleLater();
+    }
+
+    /** The rule that speaks for one sender: the conversation, or the name an app's entry carries. */
+    private static String senderKey(HubItem it) {
+        return it.conv != null ? "c:" + it.conv : "s:" + it.pkg + "|" + it.title;
+    }
+
+    /** Marked by the user, a priority conversation for Android, or flagged. */
+    public boolean isPriority(HubItem it) {
+        if (it.flagged || it.important) return true;
+        HubDb.Rule r = rules.get(senderKey(it));
+        if (r != null && r.priority) return true;
+        r = rules.get("p:" + it.pkg);
+        return r != null && r.priority;
+    }
+
+    /** Whether the user marked this sender as a priority one (not what makes it show there otherwise). */
+    public boolean prioritySender(HubItem it) {
+        HubDb.Rule r = rules.get(senderKey(it));
+        return r != null && r.priority;
+    }
+
+    public void setPrioritySender(HubItem it, boolean on) {
+        rule(senderKey(it)).priority = on;
+        saveRule(senderKey(it));
+        changed();
+    }
+
+    /** A muted sender still writes to the Hub, but never counts as unread. */
+    public boolean isMuted(HubItem it) {
+        HubDb.Rule r = rules.get(senderKey(it));
+        if (r != null && r.muted) return true;
+        r = rules.get("p:" + it.pkg);
+        return r != null && r.muted;
+    }
+
+    public void setMuted(HubItem it, boolean on) {
+        rule(senderKey(it)).muted = on;
+        saveRule(senderKey(it));
+        if (on) {
+            for (HubItem i : items) {
+                if (i.unread && senderKey(i).equals(senderKey(it))) {
+                    i.unread = false;
+                    save(i);
+                }
+            }
+        }
+        changed();
+    }
+
+    /** Removes a row for good, without the chance to have it back. */
+    private void removeAt(int index) {
+        HubItem it = items.remove(index);
+        forget(it, it.conv == null || findConv(it.conv) == null);
     }
 
     /** Opens the app at the place the notification points to; falls back to the app itself. */
@@ -497,6 +689,10 @@ public final class HubStore {
             ArrayList<HubItem.Msg> one = new ArrayList<>();
             one.add(m);
             saveMessages(it.conv, one);
+            it.text = message;
+            it.lastOut = true;
+            it.time = m.time;
+            Collections.sort(items, BY_TIME);
         }
         it.unread = false;
         save(it);
@@ -545,6 +741,8 @@ public final class HubStore {
         } catch (RuntimeException e) {
             items.clear();
         }
+        // What was put off and came due while the launcher was not running comes back now.
+        bringBackDue();
         App.IO.execute(() -> {
             try {
                 faces.sweep(db.facesInUse());
@@ -600,6 +798,7 @@ public final class HubStore {
                     .append(" reply=").append(replyFor(it) != null ? 1 : 0)
                     .append(" face=").append(it.face != null ? 1 : 0)
                     .append(" flagged=").append(it.flagged ? 1 : 0);
+            if (it.later > 0) b.append(" later=1");
             // The line, and the conversation whose messages the caller counts off the main thread.
             out.add(new String[] {b.toString(), it.conv});
         }

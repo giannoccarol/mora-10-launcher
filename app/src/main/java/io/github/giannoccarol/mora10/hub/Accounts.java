@@ -33,6 +33,10 @@ public final class Accounts {
     public static final int SMS = 3;
     public static final int CALLS = 4;
     public static final int APP = 5;
+    public static final int PRIORITY = 6;
+    public static final int FLAGGED = 7;
+    /** What was put off: it shows here, and nowhere else, until it comes back. */
+    public static final int LATER = 8;
 
     public static final class Account {
         public int type;
@@ -51,11 +55,17 @@ public final class Accounts {
     private static final HashMap<String, String> LABELS = new HashMap<>();
 
     public static boolean matches(Account a, HubItem it, HubStore store) {
+        if (a.type == LATER) return it.later > 0;
+        if (it.later > 0) return false;
         switch (a.type) {
             case ALL:
                 return true;
             case UNREAD:
                 return it.unread;
+            case PRIORITY:
+                return store.isPriority(it);
+            case FLAGGED:
+                return it.flagged;
             case NOTIFICATIONS:
                 return it.kind == HubItem.KIND_NOTIFICATION;
             case SMS:
@@ -64,6 +74,22 @@ public final class Accounts {
                 return it.kind == HubItem.KIND_CALL;
             default:
                 return it.pkg.equals(a.pkg) && it.kind != HubItem.KIND_NOTIFICATION && it.kind != HubItem.KIND_CALL;
+        }
+    }
+
+    /** One of the fixed accounts, by its type. */
+    public static Account fixed(Context c, int type) {
+        switch (type) {
+            case UNREAD:
+                return fixed(UNREAD, c.getString(R.string.hub_unread), Glyph.UNREAD);
+            case PRIORITY:
+                return fixed(PRIORITY, c.getString(R.string.hub_priority), Glyph.solid(Glyph.STAR));
+            case FLAGGED:
+                return fixed(FLAGGED, c.getString(R.string.hub_flagged), Glyph.solid(Glyph.FLAG));
+            case LATER:
+                return fixed(LATER, c.getString(R.string.hub_later), Glyph.solid(Glyph.CLOCK));
+            default:
+                return all(c);
         }
     }
 
@@ -82,16 +108,30 @@ public final class Accounts {
     public static List<Account> build(Context c, HubStore store) {
         ArrayList<Account> out = new ArrayList<>();
         Account all = all(c);
-        Account unread = fixed(UNREAD, c.getString(R.string.hub_unread), Glyph.UNREAD);
+        Account unread = fixed(c, UNREAD);
+        Account priority = fixed(c, PRIORITY);
+        Account flagged = fixed(c, FLAGGED);
+        Account later = fixed(c, LATER);
+        boolean anyFlagged = false;
         Account notes = fixed(NOTIFICATIONS, c.getString(R.string.hub_notifications), Glyph.solid(Glyph.BELL));
         Account sms = fixed(SMS, c.getString(R.string.hub_text_messages), Glyph.solid(Glyph.SMS));
         Account calls = fixed(CALLS, c.getString(R.string.hub_calls), Glyph.solid(Glyph.PHONE));
         HashMap<String, Account> apps = new HashMap<>();
         String smsPkg = store.smsPackage();
         for (HubItem it : store.items()) {
+            if (it.later > 0) {
+                // Its count says how many wait, read or not.
+                later.unread++;
+                continue;
+            }
             int u = it.unread ? 1 : 0;
             all.unread += u;
             unread.unread += u;
+            if (store.isPriority(it)) priority.unread += u;
+            if (it.flagged) {
+                flagged.unread += u;
+                anyFlagged = true;
+            }
             if (it.kind == HubItem.KIND_NOTIFICATION) {
                 notes.unread += u;
             } else if (it.kind == HubItem.KIND_CALL) {
@@ -112,7 +152,10 @@ public final class Accounts {
             }
         }
         out.add(all);
+        out.add(priority);
         out.add(unread);
+        if (anyFlagged) out.add(flagged);
+        if (later.unread > 0) out.add(later);
         out.add(notes);
         if (smsPkg.length() > 0) out.add(sms);
         out.add(calls);

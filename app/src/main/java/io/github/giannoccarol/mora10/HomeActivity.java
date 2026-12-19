@@ -424,6 +424,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return hubOpen && !hub.conversationOpen() && !hub.drawerOpen();
     }
 
+    public boolean hubRowSwipeAt(float x, float y) {
+        return hub.rowSwipeAt(root, x, y);
+    }
+
     public void onHubSwipeRight() {
         hub.onSwipeRight();
     }

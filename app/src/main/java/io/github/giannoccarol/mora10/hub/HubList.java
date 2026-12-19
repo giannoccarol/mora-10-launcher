@@ -114,6 +114,15 @@ final class HubList extends ListView {
             for (HubItem it : pile) if (it.unread) return true;
             return false;
         }
+
+        /**
+         * The entry whose words the row shows. A pile is marked unread while any of its entries
+         * is, so it shows its newest unread one: the mark never stands by words already read.
+         */
+        HubItem face() {
+            if (pile != null) for (HubItem it : pile) if (it.unread) return it;
+            return item;
+        }
     }
 
     private final Look look;
@@ -753,7 +762,8 @@ final class HubList extends ListView {
                 person = false;
                 draft = false;
                 name = Accounts.label(c, item.pkg);
-                String first = TextUtils.isEmpty(item.title) ? item.text : item.title;
+                HubItem face = e.face();
+                String first = TextUtils.isEmpty(face.title) ? face.text : face.title;
                 body = first == null ? "" : first.replace('\n', ' ');
                 starred = false;
                 muted = false;

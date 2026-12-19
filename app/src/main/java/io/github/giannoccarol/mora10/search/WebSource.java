@@ -21,7 +21,8 @@ import java.util.Locale;
  * The last line: what was typed, handed to a web search. Which one is the user's choice: the
  * phone's own (whatever app answers a web search) or one of a few by name. A keyword in front
  * sends the words somewhere in particular ("w rome" to Wikipedia, "yt" to YouTube), and the user
- * can add keywords. The launcher itself never goes on the network: it opens the address.
+ * can add keywords. The launcher itself never goes on the network: it opens the address. The apps
+ * chosen to take a search ({@link AppSearch}) have their lines here too.
  */
 final class WebSource extends Source {
     /** Name and address, with %s where the words go. The first is the phone's own search. */
@@ -34,6 +35,9 @@ final class WebSource extends Source {
             {"Startpage", "https://www.startpage.com/do/search?q=%s"},
             {"Ecosia", "https://www.ecosia.org/search?q=%s"},
     };
+
+    /** What the web search counts for among the lines of its card: the apps chosen stand around it. */
+    static final int SCORE = 50;
 
     /** A keyword: the word, what it is called, the address. */
     static final class Keyword {
@@ -51,6 +55,7 @@ final class WebSource extends Source {
     @Override
     void find(Context c, Query q, List<SearchEngine.Result> out) {
         out.add(of(c, q.text));
+        AppSearch.find(c, q.text, out);
     }
 
     static SearchEngine.Result of(Context c, String words) {
@@ -70,7 +75,7 @@ final class WebSource extends Source {
             }
         }
         r.intent = i;
-        r.score = 1;
+        r.score = SCORE;
         return r;
     }
 
@@ -130,5 +135,6 @@ final class WebSource extends Source {
     void help(Context c, List<SearchEngine.Result> out) {
         out.add(helpLine(c, R.string.help_web_ex, R.string.help_web, Glyph.GLOBE));
         out.add(helpLine(c, R.string.help_keyword_ex, R.string.help_keyword, Glyph.GLOBE));
+        AppSearch.help(c, out);
     }
 }

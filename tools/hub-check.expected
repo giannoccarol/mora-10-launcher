@@ -1,6 +1,7 @@
-Hub: 8 rows, connected=true
+Hub: 9 rows, connected=true
 kind=0 pkg=demo.msg.chat conv=- title=[Code 482913] text=[Your code is 482913. It expires in 5 minutes.] unread=1 active=0 reply=0 face=0 pic=0 flagged=0
 kind=1 pkg=demo.msg.chat conv=s:marco title=[Marco Bianchi] text=[I sent you the files] unread=1 active=1 reply=1 face=0 pic=0 flagged=0 msgs=2
+kind=0 pkg=demo.msg.chat conv=- title=[Posted twice] text=[The same words] unread=0 active=1 reply=0 face=0 pic=0 flagged=0
 kind=0 pkg=demo.msg.chat conv=- title=[Update installed] text=[Version 2.1 is ready to use] unread=0 active=0 reply=0 face=0 pic=0 flagged=0
 kind=1 pkg=demo.msg.chat conv=s:nora title=[Nora Sala] text=[] unread=1 active=1 reply=0 face=1 pic=1 flagged=0 msgs=2
 kind=0 pkg=demo.msg.chat conv=- title=[Photos] text=[3 new photos from the lake] unread=1 active=1 reply=0 face=0 pic=1 flagged=0

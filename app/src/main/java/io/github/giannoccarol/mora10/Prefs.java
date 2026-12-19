@@ -64,7 +64,13 @@ public final class Prefs {
     /** false (default): the home shows the status bar; true: it hides it, for the room it takes. */
     public static final String HIDE_STATUS_BAR = "hide_status_bar";
     public static final String HIDDEN_APPS = "hidden_apps";
+    /** The old choice between the two panels, read still by {@link #swipeDown} for who made it. */
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
+    /** What a swipe down on the home brings: 0 the notifications, 1 the quick settings, 2 the search. */
+    public static final String SWIPE_DOWN = "swipe_down";
+    public static final int SWIPE_NOTIFICATIONS = 0;
+    public static final int SWIPE_QUICK = 1;
+    public static final int SWIPE_SEARCH = 2;
     /** true (default): an app opens by taking a frame on Active Frames and growing out of it. */
     public static final String LAUNCH_VIA_FRAMES = "launch_via_frames";
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
@@ -88,6 +94,9 @@ public final class Prefs {
     public static final String SEARCH_ENGINE = "search_engine";
     /** The user's own keywords: one a line, the word, a space, an address with %s where the words go. */
     public static final String SEARCH_KEYWORDS = "search_keywords";
+    /** The apps a search can be handed to, one package a line; and true to list them before the web search. */
+    public static final String SEARCH_APPS = "search_apps";
+    public static final String SEARCH_APPS_FIRST = "search_apps_first";
     public static final int[] ICON_SIZES = {70, 85, 100, 115, 130, 150};
 
     private static SharedPreferences sp;
@@ -118,6 +127,10 @@ public final class Prefs {
     public static int autoRows() {
         float units = Ui.screenH / Math.max(0.01f, Ui.scale);
         return Math.max(3, Math.min(7, Math.round((units - 150f) / 178f)));
+    }
+
+    public static int swipeDown(Context c) {
+        return get(c).getInt(SWIPE_DOWN, bool(c, SWIPE_DOWN_PANEL, false) ? SWIPE_QUICK : SWIPE_NOTIFICATIONS);
     }
 
     public static boolean bool(Context c, String key, boolean def) {

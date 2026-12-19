@@ -88,6 +88,10 @@ for other builds, the text messages you send from the Hub, described above):
 - **Links and actions.** A web search (with the search engine you chose, or a keyword such as
   "w" for Wikipedia), a link to this page or to the source code opens in your browser, and actions such as calling or texting open the app that does it. What happens there
   is up to those apps.
+- **Apps you choose for the search.** If you turn on "Search in apps" for an app (an assistant,
+  for example), picking its line in the search starts that app with the words you typed. The
+  launcher sends them nowhere else; what the app does with them, and whether it sends them over
+  the network, is up to that app and its own privacy policy.
 - **Replies from the Hub** are sent by the messaging app that receives them, as described above.
 
 ## Your choices

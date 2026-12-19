@@ -244,6 +244,8 @@
     <string name="help_cmd">Torcia, volume, rete, riordinare la home, una pagina delle impostazioni</string>
     <string name="help_keyword_ex">w roma</string>
     <string name="help_keyword">Una parola chiave davanti: w Wikipedia, yt YouTube, maps, play, gh, e le tue</string>
+    <string name="help_inapp_words">quanto è alto l\'everest</string>
+    <string name="help_inapp">Prima il nome di un\'app scelta nelle impostazioni: le parole vanno a quell\'app</string>
     <string name="help_event_new_ex">evento cena domani 20:00</string>
     <string name="help_event_new">Un nuovo appuntamento, con giorno e ora</string>
     <string name="help_reply_ex">rispondi anna arrivo</string>
@@ -258,6 +260,11 @@
     <string name="set_search_engine_own">Quella del telefono</string>
     <string name="set_search_keywords">Parole chiave</string>
     <string name="set_search_keywords_sum">Una parola davanti manda la ricerca da qualche parte: w, yt, maps, e le tue</string>
+    <string name="set_search_apps">Cerca nelle app</string>
+    <string name="set_search_apps_sum">Passa ciò che scrivi a un assistente o a un\'altra app</string>
+    <string name="set_search_apps_note">Ogni app che attivi ha una riga tra i risultati. Scrivi prima il suo nome per andarci subito: “gemini quanto è alto l\'everest”.</string>
+    <string name="set_search_apps_first">Prima della ricerca sul web</string>
+    <string name="set_search_apps_which">App</string>
     <string name="set_search_keyword_add">Aggiungi una parola chiave</string>
     <string name="set_search_keyword_hint">parola https://sito/cerca?q=%s</string>
     <string name="set_search_keyword_note">Una parola, uno spazio, poi un indirizzo con %s al posto di ciò che scrivi.</string>

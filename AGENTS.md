@@ -101,6 +101,15 @@ margins) is worked out from the size of the view, never from a device name.
   but the place is saved. Where a list of apps must hold apps only, leave out the ones with
   `shortcut != null`. To ask for one as a browser does:
   `am start -S -n demo.msg.chat/demo.msg.MainActivity --es pin "Train times"`.
+- The apps a search can be handed to (`search/AppSearch`) are found by asking the system which
+  activity of an app takes words, in a fixed order of ways; no app is known by name. The demo
+  apps take words in the ways real apps do (`demo.msg.Ask`: Chat as shared and as picked-out
+  text, Mail by a search of its own and as shared text) and log what they got: `logcat -s
+  demo.msg`. An activity started this way needs `FLAG_ACTIVITY_CLEAR_TOP`, or a second request
+  only brings the app's task to the front.
+- When the search closes, its field must tell the keyboard it is done (`SearchOverlay.release`):
+  after a touch no other view takes the focus, and the keyboard would go on taking the keys typed
+  on the home. Try any change to how the search closes with: type, touch outside, type again.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.
@@ -150,6 +159,11 @@ phone or messaging app, and the other rows unchanged. Run it after a change to `
 `CallSource.java`, `SmsSource.java` or to what `HubStore` does with rows whose `source` is not a
 notification. Those rows are not in the Hub's database: what the Hub knows of them is in the
 `hub_sources` preferences.
+
+A plain notification with words, a tag and a time of its own, for piles and for a notification
+posted twice: `am broadcast -n demo.msg.mail/demo.msg.Shapes -a demo.msg.SHAPE -e shape note -e
+tag n1 -e title "Anna replied" -e text "See you at eight" [--el at <millis>]`; `-e shape gone -e
+what n1` takes it away as its app would.
 
 A new shape goes in `demoapp/src/main/java/demo/msg/Shapes.java` and in the script; `tools/hub-check.sh
 write` then writes the expected file again, to be read before it is committed. The Hub is read with

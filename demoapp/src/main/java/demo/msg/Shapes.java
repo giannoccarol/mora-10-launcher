@@ -121,6 +121,17 @@ public final class Shapes extends BroadcastReceiver {
                 b.setContentTitle("Code 482913").setContentText("Your code is 482913. It expires in 5 minutes.")
                         .setTimeoutAfter(intent.getIntExtra("after", 3) * 1000L);
                 break;
+            case "note": {
+                // A plain notification with words, a tag and a time of its own. Three from one app
+                // make a pile in the Hub; the same words and time under another tag are one
+                // notification posted again. "gone" with the tag takes it away, as its app would.
+                long at = intent.getLongExtra("at", 0);
+                if (at > 0) b.setWhen(at);
+                b.setContentTitle(intent.getStringExtra("title")).setContentText(intent.getStringExtra("text"));
+                String tag = intent.getStringExtra("tag");
+                nm.notify(tag == null ? "note" : tag, 2, b.build());
+                return;
+            }
             case "gone":
                 nm.cancel(intent.getStringExtra("what"), 2);
                 return;

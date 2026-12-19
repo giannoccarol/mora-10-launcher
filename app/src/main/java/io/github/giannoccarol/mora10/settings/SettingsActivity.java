@@ -766,20 +766,20 @@ public final class SettingsActivity extends Activity {
         toggle(R.string.set_widgets_page, R.string.set_widgets_page_sum, Prefs.WIDGETS_PAGE, Prefs.WIDGETS_PAGE_DEFAULT);
 
         header(R.string.set_grp_apps);
-        final boolean qs = Prefs.bool(c, Prefs.SWIPE_DOWN_PANEL, false);
-        row(getString(R.string.set_swipe_down), null,
-                getString(qs ? R.string.set_swipe_quick : R.string.set_swipe_notifications), () -> {
-                    Sheet s = new Sheet(c, getString(R.string.set_swipe_down));
-                    s.choice(Glyph.BELL, null, getString(R.string.set_swipe_notifications), null, !qs, () -> {
-                        Prefs.put(c, Prefs.SWIPE_DOWN_PANEL, false);
-                        build();
-                    });
-                    s.choice(Glyph.GEAR, null, getString(R.string.set_swipe_quick), null, qs, () -> {
-                        Prefs.put(c, Prefs.SWIPE_DOWN_PANEL, true);
-                        build();
-                    });
-                    s.show();
+        final int swipe = Prefs.swipeDown(c);
+        final int[] swipes = {R.string.set_swipe_notifications, R.string.set_swipe_quick, R.string.set_grp_search};
+        final String[] swipeGlyphs = {Glyph.BELL, Glyph.GEAR, Glyph.SEARCH};
+        row(getString(R.string.set_swipe_down), null, getString(swipes[Math.max(0, Math.min(2, swipe))]), () -> {
+            Sheet s = new Sheet(c, getString(R.string.set_swipe_down));
+            for (int i = 0; i < swipes.length; i++) {
+                final int value = i;
+                s.choice(swipeGlyphs[i], null, getString(swipes[i]), null, swipe == i, () -> {
+                    Prefs.put(c, Prefs.SWIPE_DOWN, value);
+                    build();
                 });
+            }
+            s.show();
+        });
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
@@ -804,6 +804,9 @@ public final class SettingsActivity extends Activity {
                 });
         row(getString(R.string.set_search_keywords), getString(R.string.set_search_keywords_sum), null,
                 () -> io.github.giannoccarol.mora10.search.Keywords.edit(this, this::build));
+        row(getString(R.string.set_search_apps), getString(R.string.set_search_apps_sum),
+                String.valueOf(io.github.giannoccarol.mora10.search.AppSearch.count(c)),
+                () -> io.github.giannoccarol.mora10.search.AppSearch.choose(this, this::build));
         toggle(R.string.set_search_shortcuts, 0, Prefs.SEARCH_SHORTCUTS, true);
         toggle(R.string.set_search_events, 0, Prefs.SEARCH_EVENTS, true);
         toggle(R.string.set_search_history, R.string.set_search_history_sum, Prefs.SEARCH_HISTORY, true);

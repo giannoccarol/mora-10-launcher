@@ -74,6 +74,7 @@ holds something, the page of widgets.
 - **The whole screen**: the status bar can be hidden on the home (Settings, Home, Screen), for
   the room it takes on a small screen. A swipe down still opens the notifications, and the bar
   is back as soon as an app is in front.
+- **A swipe down of your choice**: the notifications, the quick settings or the search.
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
@@ -173,6 +174,10 @@ as cards, one for each kind of result, with the best match lowest, right above t
 - **Answers worked out on the phone**, with no network: sums and percentages (`80 + 15%`),
   measures (`12 km in mi`, `70 f in c`), days to a date (`days until 25 dec`), the time elsewhere
   (`time in tokyo`). Enter copies the answer.
+- **Hand it to an app.** Choose the apps that should take a search (Settings, Home, Search in
+  apps): an assistant, a dictionary, a shop. Each gets a line next to the web search, before it if
+  you like, and its name typed first goes straight there. The words reach the app the way it
+  takes them from any other app: as a search, or as text shared with it.
 - **`?`** (or `help`) lists everything the search can do, with an example of each to type.
 
 Some lines are things to do:
@@ -189,11 +194,13 @@ Some lines are things to do:
 | `translate …` · `define …` · `share …` · `copy …` | what they say, with the words |
 | `torch` · `volume` · `internet` | the light, and the system's panels |
 | `w rome` · `yt …` · `maps …` · `play …` · `gh …` | a keyword sends the words to a site; add your own |
+| `gemini how tall is everest` | the name of an app you chose for the search: the words go to it |
 | `web …`, or anything else | the web search you chose in the settings |
 
 The Italian verbs work too: `chiama`, `scrivi`, `rispondi`, `evento`, `sveglia`, `mappa`, `nota`,
 `suona`, `traduci`, `copia`, `torcia`, `cerca`. The launcher has no network permission: a web
-search or a keyword opens an address in your browser.
+search or a keyword opens an address in your browser, and an app chosen for the search is
+started with the words.
 
 ### Widgets
 
@@ -310,6 +317,11 @@ Version 0.7.4 takes the shortcuts that browsers and other apps ask the home to k
 the strip of the peek in the Hub's colour: [0.7.4](docs/release/release-0.7.4.md). Checked on
 the emulators with a demo app that asks for a shortcut as a browser does, not with Chrome and
 not on a phone; sent to the closed test on Google Play the same day.
+
+Version 0.7.5 hands a search to the apps you choose (an assistant, for one), can open the search
+on a swipe down, and mends two things in the Hub and one in the search that a tester's report
+led to: [0.7.5](docs/release/release-0.7.5.md). Checked on the emulators with demo apps that
+take words as real ones do, not with ChatGPT or Gemini and not on a phone; not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -509,6 +521,12 @@ The interface is in English and Italian. Both come from one table in `tools/stri
   The code here was written for this project. The emulator test key fetched by
   `tools/sign-platform.sh` is the public AOSP test platform key from
   [platform/build](https://android.googlesource.com/platform/build/+/refs/tags/android-11.0.0_r48/target/product/security/).
+- **Quick Search** by Teja Karlapudi
+  ([teja2495/quick-search](https://github.com/teja2495/quick-search), MIT, read at commit
+  `619a24f0f5`). A tester asked for the search to be handed to apps "as Quick Search does"; its
+  source (`search/core/intentHelpers/SearchEngineIntents.kt`) is where it was learnt that Gemini
+  and Claude take a search as shared text. No code of it is here: the launcher asks the system
+  which way each app takes words.
 - **Gradle wrapper** (`gradlew`, `gradle/wrapper/`): Gradle, Apache License 2.0.
 - The interaction model is that of BlackBerry 10 by BlackBerry Limited (see the notice at the top).
 

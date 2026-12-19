@@ -91,6 +91,10 @@ build, gli SMS che invii dall'Hub, descritti sopra):
 - **Link e azioni.** Una ricerca sul web, il link a questa pagina o al codice sorgente si aprono
   nel browser, e azioni come chiamare o scrivere un messaggio aprono l'app che le esegue. Ciò che
   accade lì dipende da quelle app.
+- **Le app che scegli per la ricerca.** Se attivi "Cerca nelle app" per un'app (un assistente, per
+  esempio), scegliere la sua riga nella ricerca avvia quell'app con le parole che hai scritto. Il
+  launcher non le manda da nessun'altra parte; che cosa ne fa l'app, e se le invia in rete,
+  dipende da quell'app e dalla sua informativa.
 - **Le risposte dall'Hub** le invia l'app di messaggistica che le riceve, come descritto sopra.
 
 ## Le tue scelte

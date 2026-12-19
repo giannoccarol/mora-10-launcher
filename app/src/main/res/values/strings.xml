@@ -244,6 +244,8 @@
     <string name="help_cmd">Torch, volume, network, rearranging the home, a page of the settings</string>
     <string name="help_keyword_ex">w rome</string>
     <string name="help_keyword">A keyword first: w Wikipedia, yt YouTube, maps, play, gh, and your own</string>
+    <string name="help_inapp_words">how tall is everest</string>
+    <string name="help_inapp">The name of an app chosen in the settings first: the words go to that app</string>
     <string name="help_event_new_ex">event dinner tomorrow 20:00</string>
     <string name="help_event_new">A new appointment, with its day and hour</string>
     <string name="help_reply_ex">reply anna on my way</string>
@@ -258,6 +260,11 @@
     <string name="set_search_engine_own">The phone\'s own</string>
     <string name="set_search_keywords">Keywords</string>
     <string name="set_search_keywords_sum">A word in front sends the search somewhere: w, yt, maps, and yours</string>
+    <string name="set_search_apps">Search in apps</string>
+    <string name="set_search_apps_sum">Hand what you type to an assistant or another app</string>
+    <string name="set_search_apps_note">Each app you turn on gets a line among the results. Type its name first to go straight there: “gemini how tall is everest”.</string>
+    <string name="set_search_apps_first">Before the web search</string>
+    <string name="set_search_apps_which">Apps</string>
     <string name="set_search_keyword_add">Add a keyword</string>
     <string name="set_search_keyword_hint">word https://site/search?q=%s</string>
     <string name="set_search_keyword_note">A word, a space, then an address with %s where what you type goes.</string>

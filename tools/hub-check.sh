@@ -80,6 +80,12 @@ shape chat silent            # left out unless "silent notifications" is on
 chat marco "Marco Bianchi" "I sent you the files" 5      # the same conversation: one row, two messages
 shape chat timeout "--ei ago 3 --ei after 2"; sleep 4    # goes away by itself: stays unread
 shape chat gone "-e what plain"                          # taken away by its app: read
+# Posted, taken away by its app, and posted again under another tag with the words and the time
+# it had: the same row, still read.
+AT=$(( ($(date +%s) - 420) * 1000 ))
+shape chat note "-e tag twice1 -e title 'Posted twice' -e text 'The same words' --el at $AT"
+shape chat gone "-e what twice1"
+shape chat note "-e tag twice2 -e title 'Posted twice' -e text 'The same words' --el at $AT"
 sleep 1
 
 if [ "${1:-}" = write ]; then ours > "$WANT"; cat "$WANT"; exit 0; fi

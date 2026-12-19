@@ -570,8 +570,15 @@ public final class HubStore {
             } else {
                 // A notification that went away stays in the Hub as history: a later one with the
                 // same key is a new entry, unless it is the very same content seen again.
-                if (i.conv != null || !key.equals(i.key)) continue;
-                if (!i.active && !(TextUtils.equals(i.title, p.title) && TextUtils.equals(i.text, p.text))) continue;
+                if (i.conv != null) continue;
+                boolean same = TextUtils.equals(i.title, p.title) && TextUtils.equals(i.text, p.text);
+                if (key.equals(i.key)) {
+                    if (!i.active && !same) continue;
+                } else if (i.active || !same || i.time != p.time || i.user != p.user || !i.pkg.equals(pkg)) {
+                    // Under another key it is the same entry only when its app posts again what
+                    // went away, word for word and with the time it had: read, it stays read.
+                    continue;
+                }
             }
             it = i;
             break;

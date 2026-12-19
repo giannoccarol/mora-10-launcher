@@ -217,6 +217,8 @@ final class ActionSource extends Source {
                 default: {
                     // A keyword and its words: "w rome", "yt bb10 review".
                     SearchEngine.Result k = WebSource.keyword(c, v, rest);
+                    // Or the name of an app chosen to take a search: "gemini how tall is everest".
+                    if (k == null) k = AppSearch.named(c, v, rest);
                     if (k != null) out.add(k);
                     break;
                 }

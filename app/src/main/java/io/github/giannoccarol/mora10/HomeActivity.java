@@ -1460,6 +1460,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         tintStatusBar(hubProgress);
         onSearchCards(false);
         hideKeyboard(s);
+        s.release();
         if (back && Motion.on() && hubProgress == 0f && indicator.isShown() && s.getWidth() > 0) {
             indicator.hideField();
             s.leave(indicator.markOnScreen(), indicator::endSearch, () -> root.removeView(s));
@@ -1579,7 +1580,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void onSwipeDown() {
-        Priv.expandStatusBar(this, Prefs.bool(this, Prefs.SWIPE_DOWN_PANEL, false));
+        int what = Prefs.swipeDown(this);
+        if (what == Prefs.SWIPE_SEARCH) openSearch("");
+        else Priv.expandStatusBar(this, what == Prefs.SWIPE_QUICK);
     }
 
     // ---- focus (trackpad) ----------------------------------------------------------------

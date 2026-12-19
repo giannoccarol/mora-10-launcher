@@ -60,6 +60,8 @@ public final class SearchOverlay extends FrameLayout {
     /** The most rows a card of apps shows, and a card of anything else. */
     private static final int MAX_APPS = 4;
     private static final int MAX_OTHER = 3;
+    /** The web search and the apps chosen to take one. */
+    private static final int MAX_WEB = 5;
 
     private final HomeActivity home;
     private final Look look;
@@ -396,6 +398,16 @@ public final class SearchOverlay extends FrameLayout {
         a.start();
     }
 
+    /**
+     * Tells the keyboard that the field is no longer one to write in, when the search closes.
+     * After a touch no other view takes the focus from it, so nothing would tell the keyboard
+     * otherwise: it would go on taking the keys typed next on the home for this field, and they
+     * would never start a new search.
+     */
+    public void release() {
+        field.setInputType(android.text.InputType.TYPE_NULL);
+    }
+
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         // On its way out it is no longer there for the finger.
@@ -463,7 +475,7 @@ public final class SearchOverlay extends FrameLayout {
                 for (SearchEngine.Result other : found) if (SearchEngine.kindOf(other) == kind) left++;
                 room -= Ui.u(CARD_EXTRA);
             }
-            int most = everything ? 40 : kind == SearchEngine.APP ? MAX_APPS : MAX_OTHER;
+            int most = everything ? 40 : kind == SearchEngine.APP ? MAX_APPS : kind == SearchEngine.WEB ? MAX_WEB : MAX_OTHER;
             if (inSection >= most || (!everything && room < Ui.u(ROW_H))) continue;
             // The last place of a card that cannot hold them all says how many more there are.
             boolean last = inSection == most - 1 || (!everything && room < Ui.u(ROW_H * 2));

@@ -19,8 +19,8 @@ android {
         minSdk 30
         targetSdk 36
         // major * 1000000 + minor * 10000 + patch * 100
-        versionCode 70400
-        versionName "0.7.4"
+        versionCode 70500
+        versionName "0.7.5"
     }
 
     compileOptions {

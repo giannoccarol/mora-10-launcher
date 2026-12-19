@@ -97,6 +97,12 @@ public final class HubStore {
         public boolean showSilent() {
             return Prefs.bool(context, Prefs.HUB_SILENT, false);
         }
+
+        @Override
+        public int kindFor(String pkg) {
+            HubDb.Rule r = rules.get("p:" + pkg);
+            return r == null ? -1 : r.kind;
+        }
     };
 
     public HubStore(Context context) {
@@ -833,6 +839,122 @@ public final class HubStore {
             changed();
         }
         scheduleLater();
+    }
+
+    // ---- rules for whole apps and for the accounts ----------------------------------------
+
+    /** How an app's entries are shown: -1 as the Hub reads them, HubItem.KIND_MESSAGE or KIND_NOTIFICATION. */
+    public int appKind(String pkg) {
+        HubDb.Rule r = rules.get("p:" + pkg);
+        return r == null ? -1 : r.kind;
+    }
+
+    /** Takes effect on what the app posts from now on. */
+    public void setAppKind(String pkg, int kind) {
+        rule("p:" + pkg).kind = kind;
+        saveRule("p:" + pkg);
+        HubService.resync();
+        changed();
+    }
+
+    public boolean appMuted(String pkg) {
+        HubDb.Rule r = rules.get("p:" + pkg);
+        return r != null && r.muted;
+    }
+
+    public void setAppMuted(String pkg, boolean on) {
+        rule("p:" + pkg).muted = on;
+        saveRule("p:" + pkg);
+        if (on) {
+            for (HubItem i : items) {
+                if (i.unread && i.pkg.equals(pkg)) {
+                    i.unread = false;
+                    save(i);
+                }
+            }
+        }
+        changed();
+    }
+
+    public boolean appPriority(String pkg) {
+        HubDb.Rule r = rules.get("p:" + pkg);
+        return r != null && r.priority;
+    }
+
+    public void setAppPriority(String pkg, boolean on) {
+        rule("p:" + pkg).priority = on;
+        saveRule("p:" + pkg);
+        changed();
+    }
+
+    /** Where an app's account stands among the others, as the user moved it; -1 where the alphabet puts it. */
+    public int accountPos(String pkg) {
+        HubDb.Rule r = rules.get("p:" + pkg);
+        return r == null ? -1 : r.pos;
+    }
+
+    /** Fixes the order of the apps' accounts as given. */
+    public void setAccountOrder(List<String> pkgs) {
+        for (int i = 0; i < pkgs.size(); i++) {
+            rule("p:" + pkgs.get(i)).pos = i;
+            saveRule("p:" + pkgs.get(i));
+        }
+        changed();
+    }
+
+    /** Whether one of the fixed accounts (Priority, Unread, Notifications...) is listed. */
+    public boolean accountShown(int type) {
+        HubDb.Rule r = rules.get("a:" + type);
+        return r == null || !r.hidden;
+    }
+
+    public void setAccountShown(int type, boolean shown) {
+        rule("a:" + type).hidden = !shown;
+        saveRule("a:" + type);
+        changed();
+    }
+
+    /** One sender the user muted or made a priority: who, and which of the two. */
+    public static final class SenderRule {
+        public String key;
+        public String name;
+        public String pkg;
+        public boolean muted;
+        public boolean priority;
+    }
+
+    public List<SenderRule> senderRules() {
+        ArrayList<SenderRule> out = new ArrayList<>();
+        for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
+            String key = e.getKey();
+            HubDb.Rule r = e.getValue();
+            if (!(key.startsWith("c:") || key.startsWith("s:")) || (!r.muted && !r.priority)) continue;
+            SenderRule sr = new SenderRule();
+            sr.key = key;
+            sr.muted = r.muted;
+            sr.priority = r.priority;
+            String rest = key.substring(2);
+            int bar = rest.indexOf('|');
+            sr.pkg = bar > 0 ? rest.substring(0, bar) : rest;
+            sr.name = bar > 0 ? rest.substring(bar + 1) : rest;
+            // A conversation told apart by the app's own id has no name in its key: the row says it.
+            for (HubItem it : items) {
+                if (senderKey(it).equals(key) && !TextUtils.isEmpty(it.title)) {
+                    sr.name = it.title;
+                    break;
+                }
+            }
+            out.add(sr);
+        }
+        return out;
+    }
+
+    public void clearSenderRule(String key) {
+        HubDb.Rule r = rule(key);
+        r.muted = false;
+        r.priority = false;
+        saveRule(key);
+        changed();
     }
 
     /** The rule that speaks for one sender: the conversation, or the name an app's entry carries. */

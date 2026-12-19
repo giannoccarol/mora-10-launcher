@@ -45,9 +45,12 @@ public final class Accounts {
         public String glyph;
         public Bitmap icon;
         public int unread;
+        /** For a mail app with several mailboxes, the address of this one; null otherwise. */
+        public String sub;
 
         public boolean same(Account o) {
-            return o != null && type == o.type && (pkg == null ? o.pkg == null : pkg.equals(o.pkg));
+            return o != null && type == o.type && (pkg == null ? o.pkg == null : pkg.equals(o.pkg))
+                    && (sub == null ? o.sub == null : sub.equals(o.sub));
         }
     }
 
@@ -73,8 +76,14 @@ public final class Accounts {
             case CALLS:
                 return it.kind == HubItem.KIND_CALL;
             default:
-                return it.pkg.equals(a.pkg) && it.kind != HubItem.KIND_NOTIFICATION && it.kind != HubItem.KIND_CALL;
+                return it.pkg.equals(a.pkg) && it.kind != HubItem.KIND_NOTIFICATION && it.kind != HubItem.KIND_CALL
+                        && (a.sub == null || a.sub.equals(it.sub));
         }
+    }
+
+    /** Whether the line under a notification's title is a mail address: the mailbox it arrived in. */
+    static boolean isAddress(String sub) {
+        return sub != null && android.util.Patterns.EMAIL_ADDRESS.matcher(sub.trim()).matches();
     }
 
     /** One of the fixed accounts, by its type. */
@@ -106,6 +115,13 @@ public final class Accounts {
     }
 
     public static List<Account> build(Context c, HubStore store) {
+        return build(c, store, false);
+    }
+
+    /**
+     * @param every true for the settings: the fixed accounts the user took off the list are there too
+     */
+    public static List<Account> build(Context c, HubStore store, boolean every) {
         ArrayList<Account> out = new ArrayList<>();
         Account all = all(c);
         Account unread = fixed(c, UNREAD);
@@ -118,6 +134,16 @@ public final class Accounts {
         Account calls = fixed(CALLS, c.getString(R.string.hub_calls), Glyph.solid(Glyph.PHONE));
         HashMap<String, Account> apps = new HashMap<>();
         String smsPkg = store.smsPackage();
+        // A mail app that says which mailbox each letter arrived in gets an account for each, once
+        // it has shown more than one.
+        HashMap<String, java.util.HashSet<String>> boxes = new HashMap<>();
+        for (HubItem it : store.items()) {
+            if (it.kind == HubItem.KIND_EMAIL && isAddress(it.sub)) {
+                java.util.HashSet<String> set = boxes.get(it.pkg);
+                if (set == null) boxes.put(it.pkg, set = new java.util.HashSet<>());
+                set.add(it.sub);
+            }
+        }
         for (HubItem it : store.items()) {
             if (it.later > 0) {
                 // Its count says how many wait, read or not.
@@ -139,28 +165,42 @@ public final class Accounts {
             } else if (it.kind == HubItem.KIND_MESSAGE && it.pkg.equals(smsPkg)) {
                 sms.unread += u;
             } else {
-                Account a = apps.get(it.pkg);
+                java.util.HashSet<String> set = boxes.get(it.pkg);
+                String box = set != null && set.size() > 1 && isAddress(it.sub) ? it.sub : null;
+                String key = box == null ? it.pkg : it.pkg + "|" + box;
+                Account a = apps.get(key);
                 if (a == null) {
                     a = new Account();
                     a.type = APP;
                     a.pkg = it.pkg;
-                    a.label = label(c, it.pkg);
+                    a.sub = box;
+                    a.label = box == null ? label(c, it.pkg) : box;
                     a.icon = icon(c, it.pkg);
-                    apps.put(it.pkg, a);
+                    apps.put(key, a);
                 }
                 a.unread += u;
             }
         }
         out.add(all);
-        out.add(priority);
-        out.add(unread);
+        if (every || store.accountShown(PRIORITY)) out.add(priority);
+        if (every || store.accountShown(UNREAD)) out.add(unread);
         if (anyFlagged) out.add(flagged);
         if (later.unread > 0) out.add(later);
-        out.add(notes);
-        if (smsPkg.length() > 0) out.add(sms);
-        out.add(calls);
+        if (every || store.accountShown(NOTIFICATIONS)) out.add(notes);
+        if (smsPkg.length() > 0 && (every || store.accountShown(SMS))) out.add(sms);
+        if (every || store.accountShown(CALLS)) out.add(calls);
         ArrayList<Account> sorted = new ArrayList<>(apps.values());
-        Collections.sort(sorted, (x, y) -> x.label.compareToIgnoreCase(y.label));
+        // As the user ordered them; those never moved follow, by name.
+        Collections.sort(sorted, (x, y) -> {
+            int px = store.accountPos(x.pkg);
+            int py = store.accountPos(y.pkg);
+            if (px != py) {
+                if (px < 0) return 1;
+                if (py < 0) return -1;
+                return Integer.compare(px, py);
+            }
+            return x.label.compareToIgnoreCase(y.label);
+        });
         out.addAll(sorted);
         return out;
     }

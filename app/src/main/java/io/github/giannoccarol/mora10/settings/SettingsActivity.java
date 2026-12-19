@@ -162,10 +162,12 @@ public final class SettingsActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        // Contacts may just have been allowed: the Hub looks its senders up.
+        App.get().hub().peopleChanged();
         build();
     }
 
-    private void build() {
+    void build() {
         Look now = Look.get(this);
         if (now.dark != look.dark || now.black != look.black) setUp();
         int focused = -1;
@@ -219,7 +221,7 @@ public final class SettingsActivity extends Activity {
     // ---- rows ----------------------------------------------------------------------------
 
     /** Starts a block of settings: a quiet name, then one soft-cornered surface for its rows. */
-    private void header(int text) {
+    void header(int text) {
         if (text != 0) {
             TextView t = Ui.line(this, 23, look.textDim, Ui.regular);
             t.setText(text);
@@ -287,7 +289,7 @@ public final class SettingsActivity extends Activity {
         return row;
     }
 
-    private void row(CharSequence title, CharSequence summary, CharSequence value, final Runnable onClick) {
+    void row(CharSequence title, CharSequence summary, CharSequence value, final Runnable onClick) {
         LinearLayout row = rowView(title, summary, onClick);
         if (value != null && value.length() > 0) {
             TextView v = Ui.line(this, 23, look.tonalText, Ui.semibold);
@@ -305,7 +307,7 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    private void toggle(final int title, int summary, final String key, final boolean def) {
+    void toggle(final int title, int summary, final String key, final boolean def) {
         final boolean[] on = {Prefs.bool(this, key, def)};
         final Switch sw = new Switch(this, look, on[0]);
         final LinearLayout[] made = new LinearLayout[1];
@@ -362,7 +364,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /** A few quiet lines under a block, to say what it is for. */
-    private void hint(CharSequence words) {
+    void hint(CharSequence words) {
         TextView t = Ui.label(this, 21, look.textDim, Ui.regular);
         t.setText(words);
         t.setLineSpacing(Ui.uf(3), 1f);
@@ -371,7 +373,7 @@ public final class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    private String yesNo(boolean b) {
+    String yesNo(boolean b) {
         return getString(b ? R.string.yes : R.string.no);
     }
 
@@ -404,7 +406,7 @@ public final class SettingsActivity extends Activity {
         build();
     }
 
-    private void open(Intent i) {
+    void open(Intent i) {
         try {
             startActivity(i);
         } catch (RuntimeException e) {
@@ -946,7 +948,7 @@ public final class SettingsActivity extends Activity {
 
     // ---- Hub ---------------------------------------------------------------------------------
 
-    private void hubAccessRow() {
+    void hubAccessRow() {
         if (HubService.declared(this)) {
             row(getString(R.string.hub_access), getString(R.string.set_hub_access_sum),
                     yesNo(HubService.granted(this)),
@@ -957,49 +959,11 @@ public final class SettingsActivity extends Activity {
     }
 
     private void buildHub() {
-        final Context c = this;
-        header(0);
-        hubAccessRow();
-
-        header(R.string.set_grp_hub_list);
-        toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
-        toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
-        toggle(R.string.set_hub_stacks, R.string.set_hub_stacks_sum, Prefs.HUB_STACKS, true);
-        pickOne(R.string.set_hub_start, Prefs.HUB_START, Glyph.LIST,
-                new int[] {R.string.set_hub_start_all, R.string.hub_priority});
-
-        header(R.string.set_grp_hub_gestures);
-        toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE, true);
-        pickOne(R.string.set_hub_full_swipe, Prefs.HUB_SWIPE_ACTION, Glyph.FORWARD,
-                new int[] {R.string.set_hub_full_delete, R.string.set_hub_full_later, R.string.set_hub_full_flag,
-                        R.string.set_hub_full_none});
-        pickOne(R.string.set_hub_pinch, Prefs.HUB_PINCH, Glyph.UNREAD,
-                new int[] {R.string.hub_unread, R.string.hub_flagged, R.string.hub_priority});
-        final HubStore store = App.get().hub();
-        row(getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_sum),
-                String.valueOf(store.hiddenPackages().size()), this::chooseHubHidden);
-
-        header(R.string.set_grp_hub_history);
-        toggle(R.string.set_hub_pictures, R.string.set_hub_pictures_sum, Prefs.HUB_PICTURES, true);
-        final int days = Prefs.get(c).getInt(Prefs.HUB_KEEP_DAYS, 30);
-        row(getString(R.string.set_hub_keep), null, getString(R.string.set_hub_days, days), () -> {
-            Sheet s = new Sheet(c, getString(R.string.set_hub_keep));
-            for (final int d : new int[] {7, 30, 90}) {
-                s.choice(Glyph.CLOCK, null, getString(R.string.set_hub_days, d), null, d == days, () -> {
-                    Prefs.put(c, Prefs.HUB_KEEP_DAYS, d);
-                    build();
-                });
-            }
-            s.show();
-        });
-        row(getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_sum), null,
-                () -> Sheet.confirm(c, getString(R.string.set_hub_clear), getString(R.string.set_hub_clear_confirm),
-                        getString(R.string.delete), true, store::clear));
-        row(getString(R.string.set_hub_diag), getString(R.string.set_hub_diag_sum), null, this::showHubDiagnostics);
+        HubSettings.build(this);
     }
 
     /** A row for a setting that is one of a few: it shows the present one and asks in a sheet. */
-    private void pickOne(final int title, final String key, final String glyph, final int[] names) {
+    void pickOne(final int title, final String key, final String glyph, final int[] names) {
         final int now = Math.max(0, Math.min(names.length - 1, Prefs.get(this).getInt(key, 0)));
         row(getString(title), null, getString(names[now]), () -> {
             Sheet s = new Sheet(this, getString(title));
@@ -1012,57 +976,6 @@ public final class SettingsActivity extends Activity {
             }
             s.show();
         });
-    }
-
-    /** What the Hub made of each app's latest notification; see {@link Diag}. */
-    private void showHubDiagnostics() {
-        Sheet s = new Sheet(this, getString(R.string.set_hub_diag));
-        s.note(getString(R.string.diag_note));
-        java.util.List<Diag.Entry> all = Diag.all(this);
-        if (all.isEmpty()) s.note(getString(R.string.diag_empty));
-        int[] kinds = {R.string.diag_kind_0, R.string.diag_kind_1, R.string.diag_kind_2, R.string.diag_kind_3,
-                R.string.diag_kind_4};
-        for (final Diag.Entry e : all) {
-            String kind = getString(kinds[Math.max(0, Math.min(kinds.length - 1, e.kind))]);
-            ArrayList<String> said = new ArrayList<>();
-            if ("shortcut".equals(e.conv)) said.add(getString(R.string.diag_conv_shortcut));
-            else if ("name".equals(e.conv)) said.add(getString(R.string.diag_conv_name));
-            if (e.group) said.add(getString(R.string.diag_group));
-            said.add(getString(e.reply ? R.string.diag_reply_yes : R.string.diag_reply_no));
-            if (e.markRead) said.add(getString(R.string.diag_read_yes));
-            if (e.kind != 0) {
-                said.add(getString("shortcut".equals(e.face) ? R.string.diag_face_shortcut
-                        : "person".equals(e.face) ? R.string.diag_face_person
-                        : "large".equals(e.face) ? R.string.diag_face_large : R.string.diag_face_none));
-            }
-            if (e.picture) said.add(getString(R.string.diag_pictures));
-            if (e.suggestions > 0) said.add(getString(R.string.diag_suggests));
-            s.choice(null, Accounts.icon(this, e.pkg), Accounts.label(this, e.pkg),
-                    kind + " · " + getString(R.string.diag_count, e.count), false,
-                    () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, e.pkg)));
-            // The particulars run over more than one line: they go under the row, as a note.
-            String words = TextUtils.join(", ", said);
-            s.note(words.substring(0, 1).toUpperCase(java.util.Locale.getDefault()) + words.substring(1) + ".");
-        }
-        s.show();
-    }
-
-    private void chooseHubHidden() {
-        final HubStore store = App.get().hub();
-        final ArrayList<String> pkgs = new ArrayList<>(store.hiddenPackages());
-        if (pkgs.isEmpty()) {
-            Sheet.tell(this, getString(R.string.set_hub_hidden), getString(R.string.set_hub_hidden_none));
-            return;
-        }
-        Sheet s = new Sheet(this, getString(R.string.set_hub_hidden_show));
-        for (final String pkg : pkgs) {
-            s.choice(Glyph.MAIL, null, Accounts.label(this, pkg), null, false, () -> {
-                store.setHidden(pkg, false);
-                build();
-            });
-        }
-        s.show();
     }
 
     // ---- what the launcher may see -----------------------------------------------------------

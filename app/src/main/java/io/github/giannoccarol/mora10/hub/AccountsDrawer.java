@@ -41,6 +41,9 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
 
         /** The list has gone: the focus returns to the entries. */
         void drawerClosed();
+
+        /** An account was held: what the user decides for it. */
+        void rules(Accounts.Account a);
     }
 
     private static final int SIDE = 14;
@@ -145,6 +148,13 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         for (final Accounts.Account acc : Accounts.build(c, store)) {
             AccountRow r = new AccountRow(c, acc, acc.same(host.account()), look);
             r.setOnClickListener(v -> host.pick(acc));
+            if (acc.type != Accounts.ALL) {
+                r.setOnLongClickListener(v -> {
+                    io.github.giannoccarol.mora10.Haptics.hold(v);
+                    host.rules(acc);
+                    return true;
+                });
+            }
             rows.addView(r, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
         }
         if (focused >= 0 && focused < rows.getChildCount()) rows.getChildAt(focused).requestFocus();

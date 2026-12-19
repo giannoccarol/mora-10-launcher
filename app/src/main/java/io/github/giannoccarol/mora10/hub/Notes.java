@@ -43,6 +43,9 @@ final class Notes {
 
         /** Notifications the user set to "silent" are listed too. */
         boolean showSilent();
+
+        /** How the user wants an app's entries shown: HubItem.KIND_MESSAGE, KIND_NOTIFICATION, or -1 as read. */
+        int kindFor(String pkg);
     }
 
     /** One message as the notification gives it. */
@@ -171,6 +174,9 @@ final class Notes {
             p.kind = HubItem.KIND_NOTIFICATION;
         }
         p.person = personOf(x);
+        int forced = env.kindFor(pkg);
+        if (forced == HubItem.KIND_NOTIFICATION) p.kind = HubItem.KIND_NOTIFICATION;
+        else if (forced == HubItem.KIND_MESSAGE && p.kind == HubItem.KIND_NOTIFICATION) p.kind = HubItem.KIND_MESSAGE;
 
         if (p.kind == HubItem.KIND_MESSAGE) {
             CharSequence convTitle = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);

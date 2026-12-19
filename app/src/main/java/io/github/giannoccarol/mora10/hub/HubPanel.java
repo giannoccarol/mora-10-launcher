@@ -300,6 +300,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             public void drawerClosed() {
                 focusList();
             }
+
+            @Override
+            public void rules(Accounts.Account a) {
+                AccountRules.show(home, store, a, HubPanel.this::refresh);
+            }
         });
         addView(drawer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 

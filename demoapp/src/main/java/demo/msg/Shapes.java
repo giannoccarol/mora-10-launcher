@@ -24,7 +24,8 @@ import android.net.Uri;
  *
  *   am broadcast -n demo.msg.chat/demo.msg.Shapes -a demo.msg.SHAPE -e shape group
  *
- * group: a group chat with a picture for each sender and answers to choose from; mail: a letter
+ * group: a group chat with a picture for each sender and answers to choose from; photo: a chat
+ * with a picture sent in it; mail: a letter
  * with its account under the title, a picture of the sender and "Archive" and "Delete"; call: a
  * missed call with "Call back"; picture: a notification with a large picture; plain: a notice;
  * progress and silent: things the Hub leaves out; timeout: a notice that goes away by itself;
@@ -67,6 +68,18 @@ public final class Shapes extends BroadcastReceiver {
                                 .addRemoteInput(new RemoteInput.Builder("reply_text").setLabel("Reply")
                                         .setChoices(new CharSequence[] {"OK", "On my way"}).build())
                                 .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build());
+                break;
+            }
+            case "photo": {
+                // A chat in which a picture was sent: the message points to it, as chat apps do.
+                Person me = new Person.Builder().setName("Me").build();
+                Person nora = person("Nora Sala", 0xFFEF6C00);
+                Uri pic = Uri.parse("content://" + c.getPackageName() + ".pics/lake.png");
+                Notification.MessagingStyle style = new Notification.MessagingStyle(me)
+                        .addMessage("Look where we are", when - 60000, nora)
+                        .addMessage(new Notification.MessagingStyle.Message("", when, nora).setData("image/png", pic));
+                b.setStyle(style).setCategory(Notification.CATEGORY_MESSAGE).setContentTitle("Nora Sala")
+                        .setShortcutId("nora");
                 break;
             }
             case "mail":

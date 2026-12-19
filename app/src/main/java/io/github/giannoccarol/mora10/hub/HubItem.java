@@ -52,6 +52,8 @@ public final class HubItem {
     public String pic;
     /** The newest line of the conversation is the user's own. */
     public boolean lastOut;
+    /** When the entry was last read: what came after is new when it is opened. */
+    public long seen;
 
     /** One message of a conversation. */
     public static final class Msg {

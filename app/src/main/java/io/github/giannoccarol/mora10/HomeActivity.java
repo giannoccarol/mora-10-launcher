@@ -1143,8 +1143,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void openHubItem(HubItem it) {
+        openHubItem(it, 0);
+    }
+
+    /** Opens an entry of the Hub; with a time, at the message of that time. */
+    public void openHubItem(HubItem it, long at) {
         openHub(true);
-        hub.show(it);
+        hub.show(it, at);
     }
 
     // ---- search --------------------------------------------------------------------------

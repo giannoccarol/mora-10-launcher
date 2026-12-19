@@ -980,6 +980,7 @@ public final class SettingsActivity extends Activity {
                 String.valueOf(store.hiddenPackages().size()), this::chooseHubHidden);
 
         header(R.string.set_grp_hub_history);
+        toggle(R.string.set_hub_pictures, R.string.set_hub_pictures_sum, Prefs.HUB_PICTURES, true);
         final int days = Prefs.get(c).getInt(Prefs.HUB_KEEP_DAYS, 30);
         row(getString(R.string.set_hub_keep), null, getString(R.string.set_hub_days, days), () -> {
             Sheet s = new Sheet(c, getString(R.string.set_hub_keep));

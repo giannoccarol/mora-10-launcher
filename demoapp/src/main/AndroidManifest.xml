@@ -14,6 +14,8 @@
                 <action android:name="demo.msg.READ" />
             </intent-filter>
         </receiver>
+        <provider android:name=".Pics" android:authorities="${applicationId}.pics" android:exported="false"
+            android:grantUriPermissions="true" />
         <receiver android:name=".Shapes" android:exported="true">
             <intent-filter>
                 <action android:name="demo.msg.SHAPE" />

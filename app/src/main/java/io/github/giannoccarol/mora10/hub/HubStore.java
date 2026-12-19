@@ -47,9 +47,25 @@ public final class HubStore {
     private final Context context;
     private final HubDb db;
     private final Faces faces;
+    private final Pictures pictures;
+    /** Answers offered for a conversation: the app's own choices, then those Android works out. */
+    private final HashMap<String, List<CharSequence>> suggestions = new HashMap<>();
+    /** What was typed in answer to an entry and not sent, by conversation or entry. */
+    private HashMap<String, String> drafts = new HashMap<>();
     private final ArrayList<HubItem> items = new ArrayList<>();
     private final HashMap<String, StatusBarNotification> live = new HashMap<>();
     private final HashMap<String, Notification.Action> replies = new HashMap<>();
+    /**
+     * The notifications seen last, kept a while after they leave the status bar: reading an entry
+     * takes its notification away, and its actions (Archive, Call back) must still be at hand.
+     */
+    private final java.util.LinkedHashMap<String, StatusBarNotification> recent =
+            new java.util.LinkedHashMap<String, StatusBarNotification>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, StatusBarNotification> eldest) {
+                    return size() > 80;
+                }
+            };
     private final ArrayList<Runnable> listeners = new ArrayList<>();
     /** Deleted a moment ago: gone from the list, not yet from the database. */
     private final ArrayList<HubItem> bin = new ArrayList<>();
@@ -86,11 +102,123 @@ public final class HubStore {
         this.context = context;
         db = new HubDb(context);
         faces = new Faces(context);
+        pictures = new Pictures(context);
         loadAll();
     }
 
     public Faces faces() {
         return faces;
+    }
+
+    public Pictures pictures() {
+        return pictures;
+    }
+
+    /** The answers offered for an entry, as the app and Android gave them; empty when there are none. */
+    public List<CharSequence> suggestionsFor(HubItem it) {
+        List<CharSequence> l = suggestions.get(replyKey(it.conv, it.key));
+        return l == null ? new ArrayList<>() : l;
+    }
+
+    // ---- drafts and quick replies --------------------------------------------------------
+
+    private static String draftKey(HubItem it) {
+        return it.conv != null ? it.conv : "i:" + it.pkg + "|" + it.title;
+    }
+
+    public String draftFor(HubItem it) {
+        String d = drafts.get(draftKey(it));
+        return d == null ? "" : d;
+    }
+
+    /** Remembers what is being written; an empty text forgets it. */
+    public void setDraft(HubItem it, String text) {
+        final String key = draftKey(it);
+        final String body = text == null ? "" : text;
+        String before = drafts.get(key);
+        if (body.equals(before == null ? "" : before)) return;
+        if (body.isEmpty()) drafts.remove(key);
+        else drafts.put(key, body);
+        App.IO.execute(() -> {
+            try {
+                db.saveDraft(key, body);
+            } catch (RuntimeException ignored) {
+                // The draft holds for this session.
+            }
+        });
+        // The list shows that there is a draft, not what it says: it changes only when one starts or ends.
+        if (body.isEmpty() != (before == null || before.isEmpty())) changed();
+    }
+
+    /** The user's ready answers, one a line in the settings; a few to begin with. */
+    public List<String> quickReplies() {
+        ArrayList<String> out = new ArrayList<>();
+        String saved = Prefs.get(context).getString(Prefs.HUB_QUICK_REPLIES, null);
+        if (saved == null) {
+            for (int id : new int[] {io.github.giannoccarol.mora10.R.string.hub_quick_1,
+                    io.github.giannoccarol.mora10.R.string.hub_quick_2, io.github.giannoccarol.mora10.R.string.hub_quick_3,
+                    io.github.giannoccarol.mora10.R.string.hub_quick_4}) {
+                out.add(context.getString(id));
+            }
+        } else {
+            for (String line : saved.split("\n")) if (!line.trim().isEmpty()) out.add(line.trim());
+        }
+        return out;
+    }
+
+    public void setQuickReplies(List<String> replies) {
+        Prefs.put(context, Prefs.HUB_QUICK_REPLIES, TextUtils.join("\n", replies));
+    }
+
+    // ---- search --------------------------------------------------------------------------
+
+    /** An entry in which the words were found, with the line that holds them. */
+    public static final class Found {
+        public HubItem item;
+        public String line;
+        /** The time of the message found, to open the conversation at it; 0 for the entry itself. */
+        public long time;
+    }
+
+    public interface FoundCallback {
+        void onFound(List<Found> found);
+    }
+
+    /** Looks through rows and through every message kept; answers on the main thread. */
+    public void search(final String folded, final FoundCallback cb) {
+        App.IO.execute(() -> {
+            final List<Found> found = searchNow(folded, new ArrayList<>(items));
+            App.MAIN.post(() -> cb.onFound(found));
+        });
+    }
+
+    /** The same, at once: for the home's search, which runs on the worker thread already. */
+    public List<Found> searchNow(String folded, List<HubItem> among) {
+        ArrayList<Found> out = new ArrayList<>();
+        List<HubDb.Hit> hits;
+        try {
+            hits = db.search(folded, 200);
+        } catch (RuntimeException e) {
+            return out;
+        }
+        HashSet<HubItem> seen = new HashSet<>();
+        for (HubDb.Hit h : hits) {
+            HubItem item = null;
+            for (HubItem it : among) {
+                if (h.conv != null ? h.conv.equals(it.conv) : it.id == h.item) {
+                    item = it;
+                    break;
+                }
+            }
+            // One line an entry: the entry's own words first, else its newest message that matches.
+            if (item == null || !seen.add(item)) continue;
+            Found f = new Found();
+            f.item = item;
+            f.line = h.line;
+            f.time = h.conv != null ? h.time : 0;
+            out.add(f);
+        }
+        return out;
     }
 
     // ---- reading -------------------------------------------------------------------------
@@ -215,6 +343,13 @@ public final class HubStore {
         return it.key == null ? null : live.get(it.key);
     }
 
+    /** The entry's notification as it was last seen, posted still or not: for the actions it offers. */
+    public StatusBarNotification lastFor(HubItem it) {
+        if (it.key == null) return null;
+        StatusBarNotification sbn = live.get(it.key);
+        return sbn != null ? sbn : recent.get(it.key);
+    }
+
     public Notification.Action replyFor(HubItem it) {
         Notification.Action a = replies.get(replyKey(it.conv, it.key));
         if (a == null) {
@@ -255,10 +390,14 @@ public final class HubStore {
             if (!key.equals(it.key)) continue;
             if (it.active || (it.unread && dealtWith)) {
                 it.active = false;
-                if (dealtWith) it.unread = false;
+                if (dealtWith) {
+                    it.unread = false;
+                    it.seen = System.currentTimeMillis();
+                }
                 save(it);
                 any = true;
             }
+            if (it.conv != null && reason == NotificationListenerService.REASON_APP_CANCEL) confirmSent(it.conv);
         }
         if (any) changed();
     }
@@ -289,6 +428,7 @@ public final class HubStore {
         String key = sbn.getKey();
         String pkg = sbn.getPackageName();
         live.put(key, sbn);
+        recent.put(key, sbn);
         Notification.Action reply = Replies.findReply(sbn.getNotification());
         if (reply != null) replies.put(replyKey(p.conv, key), reply);
         if (p.app != null) Accounts.learn(context, pkg, p.app);
@@ -328,6 +468,12 @@ public final class HubStore {
         it.person = p.person;
         it.sub = p.sub;
         String faceFrom = keepFaces(it, p);
+        keepPictures(it, p, key);
+        ArrayList<CharSequence> offered = new ArrayList<>();
+        if (p.choices != null) Collections.addAll(offered, p.choices);
+        if (p.smartReplies != null) offered.addAll(p.smartReplies);
+        if (offered.isEmpty()) suggestions.remove(replyKey(p.conv, key));
+        else suggestions.put(replyKey(p.conv, key), offered);
         it.lastOut = lastOutgoing;
         if (isNew || differs) {
             it.time = p.time;
@@ -346,6 +492,8 @@ public final class HubStore {
         Collections.sort(items, BY_TIME);
         save(it);
         if (p.conv != null && !msgs.isEmpty()) saveMessages(p.conv, msgs);
+        // The app posted again after a reply from the Hub: it has taken the reply up.
+        if (p.conv != null) confirmSent(p.conv);
         while (items.size() > MAX_ITEMS && trimOldest()) {
             // One row less.
         }
@@ -404,6 +552,34 @@ public final class HubStore {
         return name == null ? "" : from;
     }
 
+    /** Keeps the pictures a notification carries, unless the user would rather the Hub kept none. */
+    private void keepPictures(HubItem it, Notes.Parsed p, String key) {
+        if (!Prefs.bool(context, Prefs.HUB_PICTURES, true)) return;
+        if (p.picture != null) {
+            it.pic = pictures.keep(it.pkg + "|" + key + "|" + p.title + "|" + p.text, p.picture);
+        }
+        if (p.lines == null) return;
+        String last = null;
+        for (Notes.Line l : p.lines) {
+            if (l.data == null) continue;
+            l.msg.pic = pictures.keep(p.conv + "|" + l.msg.time + "|" + l.msg.sender, l.data);
+            last = l.msg.pic;
+        }
+        // The row is marked when the newest message is a picture.
+        Notes.Line newest = p.lines.isEmpty() ? null : p.lines.get(p.lines.size() - 1);
+        it.pic = newest != null && newest.data != null ? last : p.picture != null ? it.pic : null;
+    }
+
+    private void confirmSent(final String conv) {
+        App.IO.execute(() -> {
+            try {
+                db.confirmSent(conv);
+            } catch (RuntimeException ignored) {
+                // The mark stays: nothing else depends on it.
+            }
+        });
+    }
+
     /** Drops the oldest row that is not flagged; false when there is none to drop. */
     private boolean trimOldest() {
         for (int i = items.size() - 1; i >= 0; i--) {
@@ -420,6 +596,7 @@ public final class HubStore {
     public void setRead(HubItem it, boolean read) {
         if (it.unread == !read) return;
         it.unread = !read;
+        if (read) it.seen = System.currentTimeMillis();
         save(it);
         if (read && it.active && Prefs.bool(context, Prefs.HUB_MARK_READ, true)) {
             StatusBarNotification sbn = liveFor(it);
@@ -520,6 +697,9 @@ public final class HubStore {
         items.clear();
         replies.clear();
         faces.clear();
+        pictures.clear();
+        suggestions.clear();
+        drafts.clear();
         Diag.clear(context);
         App.IO.execute(() -> {
             try {
@@ -655,6 +835,7 @@ public final class HubStore {
             ok = Replies.fire(context, sbn.getNotification().contentIntent);
             if (ok && (sbn.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) HubService.cancel(it.key);
         }
+        if (!ok && it.shortcut != null) ok = openShortcut(it);
         if (!ok) {
             Intent launch = context.getPackageManager().getLaunchIntentForPackage(it.pkg);
             if (launch != null) {
@@ -675,6 +856,26 @@ public final class HubStore {
         return ok;
     }
 
+    /**
+     * Opens the conversation through the shortcut its app published for it, so that the right chat
+     * comes up when the notification is gone. Only the home app may start another app's shortcuts.
+     */
+    private boolean openShortcut(HubItem it) {
+        try {
+            android.content.pm.LauncherApps la =
+                    (android.content.pm.LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            android.os.UserManager um = (android.os.UserManager) context.getSystemService(Context.USER_SERVICE);
+            if (la == null || um == null || !la.hasShortcutHostPermission()) return false;
+            android.os.UserHandle user = um.getUserForSerialNumber(it.user);
+            if (user == null) user = android.os.Process.myUserHandle();
+            la.startShortcut(it.pkg, it.shortcut, null, null, user);
+            return true;
+        } catch (RuntimeException e) {
+            // The shortcut is gone, or is not for a launcher to start.
+            return false;
+        }
+    }
+
     /** Answers a conversation through its reply action and records the sent text. */
     public boolean reply(HubItem it, String message) {
         Notification.Action a = replyFor(it);
@@ -691,6 +892,7 @@ public final class HubStore {
             saveMessages(it.conv, one);
             it.text = message;
             it.lastOut = true;
+            it.seen = m.time;
             it.time = m.time;
             Collections.sort(items, BY_TIME);
         }
@@ -720,6 +922,7 @@ public final class HubStore {
         long cutoff = System.currentTimeMillis() - keepDays * 24L * 60 * 60 * 1000;
         try {
             rules = db.rules();
+            drafts = db.drafts();
             Set<String> old = Prefs.get(context).getStringSet(KEY_HIDDEN_OLD, null);
             if (old != null) {
                 for (String pkg : old) {
@@ -745,7 +948,9 @@ public final class HubStore {
         bringBackDue();
         App.IO.execute(() -> {
             try {
-                faces.sweep(db.facesInUse());
+                java.util.HashSet<String> used = db.filesInUse();
+                faces.sweep(used);
+                pictures.sweep(used);
             } catch (RuntimeException ignored) {
                 // The files stay until the next start.
             }
@@ -797,6 +1002,7 @@ public final class HubStore {
             b.append(" unread=").append(it.unread ? 1 : 0).append(" active=").append(it.active ? 1 : 0)
                     .append(" reply=").append(replyFor(it) != null ? 1 : 0)
                     .append(" face=").append(it.face != null ? 1 : 0)
+                    .append(" pic=").append(it.pic != null ? 1 : 0)
                     .append(" flagged=").append(it.flagged ? 1 : 0);
             if (it.later > 0) b.append(" later=1");
             // The line, and the conversation whose messages the caller counts off the main thread.

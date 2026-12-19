@@ -26,6 +26,7 @@ import android.widget.Toast;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
@@ -40,6 +41,7 @@ import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Calendar;
 import java.util.List;
 
@@ -83,6 +85,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final TextView undoText;
     /** The account that was shown before a pinch narrowed the list. */
     private Accounts.Account beforePinch;
+    /** Where the words searched for were found, entry by entry; null until the search has answered. */
+    private HashMap<HubItem, HubStore.Found> found;
     private Accounts.Account account;
     private String filter = "";
     private boolean conversationOpen;
@@ -149,6 +153,17 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             @Override
             public void afterTextChanged(Editable s) {
                 filter = AppInfo.fold(s.toString());
+                found = null;
+                if (filter.length() >= 2) {
+                    // The rows answer at once; every message kept is looked through a moment later.
+                    final String asked = filter;
+                    store.search(asked, hits -> {
+                        if (!asked.equals(filter)) return;
+                        found = new HashMap<>();
+                        for (HubStore.Found f : hits) found.put(f.item, f);
+                        refresh();
+                    });
+                }
                 otherList = true;
                 refresh();
             }
@@ -186,7 +201,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         list = new HubList(c, look, store, new HubList.Host() {
             @Override
             public void open(HubItem it) {
-                openItem(it, false);
+                HubStore.Found f = filter.length() > 0 && found != null ? found.get(it) : null;
+                openItem(it, false, f == null ? 0 : f.time);
             }
 
             @Override
@@ -337,11 +353,16 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             if (!Accounts.matches(account, it, store)) continue;
             if (filter.length() > 0) {
                 String hay = AppInfo.fold((it.title == null ? "" : it.title) + " " + (it.text == null ? "" : it.text));
-                if (!hay.contains(filter)) continue;
+                if (!hay.contains(filter) && (found == null || !found.containsKey(it))) continue;
             }
             match.add(it);
         }
-        list.show(match, otherList);
+        // An entry found by a message inside it shows that message's line.
+        HashMap<HubItem, String> lines = new HashMap<>();
+        if (filter.length() > 0 && found != null) {
+            for (HubStore.Found f : found.values()) if (f.time > 0 && f.line != null) lines.put(f.item, f.line);
+        }
+        list.show(match, otherList, lines);
         otherList = false;
         final List<HubItem> visible = list.items();
         showUndo();
@@ -444,6 +465,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     // ---- opening rows --------------------------------------------------------------------
 
     private void openItem(HubItem it, boolean focusReply) {
+        openItem(it, focusReply, 0);
+    }
+
+    /** Opens an entry; with a time, at the message of that time (one a search found). */
+    private void openItem(HubItem it, boolean focusReply, long at) {
         boolean chat = it.conv != null || store.replyFor(it) != null;
         StatusBarNotification live = store.liveFor(it);
         boolean hasActions = live != null && live.getNotification().actions != null
@@ -456,7 +482,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             // Nothing to open either (a notification without a target): show it in full instead.
         }
         conversationOpen = true;
-        conversation.show(it, focusReply);
+        conversation.show(it, focusReply, at);
         conversation.setVisibility(VISIBLE);
         conversation.setTranslationX(getWidth());
         conversation.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
@@ -464,16 +490,17 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     }
 
     /** Opens a given entry, for instance from the search results. */
-    public void show(HubItem it) {
+    public void show(HubItem it, long at) {
         account = Accounts.all(getContext());
         refresh();
-        if (store.items().contains(it)) openItem(it, false);
+        if (store.items().contains(it)) openItem(it, false, at);
     }
 
     @Override
     public void closeConversation() {
         if (!conversationOpen) return;
         conversationOpen = false;
+        conversation.leaving();
         home.hideKeyboard(conversation);
         conversation.animate().translationX(getWidth()).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
                 .withEndAction(() -> conversation.setVisibility(GONE)).start();
@@ -493,10 +520,78 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     private void closeConversationNow() {
         conversationOpen = false;
+        conversation.leaving();
         conversation.animate().cancel();
         conversation.setVisibility(GONE);
         onConversationMoved(1f);
         home.hideKeyboard(conversation);
+    }
+
+    /** What can be done with the entry that is open: the same as from its row, less what is at hand already. */
+    @Override
+    public void conversationMenu(final HubItem it) {
+        if (it == null) return;
+        final Context c = getContext();
+        final ArrayList<HubItem> one = new ArrayList<>();
+        one.add(it);
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.FLAG), c.getString(it.flagged ? R.string.hub_unflag : R.string.hub_flag),
+                () -> store.setFlagged(one, !it.flagged)));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later), () -> {
+            closeConversation();
+            askLater(one);
+        }));
+        final boolean prio = store.prioritySender(it);
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.STAR), c.getString(prio ? R.string.hub_priority_off
+                : R.string.hub_priority_on), () -> store.setPrioritySender(it, !prio)));
+        final boolean muted = store.isMuted(it);
+        a.add(new SideMenu.Action(Glyph.MUTE, c.getString(muted ? R.string.hub_unmute : R.string.hub_mute),
+                () -> store.setMuted(it, !muted)));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.BELL), c.getString(R.string.hub_app_notifications),
+                () -> home.startSafely(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, it.pkg), null)));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.delete), () -> store.deleteAll(one)).danger());
+        SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title, a);
+    }
+
+    /** A message held: copy it, share it, and what its words point to (a code, links, numbers). */
+    @Override
+    public void bubbleMenu(HubItem it, final HubItem.Msg m) {
+        if (m == null || TextUtils.isEmpty(m.text)) return;
+        final Context c = getContext();
+        Haptics.hold(this);
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        final String code = Codes.find(m.text);
+        if (code != null) {
+            a.add(new SideMenu.Action(Glyph.KEY, c.getString(R.string.hub_copy_code, code),
+                    () -> ReplyBar.copy(c, code, true)));
+        }
+        a.add(new SideMenu.Action(Glyph.NOTE, c.getString(R.string.hub_copy), () -> ReplyBar.copy(c, m.text, false)));
+        a.add(new SideMenu.Action(Glyph.SEND, c.getString(R.string.hub_share),
+                () -> home.startSafely(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, m.text), null), null)));
+        int links = 0;
+        java.util.regex.Matcher web = android.util.Patterns.WEB_URL.matcher(m.text);
+        while (web.find() && links < 3) {
+            final String url = web.group();
+            // An address inside an e-mail address is not a page to open.
+            if (web.start() > 0 && m.text.charAt(web.start() - 1) == '@') continue;
+            links++;
+            a.add(new SideMenu.Action(Glyph.GLOBE, c.getString(R.string.hub_open_link, url),
+                    () -> home.startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(url.contains("://") ? url
+                            : "https://" + url)), null)));
+        }
+        java.util.regex.Matcher phone = android.util.Patterns.PHONE.matcher(m.text);
+        int numbers = 0;
+        while (phone.find() && numbers < 2) {
+            final String number = phone.group().trim();
+            if (number.replaceAll("\\D", "").length() < 7) continue;
+            numbers++;
+            a.add(new SideMenu.Action(Glyph.PHONE, c.getString(R.string.hub_call_number, number),
+                    () -> home.startSafely(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), null)));
+        }
+        String who = m.outgoing || TextUtils.isEmpty(m.sender) ? (TextUtils.isEmpty(it.title) ? "" : it.title) : m.sender;
+        SideMenu.show(home.root(), who, a);
     }
 
     @Override
@@ -677,7 +772,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 break;
             case HubList.ACT_APP: {
                 // The app's own first action, the one the row offered.
-                StatusBarNotification sbn = store.liveFor(items.get(0));
+                StatusBarNotification sbn = store.lastFor(items.get(0));
                 if (sbn == null || sbn.getNotification().actions == null) break;
                 for (android.app.Notification.Action a : sbn.getNotification().actions) {
                     if (a == null || a.actionIntent == null || TextUtils.isEmpty(a.title)) continue;
@@ -891,7 +986,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
      */
     public boolean onShortcut(int keyCode, KeyEvent event) {
         if (typing() || event.isCtrlPressed() || event.isAltPressed()) return false;
-        if (conversationOpen) return false;
+        if (conversationOpen) {
+            if (keyCode == KeyEvent.KEYCODE_MENU) {
+                conversationMenu(conversation.item());
+                return true;
+            }
+            return false;
+        }
         if (drawer.isOpen()) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 drawer.set(false);

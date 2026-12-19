@@ -28,7 +28,7 @@ final class HubDb extends SQLiteOpenHelper {
     private static final int VERSION = 2;
 
     private static final String[] ITEM_COLS = {"id", "nkey", "pkg", "kind", "conv", "title", "body", "time", "unread",
-            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout"};
+            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout", "seen"};
     private static final String[] MSG_COLS = {"sender", "body", "time", "outgoing", "face", "pic", "state"};
 
     /** What the user decided for one app ("p:" and its package) or one conversation ("c:" and its id). */
@@ -80,7 +80,8 @@ final class HubDb extends SQLiteOpenHelper {
         for (String col : new String[] {"flagged INTEGER NOT NULL DEFAULT 0", "later INTEGER NOT NULL DEFAULT 0",
                 "source INTEGER NOT NULL DEFAULT 0", "user INTEGER NOT NULL DEFAULT 0",
                 "important INTEGER NOT NULL DEFAULT 0", "shortcut TEXT", "person TEXT", "sub TEXT", "face TEXT",
-                "pic TEXT", "fold TEXT", "lastout INTEGER NOT NULL DEFAULT 0"}) {
+                "pic TEXT", "fold TEXT", "lastout INTEGER NOT NULL DEFAULT 0",
+                "seen INTEGER NOT NULL DEFAULT 0"}) {
             d.execSQL("ALTER TABLE items ADD COLUMN " + col);
         }
         for (String col : new String[] {"face TEXT", "pic TEXT", "fold TEXT", "state INTEGER NOT NULL DEFAULT 0"}) {
@@ -144,6 +145,7 @@ final class HubDb extends SQLiteOpenHelper {
                 it.face = c.getString(17);
                 it.pic = c.getString(18);
                 it.lastOut = c.getInt(19) != 0;
+                it.seen = c.getLong(20);
                 out.add(it);
             }
         }
@@ -172,6 +174,7 @@ final class HubDb extends SQLiteOpenHelper {
         v.put("face", it.face);
         v.put("pic", it.pic);
         v.put("lastout", it.lastOut ? 1 : 0);
+        v.put("seen", it.seen);
         v.put("fold", fold(it.title, it.text));
         return v;
     }
@@ -271,11 +274,84 @@ final class HubDb extends SQLiteOpenHelper {
         }
     }
 
-    /** The picture files that rows and messages still point to. */
-    java.util.HashSet<String> facesInUse() {
+    /** A reply sent from the Hub has been taken up by its app: it is no longer "on its way". */
+    void confirmSent(String conv) {
+        ContentValues v = new ContentValues();
+        v.put("state", 0);
+        getWritableDatabase().update("messages", v, "conv=? AND state<>0", new String[] {conv});
+    }
+
+    /** One place where the words searched for were found. */
+    static final class Hit {
+        /** The row's id, for a row found by its own words; 0 for a message. */
+        long item;
+        /** The conversation, for a message found in it. */
+        String conv;
+        String sender;
+        String line;
+        long time;
+    }
+
+    /** Rows and messages that hold the folded words, the newest first. */
+    List<Hit> search(String folded, int max) {
+        ArrayList<Hit> out = new ArrayList<>();
+        String like = "%" + folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        SQLiteDatabase r = getReadableDatabase();
+        try (Cursor c = r.rawQuery("SELECT id, body, time FROM items WHERE fold LIKE ? ESCAPE '\\' ORDER BY time DESC"
+                + " LIMIT " + max, new String[] {like})) {
+            while (c.moveToNext()) {
+                Hit h = new Hit();
+                h.item = c.getLong(0);
+                h.line = c.getString(1);
+                h.time = c.getLong(2);
+                out.add(h);
+            }
+        }
+        try (Cursor c = r.rawQuery("SELECT conv, sender, body, time FROM messages WHERE fold LIKE ? ESCAPE '\\'"
+                + " ORDER BY time DESC LIMIT " + max, new String[] {like})) {
+            while (c.moveToNext()) {
+                Hit h = new Hit();
+                h.conv = c.getString(0);
+                h.sender = c.getString(1);
+                h.line = c.getString(2);
+                h.time = c.getLong(3);
+                out.add(h);
+            }
+        }
+        return out;
+    }
+
+    // ---- drafts --------------------------------------------------------------------------
+
+    HashMap<String, String> drafts() {
+        HashMap<String, String> out = new HashMap<>();
+        try (Cursor c = getReadableDatabase().query("drafts", new String[] {"conv", "body"}, null, null, null, null,
+                null)) {
+            while (c.moveToNext()) out.put(c.getString(0), c.getString(1));
+        }
+        return out;
+    }
+
+    void saveDraft(String key, String body) {
+        SQLiteDatabase w = getWritableDatabase();
+        if (body == null || body.isEmpty()) {
+            w.delete("drafts", "conv=?", new String[] {key});
+            return;
+        }
+        ContentValues v = new ContentValues();
+        v.put("conv", key);
+        v.put("body", body);
+        v.put("time", System.currentTimeMillis());
+        w.insertWithOnConflict("drafts", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** The files of faces and pictures that rows and messages still point to. */
+    java.util.HashSet<String> filesInUse() {
         java.util.HashSet<String> out = new java.util.HashSet<>();
         for (String sql : new String[] {"SELECT DISTINCT face FROM items WHERE face IS NOT NULL",
-                "SELECT DISTINCT face FROM messages WHERE face IS NOT NULL"}) {
+                "SELECT DISTINCT face FROM messages WHERE face IS NOT NULL",
+                "SELECT DISTINCT pic FROM items WHERE pic IS NOT NULL",
+                "SELECT DISTINCT pic FROM messages WHERE pic IS NOT NULL"}) {
             try (Cursor c = getReadableDatabase().rawQuery(sql, null)) {
                 while (c.moveToNext()) out.add(c.getString(0));
             }

@@ -118,6 +118,7 @@ final class HubList extends ListView {
     private final ArrayList<HubItem> shown = new ArrayList<>();
     private final HashSet<String> opened = new HashSet<>();
     private final LinkedHashSet<HubItem> picks = new LinkedHashSet<>();
+    private HashMap<HubItem, String> found = new HashMap<>();
     private final WeakHashMap<Bitmap, BitmapShader> shaders = new WeakHashMap<>();
     private final Matrix matrix = new Matrix();
     private final ScaleGestureDetector pinch;
@@ -163,7 +164,7 @@ final class HubList extends ListView {
                 post(() -> host.act(ACT_DELETE, e.all()));
             } else if (e.pile != null) {
                 opened.add(e.pileKey);
-                show(new ArrayList<>(shown), false);
+                show(new ArrayList<>(shown), false, found);
             } else {
                 host.open(e.item);
             }
@@ -267,6 +268,15 @@ final class HubList extends ListView {
      * list altogether (an account, a search) clears in.
      */
     void show(List<HubItem> items, boolean otherList) {
+        show(items, otherList, null);
+    }
+
+    /**
+     * @param lines for the entries found by a message inside them, that message's line, shown in
+     * place of the entry's newest; null when nothing is being searched for
+     */
+    void show(List<HubItem> items, boolean otherList, HashMap<HubItem, String> lines) {
+        found = lines == null ? new HashMap<>() : lines;
         closeOpen(false);
         shown.clear();
         shown.addAll(items);
@@ -362,7 +372,7 @@ final class HubList extends ListView {
         picks.clear();
         closeOpen(false);
         // Piles open out while picking, so that every entry can be picked by itself.
-        show(new ArrayList<>(shown), false);
+        show(new ArrayList<>(shown), false, found);
         host.picked();
     }
 
@@ -656,6 +666,8 @@ final class HubList extends ListView {
         private boolean unread;
         private boolean starred;
         private boolean muted;
+        /** Words typed in answer and not sent: the row says so in place of the last message. */
+        private boolean draft;
         /** The app's own first action for this notification, offered among the row's keys. */
         private Notification.Action quick;
         private int[] keys = {};
@@ -698,6 +710,7 @@ final class HubList extends ListView {
             quick = null;
             if (e.pile != null) {
                 person = false;
+                draft = false;
                 name = Accounts.label(c, item.pkg);
                 String first = TextUtils.isEmpty(item.title) ? item.text : item.title;
                 body = first == null ? "" : first.replace('\n', ' ');
@@ -706,10 +719,16 @@ final class HubList extends ListView {
             } else {
                 person = item.kind != HubItem.KIND_NOTIFICATION;
                 name = TextUtils.isEmpty(item.title) ? Accounts.label(c, item.pkg) : item.title;
-                body = item.text == null ? "" : item.text.replace('\n', ' ');
+                String line = found.get(item);
+                String kept = line == null ? store.draftFor(item) : "";
+                draft = !kept.isEmpty();
+                body = draft ? kept : line != null ? line : item.text == null ? "" : item.text;
+                body = body.replace('\n', ' ');
+                // A picture sent without a word still says what it is.
+                if (body.isEmpty() && item.pic != null) body = c.getString(R.string.hub_picture);
                 starred = item.important || store.prioritySender(item);
                 muted = store.isMuted(item);
-                StatusBarNotification sbn = store.liveFor(item);
+                StatusBarNotification sbn = store.lastFor(item);
                 if (sbn != null && sbn.getNotification().actions != null) {
                     for (Notification.Action a : sbn.getNotification().actions) {
                         if (a == null || a.actionIntent == null || TextUtils.isEmpty(a.title)) continue;
@@ -1090,6 +1109,13 @@ final class HubList extends ListView {
                 paint.setColor(look.accent);
                 c.drawCircle(left + Ui.uf(6), Ui.uf(71), Ui.uf(6), paint);
                 bodyLeft += Ui.uf(22);
+            } else if (draft) {
+                tp.setTextSize(Ui.uf(24));
+                tp.setTypeface(Ui.semibold);
+                tp.setColor(look.accent);
+                String label = getContext().getString(R.string.hub_draft);
+                c.drawText(label, left, Ui.uf(79), tp);
+                bodyLeft += tp.measureText(label) + Ui.uf(10);
             } else if (entry.pile == null && item.lastOut) {
                 // The last word was the user's own.
                 paint.setColor(look.textFaint);

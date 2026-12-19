@@ -56,6 +56,8 @@ public final class SearchEngine {
         public Intent intent;
         public AppInfo app;
         public HubItem hubItem;
+        /** The time of the message found in that entry, 0 when the entry itself matched. */
+        public long hubTime;
     }
 
     private static final Pattern NUMBER = Pattern.compile("^[+*#0-9][0-9 *#()\\-]{2,}$");
@@ -292,16 +294,19 @@ public final class SearchEngine {
 
         // --- hub --------------------------------------------------------------------------
         if (folded.length() >= 2) {
+            // Rows and every message kept: an entry found by a message shows that message's line.
+            ArrayList<HubItem> rows = new ArrayList<>(App.get().hub().items());
             int hub = 0;
-            for (HubItem it : new ArrayList<>(App.get().hub().items())) {
-                String hay = AppInfo.fold((it.title == null ? "" : it.title) + " " + (it.text == null ? "" : it.text));
-                if (!hay.contains(folded)) continue;
+            for (io.github.giannoccarol.mora10.hub.HubStore.Found f : App.get().hub().searchNow(folded, rows)) {
+                HubItem it = f.item;
+                if (it.later > 0) continue;
                 Result r = new Result();
                 r.type = HUB;
                 r.title = TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title;
-                r.subtitle = it.text;
+                r.subtitle = f.line == null ? it.text : f.line;
                 r.icon = Accounts.icon(c, it.pkg);
                 r.hubItem = it;
+                r.hubTime = f.time;
                 out.add(r);
                 if (++hub >= 3) break;
             }

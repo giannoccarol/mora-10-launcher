@@ -38,6 +38,10 @@ public final class Prefs {
     public static final String HUB_START = "hub_start";
     /** true (default): an app's plain notifications of one day are gathered in one row. */
     public static final String HUB_STACKS = "hub_stacks";
+    /** true (default): the pictures that messages and notifications carry are kept with them. */
+    public static final String HUB_PICTURES = "hub_pictures";
+    /** The user's ready answers, one a line; absent until they are changed. */
+    public static final String HUB_QUICK_REPLIES = "hub_quick_replies";
     public static final String SHOW_BADGES = "show_badges";
     public static final String WALL_DIM = "wallpaper_dim";
     public static final String HIDDEN_APPS = "hidden_apps";

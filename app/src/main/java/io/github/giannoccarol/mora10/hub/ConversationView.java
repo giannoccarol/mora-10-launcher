@@ -6,30 +6,27 @@ package io.github.giannoccarol.mora10.hub;
 
 import android.app.Notification;
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Bitmap;
+import android.graphics.Outline;
 import android.service.notification.StatusBarNotification;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
-import android.util.TypedValue;
+import android.text.util.Linkify;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
-import android.widget.BaseAdapter;
-import android.widget.EditText;
+import android.view.ViewOutlineProvider;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.KeyButton;
-import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
@@ -38,13 +35,13 @@ import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * One Hub entry opened: the conversation so far (or the full notification), the notification's
- * own actions, and a field to answer without leaving the Hub.
+ * One Hub entry opened. A conversation shows as bubbles ({@link Bubbles}); a letter or a plain
+ * notification as a page with its subject, its picture and all of its words. Under it are the
+ * notification's own actions and, when the entry can be answered, the {@link ReplyBar}.
  */
-public final class ConversationView extends LinearLayout {
+public final class ConversationView extends LinearLayout implements Bubbles.Host, ReplyBar.Host {
     public interface Host {
         void closeConversation();
 
@@ -52,24 +49,39 @@ public final class ConversationView extends LinearLayout {
         void onConversationMoved(float away);
 
         void openInApp(HubItem item);
+
+        /** The key with the three dots: what can be done with the entry. */
+        void conversationMenu(HubItem item);
+
+        /** A message held: what can be done with its words. */
+        void bubbleMenu(HubItem item, HubItem.Msg m);
     }
 
     private final HubStore store;
     private final Host host;
     private final Look look;
-    private final TextView avatar;
+    private final FaceView face;
     private final TextView title;
     private final TextView subtitle;
     private final ListView list;
+    private final Bubbles adapter;
+    private final ScrollView letter;
+    private final TextView letterSubject;
+    private final TextView letterMeta;
+    private final ImageView letterPicture;
+    private final TextView letterBody;
     private final LinearLayout actions;
     private final HorizontalScrollView actionScroll;
-    private final LinearLayout replyBar;
-    private final EditText input;
+    private final ReplyBar replyBar;
     private final TextView noReply;
-    private final Bubbles adapter = new Bubbles();
     private final SwipeAway swipe;
-    private boolean overActions;
+    private final Runnable pictureArrived = this::showLetterPicture;
+    private boolean below;
     private HubItem item;
+    /** Messages that came in after this are marked as new; fixed when the entry is opened. */
+    private long newAfter;
+    /** The time of a message to bring into view once, for an entry opened from a search. */
+    private long at;
 
     public ConversationView(Context c, Host host, Look look) {
         super(c);
@@ -100,7 +112,7 @@ public final class ConversationView extends LinearLayout {
             }
         }).feel(this);
 
-        // Header: back, who it is, open in the app.
+        // Header: back, who it is, what can be done, open in the app.
         LinearLayout header = new LinearLayout(c);
         header.setOrientation(HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -109,11 +121,10 @@ public final class ConversationView extends LinearLayout {
         back.setContentDescription(c.getString(R.string.back));
         back.setOnClickListener(v -> host.closeConversation());
         header.addView(back, new LayoutParams(Ui.u(60), Ui.u(60)));
-        avatar = Ui.line(c, 26, 0xFFFFFFFF, Ui.semibold);
-        avatar.setGravity(Gravity.CENTER);
+        face = new FaceView(c, look);
         LayoutParams avlp = new LayoutParams(Ui.u(56), Ui.u(56));
         avlp.setMargins(Ui.u(14), 0, Ui.u(14), 0);
-        header.addView(avatar, avlp);
+        header.addView(face, avlp);
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(VERTICAL);
         title = Ui.line(c, 29, look.text, Ui.semibold);
@@ -121,25 +132,69 @@ public final class ConversationView extends LinearLayout {
         names.addView(title);
         names.addView(subtitle);
         header.addView(names, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        KeyButton more = new KeyButton(c, look, Glyph.MORE).round().bare();
+        more.setContentDescription(c.getString(R.string.more));
+        more.setOnClickListener(v -> host.conversationMenu(item));
+        header.addView(more, new LayoutParams(Ui.u(60), Ui.u(60)));
         KeyButton open = new KeyButton(c, look, Glyph.OPEN).round().glyphSize(28);
         open.setContentDescription(c.getString(R.string.open_in_app));
         open.setOnClickListener(v -> host.openInApp(item));
-        header.addView(open, new LayoutParams(Ui.u(60), Ui.u(60)));
+        LayoutParams olp = new LayoutParams(Ui.u(60), Ui.u(60));
+        olp.leftMargin = Ui.u(4);
+        header.addView(open, olp);
         addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
 
         list = new ListView(c);
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
         list.setStackFromBottom(true);
-        list.setTranscriptMode(ListView.TRANSCRIPT_MODE_ALWAYS_SCROLL);
+        list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
         list.setCacheColorHint(0);
         list.setVerticalScrollBarEnabled(false);
         list.setOverScrollMode(OVER_SCROLL_NEVER);
+        adapter = new Bubbles(look, list, this);
         list.setAdapter(adapter);
         list.setFocusable(false);
         list.setPadding(0, Ui.u(8), 0, Ui.u(8));
         list.setClipToPadding(false);
         addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // A letter or a notification: its subject, where and when it arrived, its picture, its words.
+        letter = new ScrollView(c);
+        letter.setVerticalScrollBarEnabled(false);
+        letter.setOverScrollMode(OVER_SCROLL_NEVER);
+        letter.setFillViewport(true);
+        LinearLayout page = new LinearLayout(c);
+        page.setOrientation(VERTICAL);
+        Ui.pad(page, 30, 10, 30, 20);
+        letterSubject = Ui.label(c, 32, look.text, Ui.semibold);
+        letterSubject.setLineSpacing(Ui.uf(2), 1f);
+        page.addView(letterSubject, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        letterMeta = Ui.label(c, 21, look.textFaint, Ui.regular);
+        Ui.pad(letterMeta, 0, 6, 0, 16);
+        page.addView(letterMeta, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        letterPicture = new ImageView(c);
+        letterPicture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        letterPicture.setClipToOutline(true);
+        letterPicture.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Ui.uf(22));
+            }
+        });
+        letterPicture.setOnClickListener(v -> host.openInApp(item));
+        LayoutParams lplp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(300));
+        lplp.bottomMargin = Ui.u(18);
+        page.addView(letterPicture, lplp);
+        letterBody = Ui.label(c, 27, look.text, Ui.regular);
+        letterBody.setLineSpacing(Ui.uf(6), 1f);
+        letterBody.setAutoLinkMask(Linkify.WEB_URLS | Linkify.EMAIL_ADDRESSES | Linkify.PHONE_NUMBERS);
+        letterBody.setLinkTextColor(look.accent);
+        letterBody.setTextIsSelectable(true);
+        page.addView(letterBody, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        letter.addView(page, new ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        letter.setVisibility(GONE);
+        addView(letter, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         actions = new LinearLayout(c);
         actions.setOrientation(HORIZONTAL);
@@ -150,49 +205,7 @@ public final class ConversationView extends LinearLayout {
         actionScroll.addView(actions);
         addView(actionScroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Reply: a long soft field and a round key to send.
-        replyBar = new LinearLayout(c);
-        replyBar.setOrientation(HORIZONTAL);
-        replyBar.setGravity(Gravity.BOTTOM);
-        Ui.pad(replyBar, 14, 6, 14, 14);
-        input = new EditText(c);
-        input.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(27));
-        input.setTypeface(Ui.regular);
-        input.setTextColor(look.text);
-        input.setHintTextColor(look.textFaint);
-        input.setHint(R.string.hub_reply_hint);
-        GradientDrawable field = look.keycap(look.key, 32);
-        input.setBackground(field);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
-        input.setMaxLines(3);
-        input.setMinHeight(Ui.u(64));
-        input.setGravity(Gravity.CENTER_VERTICAL);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        Ui.pad(input, 26, 12, 26, 12);
-        input.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEND) {
-                send();
-                return true;
-            }
-            return false;
-        });
-        input.setOnKeyListener((v, keyCode, event) -> {
-            // Enter sends, as in BB10 chats; Shift+Enter or Alt+Enter makes a new line.
-            if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
-                    && !event.isShiftPressed() && !event.isAltPressed()) {
-                if (event.getAction() == KeyEvent.ACTION_UP) send();
-                return true;
-            }
-            return false;
-        });
-        replyBar.addView(input, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        KeyButton send = new KeyButton(c, look, Glyph.SEND_SOLID).round().primary().glyphSize(28);
-        send.setContentDescription(c.getString(R.string.send));
-        send.setOnClickListener(v -> send());
-        LayoutParams sendLp = new LayoutParams(Ui.u(64), Ui.u(64));
-        sendLp.leftMargin = Ui.u(10);
-        replyBar.addView(send, sendLp);
+        replyBar = new ReplyBar(c, look, store, this);
         addView(replyBar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         noReply = Ui.label(c, 22, look.textDim, Ui.regular);
@@ -207,38 +220,62 @@ public final class ConversationView extends LinearLayout {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        store.pictures().addListener(pictureArrived);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        store.pictures().removeListener(pictureArrived);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            // The row of action buttons scrolls sideways itself.
-            overActions = actionScroll.getVisibility() == VISIBLE && e.getY() >= actionScroll.getTop()
-                    && e.getY() <= actionScroll.getBottom();
+            // The rows of keys under the messages scroll sideways themselves.
+            below = e.getY() >= (actionScroll.getVisibility() == VISIBLE ? actionScroll.getTop()
+                    : replyBar.getVisibility() == VISIBLE ? replyBar.getTop() : getHeight());
         }
-        return !overActions && swipe.intercept(e);
+        return !below && swipe.intercept(e);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (!overActions && swipe.touch(e)) return true;
+        if (!below && swipe.touch(e)) return true;
         return super.onTouchEvent(e);
     }
 
     public boolean typing() {
-        return input.hasFocus();
+        return replyBar.typing();
     }
 
-    public void show(HubItem it, boolean focusReply) {
+    /** The conversation is being left: what was typed and not sent is kept. */
+    public void leaving() {
+        replyBar.keepDraft();
+    }
+
+    /**
+     * Opens an entry.
+     *
+     * @param time the time of a message to bring into view (an entry found by a search), or 0
+     */
+    public void show(HubItem it, boolean focusReply, long time) {
         item = it;
+        newAfter = it.unread ? it.seen : 0;
+        at = time;
         String name = TextUtils.isEmpty(it.title) ? Accounts.label(getContext(), it.pkg) : it.title;
         title.setText(name);
-        subtitle.setText(Accounts.label(getContext(), it.pkg));
-        avatar.setText(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.getDefault()));
-        avatar.setBackground(look.keycap(look.avatar(it.conv != null ? it.conv : name), 28));
-        input.setText("");
+        String app = Accounts.label(getContext(), it.pkg);
+        subtitle.setText(it.sub != null && it.conv != null ? app + " · " + it.sub : app);
+        face.set(it.kind == HubItem.KIND_NOTIFICATION ? null : it.face, it.conv != null ? it.conv : name, name);
         reload();
-        if (replyBar.getVisibility() == VISIBLE) {
-            if (focusReply || !isInTouchMode()) input.requestFocus();
-        } else if (actions.getChildCount() > 0 && !isInTouchMode()) {
-            actions.getChildAt(0).requestFocus();
+        if (replyBar.canReply()) {
+            if (focusReply || !isInTouchMode()) replyBar.focus();
+        } else if (!isInTouchMode()) {
+            if (actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
+            else replyBar.focusFirstChip();
         }
     }
 
@@ -254,17 +291,25 @@ public final class ConversationView extends LinearLayout {
         if (visibility != VISIBLE) host.onConversationMoved(1f);
     }
 
-    /** Re-reads the conversation after the Hub changed. */
+    /** Re-reads the entry after the Hub changed. */
     public void reload() {
         if (item == null) return;
         final HubItem it = item;
         if (it.conv != null) {
+            letter.setVisibility(GONE);
+            list.setVisibility(VISIBLE);
             store.loadMessages(it.conv, messages -> {
                 if (item != it) return;
-                adapter.set(messages.isEmpty() ? single(it) : messages);
+                adapter.set(it, messages.isEmpty() ? single(it) : messages, newAfter, at);
+                at = 0;
+                HubItem.Msg in = adapter.newestIncoming();
+                bindReply(in == null ? null : in.text);
             });
         } else {
-            adapter.set(single(it));
+            list.setVisibility(GONE);
+            letter.setVisibility(VISIBLE);
+            bindLetter(it);
+            bindReply(it.text);
         }
         bindActions();
     }
@@ -275,16 +320,62 @@ public final class ConversationView extends LinearLayout {
         m.sender = it.title;
         m.text = it.text;
         m.time = it.time;
+        m.pic = it.pic;
         one.add(m);
         return one;
+    }
+
+    private void bindLetter(HubItem it) {
+        Context c = getContext();
+        String text = it.text == null ? "" : it.text;
+        String subject = null;
+        // A letter's notification opens with its subject on a line of its own.
+        int br = text.indexOf('\n');
+        if (it.kind == HubItem.KIND_EMAIL && br > 0 && br < 160) {
+            subject = text.substring(0, br).trim();
+            text = text.substring(br + 1).trim();
+        }
+        letterSubject.setVisibility(subject == null ? GONE : VISIBLE);
+        letterSubject.setText(subject);
+        String when = DateUtils.formatDateTime(c, it.time, DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_DATE
+                | DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL);
+        letterMeta.setText(it.sub == null ? when : it.sub + " · " + when);
+        letterBody.setText(text);
+        showLetterPicture();
+    }
+
+    private void showLetterPicture() {
+        if (item == null || item.conv != null || item.pic == null) {
+            letterPicture.setVisibility(GONE);
+            return;
+        }
+        Bitmap b = store.pictures().get(item.pic);
+        letterPicture.setVisibility(VISIBLE);
+        letterPicture.setImageBitmap(b);
+        letterPicture.setBackgroundColor(b == null ? look.surface : 0);
+        if (b != null && getWidth() > 0) {
+            int w = getWidth() - Ui.u(60);
+            int h = Math.min(Ui.u(420), Math.round(w * b.getHeight() / (float) b.getWidth()));
+            if (letterPicture.getLayoutParams().height != h) {
+                letterPicture.getLayoutParams().height = h;
+                letterPicture.requestLayout();
+            }
+        }
+    }
+
+    private void bindReply(String newest) {
+        boolean can = store.replyFor(item) != null;
+        replyBar.show(item, can, newest);
+        boolean chat = item.kind == HubItem.KIND_MESSAGE || item.kind == HubItem.KIND_EMAIL
+                || item.kind == HubItem.KIND_SOCIAL;
+        noReply.setVisibility(!can && chat ? VISIBLE : GONE);
     }
 
     private void bindActions() {
         boolean focusedAction = actions.hasFocus();
         actions.removeAllViews();
         final Context c = getContext();
-        StatusBarNotification sbn = store.liveFor(item);
-        Notification.Action reply = store.replyFor(item);
+        StatusBarNotification sbn = store.lastFor(item);
         if (sbn != null && sbn.getNotification().actions != null) {
             for (final Notification.Action a : sbn.getNotification().actions) {
                 if (a == null || a.actionIntent == null || a.title == null) continue;
@@ -302,145 +393,28 @@ public final class ConversationView extends LinearLayout {
             }
         }
         actionScroll.setVisibility(actions.getChildCount() > 0 ? VISIBLE : GONE);
-        replyBar.setVisibility(reply != null ? VISIBLE : GONE);
-        boolean chat = item.kind == HubItem.KIND_MESSAGE || item.kind == HubItem.KIND_EMAIL
-                || item.kind == HubItem.KIND_SOCIAL;
-        noReply.setVisibility(reply == null && chat ? VISIBLE : GONE);
         if (focusedAction && actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
     }
 
-    private void send() {
-        String text = input.getText().toString().trim();
-        if (text.isEmpty() || item == null) return;
-        if (store.reply(item, text)) {
-            Haptics.done(input);
-            input.setText("");
-            reload();
-        } else {
-            Haptics.refuse(input);
-            Toast.makeText(getContext(), R.string.hub_reply_failed, Toast.LENGTH_SHORT).show();
-        }
+    @Override
+    public void sent() {
+        reload();
     }
 
-    /**
-     * Messages as bubbles. A run of messages from the same side sits close together; the name is
-     * shown once above a run when it is not the same person as the chat's title, the time once
-     * below it.
-     */
-    private final class Bubbles extends BaseAdapter {
-        private List<HubItem.Msg> msgs = new ArrayList<>();
-        private HubItem shownFor;
+    @Override
+    public void bubbleMenu(HubItem.Msg m) {
+        if (item != null) host.bubbleMenu(item, m);
+    }
 
-        void set(List<HubItem.Msg> list) {
-            // One more message in the conversation that is open: its bubble swells into place.
-            final boolean grew = item == shownFor && list.size() == msgs.size() + 1 && !msgs.isEmpty();
-            shownFor = item;
-            msgs = list;
-            notifyDataSetChanged();
-            final ListView lv = ConversationView.this.list;
-            lv.post(() -> {
-                lv.setSelection(Math.max(0, msgs.size() - 1));
-                if (!grew || !Motion.on()) return;
-                Motion.beforeDraw(lv, () -> {
-                    View row = lv.getChildAt(lv.getChildCount() - 1);
-                    if (row == null || msgs.isEmpty()) return;
-                    boolean out = msgs.get(msgs.size() - 1).outgoing;
-                    row.setPivotX(out ? row.getWidth() : 0);
-                    row.setPivotY(row.getHeight());
-                    row.setScaleX(0.6f);
-                    row.setScaleY(0.6f);
-                    row.setAlpha(0f);
-                    row.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.SETTLE)
-                            .setInterpolator(Motion.SPRING).start();
-                });
-            });
-        }
+    @Override
+    public void openPicture(HubItem.Msg m) {
+        if (item != null) host.openInApp(item);
+    }
 
-        @Override
-        public int getCount() {
-            return msgs.size();
-        }
-
-        @Override
-        public Object getItem(int position) {
-            return msgs.get(position);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public boolean isEnabled(int position) {
-            return false;
-        }
-
-        private boolean sameSide(HubItem.Msg a, HubItem.Msg b) {
-            return a.outgoing == b.outgoing && TextUtils.equals(a.sender, b.sender);
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            Context c = parent.getContext();
-            LinearLayout row = (LinearLayout) convertView;
-            TextView who;
-            TextView body;
-            TextView meta;
-            if (row == null) {
-                row = new LinearLayout(c);
-                row.setOrientation(VERTICAL);
-                who = Ui.line(c, 20, look.textDim, Ui.semibold);
-                Ui.pad(who, 14, 0, 14, 5);
-                body = Ui.label(c, 26, look.text, Ui.regular);
-                body.setLineSpacing(Ui.uf(3), 1f);
-                Ui.pad(body, 22, 13, 22, 14);
-                body.setMaxWidth(Math.round(Ui.screenW * 0.76f));
-                meta = Ui.line(c, 19, look.textFaint, Ui.regular);
-                Ui.pad(meta, 14, 5, 14, 0);
-                row.addView(who, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-                row.addView(body, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-                row.addView(meta, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-            } else {
-                who = (TextView) row.getChildAt(0);
-                body = (TextView) row.getChildAt(1);
-                meta = (TextView) row.getChildAt(2);
-            }
-            // A row taken up again starts as it stands, whatever it was doing when it left.
-            row.animate().cancel();
-            row.setScaleX(1f);
-            row.setScaleY(1f);
-            row.setAlpha(1f);
-            HubItem.Msg m = msgs.get(position);
-            boolean first = position == 0 || !sameSide(msgs.get(position - 1), m);
-            boolean lastOfRun = position == msgs.size() - 1 || !sameSide(msgs.get(position + 1), m);
-            row.setGravity(m.outgoing ? Gravity.END : Gravity.START);
-            row.setPadding(Ui.u(16), Ui.u(first ? 12 : 3), Ui.u(16), 0);
-
-            boolean named = first && !m.outgoing && !TextUtils.isEmpty(m.sender)
-                    && item != null && !TextUtils.equals(m.sender, item.title);
-            who.setVisibility(named ? VISIBLE : GONE);
-            who.setText(m.sender);
-
-            body.setText(m.text);
-            body.setTextColor(m.outgoing ? look.onAccent : look.text);
-            // Wide corners, with the one nearest the speaker tightened on the last bubble of a run.
-            float big = Ui.uf(26);
-            float small = Ui.uf(8);
-            GradientDrawable bubble = new GradientDrawable();
-            bubble.setColor(m.outgoing ? look.accentFill : look.surface);
-            float bl = !m.outgoing && lastOfRun ? small : big;
-            float br = m.outgoing && lastOfRun ? small : big;
-            bubble.setCornerRadii(new float[] {big, big, big, big, br, br, bl, bl});
-            if (!m.outgoing && !look.dark) bubble.setStroke(Math.max(1, Ui.u(1.5f)), look.line);
-            body.setBackground(bubble);
-
-            String when = m.time > 0 ? DateUtils.formatDateTime(c, m.time,
-                    DateUtils.FORMAT_SHOW_TIME | (DateUtils.isToday(m.time) ? 0 : DateUtils.FORMAT_SHOW_DATE
-                            | DateUtils.FORMAT_ABBREV_MONTH)) : "";
-            meta.setVisibility(lastOfRun && !when.isEmpty() ? VISIBLE : GONE);
-            meta.setText(when);
-            return row;
-        }
+    /** The words of the entry that a menu key pressed here is about: the newest message, or the letter. */
+    public HubItem.Msg newest() {
+        if (item == null) return null;
+        if (item.conv != null) return adapter.newest();
+        return single(item).get(0);
     }
 }

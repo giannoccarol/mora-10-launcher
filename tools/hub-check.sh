@@ -48,6 +48,7 @@ shape mail mail "--ei ago 40"
 shape chat group "--ei ago 30"
 shape chat call "--ei ago 20"
 shape chat picture "--ei ago 15"
+shape chat photo "--ei ago 12"
 shape chat plain "--ei ago 10"
 shape chat progress          # left out
 shape chat silent            # left out unless "silent notifications" is on

@@ -489,7 +489,7 @@ public final class SearchOverlay extends FrameLayout {
         }
         home.closeSearch();
         if (r.app != null) home.launchApp(r.app, null);
-        else if (r.hubItem != null) home.openHubItem(r.hubItem);
+        else if (r.hubItem != null) home.openHubItem(r.hubItem, r.hubTime);
         else if (r.intent != null) home.startSafely(r.intent, null);
     }
 

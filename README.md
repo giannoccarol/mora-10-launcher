@@ -95,18 +95,35 @@ fill the screen (a setting turns this off).
 </p>
 
 - **One list** for every message and notification, grouped by day. Entries stay after they leave
-  the status bar, with read and unread state.
-- **Accounts** narrow the list: all, unread, notifications, text messages, calls, and one account
-  for each messaging, mail or social app that has written to the Hub.
-- **Reply without leaving.** Opening an entry shows the conversation so far, the notification's
-  own actions and a field to answer. The app itself sends the reply, through the reply action it
-  attaches to its notifications.
+  the status bar, with read and unread state, the picture of who wrote and the pictures they sent.
+- **Accounts** narrow the list: all, priority, unread, flagged, later, notifications, text
+  messages, calls, and one account for each messaging, mail or social app that has written to the
+  Hub (one for each mailbox, when a mail app says which). Each app has rules of its own: how its
+  entries show, muted, priority, its place in the list.
+- **Sorting through it.** A row dragged to the left shows Later, Flag, Delete and the app's own
+  first action; dragged all the way it is deleted (or what the settings say), and a delete can be
+  undone. Rows can be picked and dealt with together. A pinch narrows the list to the unread, as
+  on BB10. Flagged entries are kept; an entry put off comes back unread at its time. Three or more
+  plain notifications of an app on one day share a row.
+- **Reply without leaving.** Opening an entry shows the conversation so far, with pictures, links
+  that can be touched and a key that copies a code when a message carries one; the notification's
+  own actions; and a field to answer, with the answers the app and Android suggest and your own
+  quick replies above it. What is typed and not sent is kept as a draft. The app itself sends the
+  reply, through the reply action it attaches to its notifications.
+- **People.** With contacts allowed, entries carry the contact's picture and favourites count as
+  priority senders. The name at the top of an entry opens the person's card: call, text, mail,
+  their conversations in every app. Compose starts from who: people who wrote lately, the
+  conversations apps publish, contacts.
+- **Agenda.** Pulling the list down at its top brings the day's and tomorrow's appointments and
+  the next alarm over it, as the calendar did on BB10.
+- **Search** looks through every message kept, and opens the entry at the one found.
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
   to stay on the home, keep going to open the Hub.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
   quickly; it is off the rest of the time.
-- **Nothing gets stuck.** The account list, an open conversation and the side menus are pushed
-  away with a swipe, as well as with Back.
+- **Nothing gets stuck.** The account list, an open conversation, the agenda and the side menus
+  are pushed away with a swipe, as well as with Back. With actions on rows, the Hub itself goes
+  away from the right edge or with Back; the gesture on rows can be turned off.
 
 ### Search
 
@@ -163,8 +180,8 @@ Everything can be reached with the D-pad focus; Enter (the trackpad click) opens
 | Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon |
 | Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
 | Active Frames | Enter: resume · Del: close |
-| Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · Del delete · Menu: actions |
-| Conversation | Enter: send · Shift+Enter: new line |
+| Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
+| Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
 
 Every letter can be bound to an app, a launcher action or a number to dial. The defaults: M Hub,
 S search, F frames, P phone, T text messages, C compose, A contacts, B browser, L calendar,
@@ -224,8 +241,15 @@ Not done or not verified yet:
   are untested.
 - **`Android.bp` has not been compiled in a ROM tree.** The Gradle build is the one that was run.
 - **The Hub is built from notifications.** It has no mailbox, SMS or call-log reader of its own:
-  it shows what apps post, and answering needs an app that offers a reply action. There is no
-  attachments view, no Priority Hub and no calendar peek.
+  it shows what apps post. Of a letter it has what the notification carries, not the mailbox, its
+  folders or its attachments. A conversation's history starts when the Hub is installed. A picture
+  shows only when the app hands it to the notification. Answering in place needs an app that
+  offers a reply action; otherwise "Open in app" goes to the right chat, when the app published
+  it as a shortcut.
+- **How the Hub gets on with real apps** (WhatsApp, Telegram, Gmail) was not seen: the emulator
+  has only test apps that post notifications of the same shapes. Settings → Hub → Diagnostics
+  says, app by app and without any message text, what the Hub understood.
+- **The pinch on the Hub's list** could not be tried on the emulator, which has one finger.
 - **Frames show screenshots, not live covers.** BB10 apps drew their own frame content; Android
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).

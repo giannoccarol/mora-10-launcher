@@ -5,7 +5,7 @@ permalink: /privacy
 
 # Mora 10 Launcher: privacy policy
 
-Last updated: 18 December 2026 · [Italiano](it/privacy)
+Last updated: 19 December 2026 · [Italiano](it/privacy)
 
 Mora 10 Launcher ("the launcher") is a home screen app for Android. It is made by Lorenzo
 Giannoccaro as an independent, non-commercial and open-source project; the source code is at
@@ -25,11 +25,20 @@ when you uninstall it.
 - **Notifications, only if you turn on notification access.** The Hub lists your messages and
   notifications in one place. It keeps a copy of each entry (app, sender, title, text and time) in
   the launcher's private database for the time you choose in the settings, 30 days unless you
-  change it. "Clear the Hub" in the settings deletes it at any time. When you answer from the Hub,
+  change it; entries you flag are kept until you delete them. With an entry it keeps, in the same
+  private storage, a small copy of the sender's picture and of the pictures the notification
+  carried (you can turn the pictures off), and what you typed in answer and did not send. "Clear
+  the Hub" in the settings deletes all of it at any time. When you answer from the Hub,
   the launcher hands your text to the app that posted the notification, through the reply button
   that app provides; that app sends it, under its own privacy policy.
 - **Contacts, only if you allow it.** To find people in search and to use them in actions such
-  as "call" or "text". Contacts are read while you search; the launcher does not keep a copy.
+  as "call" or "text", and in the Hub to show who wrote with their picture, to treat your
+  favourites as priority senders and to list their numbers and addresses on their card. Contacts
+  are read when needed; the launcher keeps no copy of them, except the small picture shown beside
+  an entry of the Hub, which is deleted with that entry.
+- **Calendar, only if you allow it.** To show your appointments of the next days when you pull
+  down the Hub's list. The calendar is read each time that agenda opens; nothing of it is kept.
+  The time of the next alarm is shown there too, which Android gives to any app.
 - **Phone, only if you allow it.** To start a call you asked for with a "call" action, when
   "Call directly" is on. Otherwise the dialler opens with the number filled in.
 - **Usage access, only if you grant it.** To show in Active Frames the apps you opened from
@@ -50,7 +59,7 @@ Nothing, through the launcher. Three things are worth knowing:
 
 ## Your choices
 
-You can turn off notification access, usage access, contacts and phone at any time in Android's
+You can turn off notification access, usage access, contacts, calendar and phone at any time in Android's
 settings, clear the Hub from the launcher's settings, or uninstall the launcher, which deletes
 everything it stored.
 

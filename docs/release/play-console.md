@@ -20,7 +20,7 @@ Contact: lorenzo.giannoccaro998@gmail.com.
 
 ## Permissions in the release build
 
-Checked with `aapt2 dump permissions` on 18 December 2026:
+Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.4.0):
 
 | Permission | Why | Play declaration |
 |---|---|---|
@@ -30,7 +30,8 @@ Checked with `aapt2 dump permissions` on 18 December 2026:
 | `REQUEST_DELETE_PACKAGES` | "Uninstall" in an icon's menu opens the system's uninstall dialog | none |
 | `SET_WALLPAPER` | "Use the Mora 10 wallpaper" | none |
 | `SET_ALARM` | The "alarm" and "timer" search actions | none |
-| `READ_CONTACTS` (runtime) | People in search and in "call"/"text" actions, asked when first used | none |
+| `READ_CONTACTS` (runtime) | People in search and in "call"/"text" actions, and in the Hub (pictures, favourites, the person's card); asked when first used | none |
+| `READ_CALENDAR` (runtime) | The agenda pulled down in the Hub; asked there, the first time | none |
 | `CALL_PHONE` (runtime) | "Call directly", off unless the user turns it on | none |
 | `PACKAGE_USAGE_STATS` (special access) | Optional: apps opened elsewhere in Active Frames | none |
 | Notification listener (special access) | The Hub | none |

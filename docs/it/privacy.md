@@ -5,7 +5,7 @@ permalink: /it/privacy
 
 # Mora 10 Launcher: informativa sulla privacy
 
-Ultimo aggiornamento: 18 dicembre 2026 · [English](../privacy)
+Ultimo aggiornamento: 19 dicembre 2026 · [English](../privacy)
 
 Mora 10 Launcher ("il launcher") è un'app per la schermata home di Android. La realizza Lorenzo
 Giannoccaro come progetto indipendente, non commerciale e open source; il codice è su
@@ -25,13 +25,22 @@ launcher, e viene cancellato quando lo disinstalli.
 - **Le notifiche, solo se attivi l'accesso alle notifiche.** L'Hub raccoglie messaggi e notifiche
   in un unico elenco. Conserva una copia di ogni voce (app, mittente, titolo, testo e ora) nel
   database privato del launcher per il periodo scelto nelle impostazioni, 30 giorni se non lo
-  cambi. "Svuota l'Hub" nelle impostazioni la cancella in qualsiasi momento. Quando rispondi
+  cambi; le voci che contrassegni restano finché non le elimini. Con una voce conserva, nella
+  stessa memoria privata, una piccola copia della foto del mittente e delle immagini portate
+  dalla notifica (le immagini si possono disattivare), e ciò che hai scritto in risposta senza
+  inviarlo. "Svuota l'Hub" nelle impostazioni cancella tutto in qualsiasi momento. Quando rispondi
   dall'Hub, il launcher passa il testo all'app che ha pubblicato la notifica, attraverso il
   pulsante di risposta che quell'app mette a disposizione; è quell'app a inviarlo, secondo la sua
   informativa.
 - **I contatti, solo se lo consenti.** Per trovare le persone nella ricerca e usarle in azioni
-  come "chiama" o "messaggio". I contatti vengono letti durante la ricerca; il launcher non ne
-  conserva una copia.
+  come "chiama" o "messaggio", e nell'Hub per mostrare chi ha scritto con la sua foto, trattare i
+  preferiti come mittenti prioritari ed elencare numeri e indirizzi nella loro scheda. I contatti
+  vengono letti quando servono; il launcher non ne conserva una copia, tranne la piccola foto
+  mostrata accanto a una voce dell'Hub, che viene eliminata insieme a quella voce.
+- **Il calendario, solo se lo consenti.** Per mostrare gli appuntamenti dei prossimi giorni
+  quando tiri giù la lista dell'Hub. Il calendario viene letto ogni volta che l'agenda si apre;
+  non ne viene conservato nulla. Lì compare anche l'ora della prossima sveglia, che Android dà a
+  qualsiasi app.
 - **Il telefono, solo se lo consenti.** Per avviare una chiamata che hai chiesto con un'azione
   "chiama", quando "Chiama direttamente" è attivo. Altrimenti si apre il tastierino con il numero.
 - **L'accesso ai dati di utilizzo, solo se lo concedi.** Per mostrare negli Active Frames le app
@@ -53,7 +62,7 @@ Nulla, attraverso il launcher. Tre cose da sapere:
 ## Le tue scelte
 
 Puoi disattivare in qualsiasi momento, dalle impostazioni di Android, l'accesso alle notifiche,
-l'accesso ai dati di utilizzo, i contatti e il telefono, svuotare l'Hub dalle impostazioni del
+l'accesso ai dati di utilizzo, i contatti, il calendario e il telefono, svuotare l'Hub dalle impostazioni del
 launcher, o disinstallarlo, il che cancella tutto ciò che ha salvato.
 
 ## Minori

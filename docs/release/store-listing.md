@@ -44,8 +44,11 @@ ACTIVE FRAMES
 
 HUB
 • Every message and notification in one list, grouped by day, kept after it leaves the status bar
-• Accounts for unread, notifications, text messages, calls and each messaging or mail app
+• Accounts for priority, unread, notifications, text messages, calls and each messaging or mail app
+• Sort it quickly: drag a row for Later, Flag and Delete, pick several, pinch to see the unread
 • Reply from the Hub: your messaging app sends the reply, just as it does from the notification
+• Pictures, links, codes to copy with one touch, quick replies and drafts
+• Pull the list down for today's agenda
 • Peek: drag from the left edge to glance at unread counts without leaving the home screen
 
 A SEARCH THAT ACTS
@@ -64,7 +67,8 @@ PRIVATE BY DESIGN
 PERMISSIONS
 • Notification access, for the Hub and the unread counts. You turn it on
 • Usage access (optional), to show in Active Frames the apps you opened from elsewhere
-• Contacts and phone (optional), for people in search and "call" actions
+• Contacts and phone (optional), for people in search, in the Hub and "call" actions
+• Calendar (optional), for the agenda in the Hub
 
 Mora 10 Launcher is an independent, non-commercial project. It is not affiliated with, endorsed by or connected to BlackBerry Limited. BlackBerry and BlackBerry 10 are trademarks of BlackBerry Limited.
 ```
@@ -93,8 +97,11 @@ ACTIVE FRAMES
 
 HUB
 • Tutti i messaggi e le notifiche in un unico elenco, divisi per giorno, anche dopo che spariscono dalla barra di stato
-• Account per non letti, notifiche, SMS, chiamate e ogni app di messaggi o di posta
+• Account per priorità, non letti, notifiche, SMS, chiamate e ogni app di messaggi o di posta
+• Smista in fretta: trascina una riga per Più tardi, Contrassegna ed Elimina, selezionane più d'una, pizzica per vedere i non letti
 • Rispondi dall'Hub: la risposta la invia la tua app di messaggi, come dalla notifica
+• Immagini, link, codici da copiare con un tocco, risposte rapide e bozze
+• Tira giù la lista per l'agenda di oggi
 • Sbircia: trascina dal bordo sinistro per vedere i non letti senza lasciare la home
 
 UNA RICERCA CHE AGISCE
@@ -113,7 +120,8 @@ PRIVATO PER COSTRUZIONE
 PERMESSI
 • Accesso alle notifiche, per l'Hub e i non letti. Lo attivi tu
 • Accesso ai dati di utilizzo (facoltativo), per mostrare negli Active Frames le app aperte altrove
-• Contatti e telefono (facoltativi), per le persone nella ricerca e le azioni "chiama"
+• Contatti e telefono (facoltativi), per le persone nella ricerca, nell'Hub e le azioni "chiama"
+• Calendario (facoltativo), per l'agenda nell'Hub
 
 Mora 10 Launcher è un progetto indipendente e non commerciale. Non è affiliato, approvato o collegato a BlackBerry Limited. BlackBerry e BlackBerry 10 sono marchi di BlackBerry Limited.
 ```

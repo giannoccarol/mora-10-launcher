@@ -779,6 +779,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
     };
 
+    /** The card of a contact found by the home's search. */
+    public void showPerson(String name, People.Person p) {
+        PersonCard.show(home, cardHost, name, p, null);
+    }
+
     @Override
     public void personCard(HubItem it) {
         if (it != null && it.kind != HubItem.KIND_NOTIFICATION) PersonCard.show(home, cardHost, it);

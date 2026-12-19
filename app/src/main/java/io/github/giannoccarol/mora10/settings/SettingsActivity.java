@@ -746,6 +746,26 @@ public final class SettingsActivity extends Activity {
         toggle(R.string.set_search_hidden, R.string.set_search_hidden_sum, Prefs.SEARCH_HIDDEN, true);
 
         header(R.string.set_grp_search);
+        final int engine = Math.max(0, Math.min(io.github.giannoccarol.mora10.search.Keywords.engines().length - 1,
+                Prefs.get(c).getInt(Prefs.SEARCH_ENGINE, 0)));
+        final String[] engines = io.github.giannoccarol.mora10.search.Keywords.engines();
+        row(getString(R.string.set_search_engine), null,
+                engine == 0 ? getString(R.string.set_search_engine_own) : engines[engine], () -> {
+                    Sheet s = new Sheet(c, getString(R.string.set_search_engine));
+                    for (int i = 0; i < engines.length; i++) {
+                        final int value = i;
+                        s.choice(Glyph.GLOBE, null, i == 0 ? getString(R.string.set_search_engine_own) : engines[i], null,
+                                i == engine, () -> {
+                                    Prefs.put(c, Prefs.SEARCH_ENGINE, value);
+                                    build();
+                                });
+                    }
+                    s.show();
+                });
+        row(getString(R.string.set_search_keywords), getString(R.string.set_search_keywords_sum), null,
+                () -> io.github.giannoccarol.mora10.search.Keywords.edit(this, this::build));
+        toggle(R.string.set_search_shortcuts, 0, Prefs.SEARCH_SHORTCUTS, true);
+        toggle(R.string.set_search_events, 0, Prefs.SEARCH_EVENTS, true);
         toggle(R.string.set_search_history, R.string.set_search_history_sum, Prefs.SEARCH_HISTORY, true);
         row(getString(R.string.set_search_clear), getString(R.string.set_search_clear_sum), null,
                 () -> Sheet.confirm(c, getString(R.string.set_search_clear), getString(R.string.set_search_clear_confirm),

@@ -64,6 +64,21 @@ public final class Checks {
         same("when \"" + text + "\"", got, want);
     }
 
+    private static void moment(String text, String want) {
+        TimeZone rome = TimeZone.getTimeZone("Europe/Rome");
+        Calendar now = Calendar.getInstance(rome, Locale.ROOT);
+        now.set(2026, Calendar.DECEMBER, 19, 10, 30, 0);
+        When.Moment m = When.moment(text, now.getTimeInMillis(), rome);
+        String got = null;
+        if (m != null) {
+            Calendar d = Calendar.getInstance(rome, Locale.ROOT);
+            d.setTimeInMillis(m.at);
+            got = "[" + m.title + "] " + d.get(Calendar.YEAR) + "-" + (d.get(Calendar.MONTH) + 1) + "-"
+                    + d.get(Calendar.DAY_OF_MONTH) + (m.timed ? " " + d.get(Calendar.HOUR_OF_DAY) + ":" + d.get(Calendar.MINUTE) : "");
+        }
+        same("moment \"" + text + "\"", got, want);
+    }
+
     public static void main(String[] args) {
         sum("2+2", '.', "4");
         sum("2 + 3 * 4", '.', "14");
@@ -141,6 +156,19 @@ public final class Checks {
         when("days until", null);
         when("anna", null);
         when("to do list", null);
+
+        moment("dinner tomorrow 20:00", "[dinner] 2026-12-20 20:0");
+        moment("cena domani alle 20:00", "[cena] 2026-12-20 20:0");
+        moment("dentist 25/12 9:30", "[dentist] 2026-12-25 9:30");
+        moment("call mum friday", "[call mum] 2026-12-25");
+        moment("riunione luned\u00ec 15:00", "[riunione] 2026-12-21 15:0");
+        moment("buy milk", "[buy milk] 2026-12-19");
+        moment("gym 18:00", "[gym] 2026-12-19 18:0");
+        moment("gym 9:00", "[gym] 2026-12-20 9:0");
+        moment("lunch 1pm", "[lunch] 2026-12-19 13:0");
+        moment("lunch at 1 pm", "[lunch] 2026-12-19 13:0");
+        moment("visita il 3 marzo 10:15", "[visita] 2027-3-3 10:15");
+        moment("saturday", "[saturday] 2026-12-19");
 
         System.out.println(failed == 0 ? "search-check: OK (" + tried + " cases)"
                 : "search-check: " + failed + " of " + tried + " FAILED");

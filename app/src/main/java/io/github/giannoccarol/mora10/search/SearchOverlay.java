@@ -584,6 +584,10 @@ public final class SearchOverlay extends FrameLayout {
                 return c.getString(R.string.sec_help);
             case SearchEngine.RECENT:
                 return c.getString(R.string.sec_recent);
+            case SearchEngine.EVENT:
+                return c.getString(R.string.sec_calendar);
+            case SearchEngine.COMMAND:
+                return c.getString(R.string.sec_commands);
             default:
                 return c.getString(R.string.sec_web);
         }

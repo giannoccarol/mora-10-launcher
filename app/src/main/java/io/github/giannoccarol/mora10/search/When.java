@@ -241,6 +241,96 @@ public final class When {
         }
     }
 
+    /** A thing to do with its day and, when one was given, its hour: "dinner tomorrow 20:00". */
+    public static final class Moment {
+        public String title;
+        public long at;
+        /** False when no hour was given: the thing is for the whole day. */
+        public boolean timed;
+    }
+
+    private static final String[][] WEEKDAYS = {{"sunday", "domenica"}, {"monday", "lunedi"}, {"tuesday", "martedi"},
+            {"wednesday", "mercoledi"}, {"thursday", "giovedi"}, {"friday", "venerdi"}, {"saturday", "sabato"}};
+
+    /**
+     * Takes the day and the hour off the end of what was typed and leaves the rest as the title:
+     * "dinner tomorrow 20:00", "dentist 25/12 9:30", "call mum friday", "lunch 1pm". With no day it
+     * is today, or tomorrow when the hour has passed; with no hour it is for the whole day.
+     */
+    public static Moment moment(String text, long now, TimeZone tz) {
+        if (text == null || text.trim().isEmpty()) return null;
+        String[] w = text.trim().split("\\s+");
+        int end = w.length;
+        int hour = -1;
+        int minute = 0;
+        String last = fold(w[end - 1]);
+        Matcher m = Pattern.compile("^(\\d{1,2})[:.](\\d{2})$").matcher(last);
+        Matcher ap = Pattern.compile("^(\\d{1,2})(?:[:.](\\d{2}))?(am|pm)$").matcher(last);
+        if (m.matches()) {
+            hour = Integer.parseInt(m.group(1));
+            minute = Integer.parseInt(m.group(2));
+            end--;
+        } else if (ap.matches()) {
+            hour = Integer.parseInt(ap.group(1)) % 12 + (ap.group(3).equals("pm") ? 12 : 0);
+            minute = ap.group(2) == null ? 0 : Integer.parseInt(ap.group(2));
+            end--;
+        } else if ((last.equals("am") || last.equals("pm")) && end >= 2 && fold(w[end - 2]).matches("\\d{1,2}")) {
+            hour = Integer.parseInt(fold(w[end - 2])) % 12 + (last.equals("pm") ? 12 : 0);
+            end -= 2;
+        }
+        if (hour > 23 || minute > 59) return null;
+        if (hour >= 0 && end > 1) {
+            String before = fold(w[end - 1]);
+            if (before.equals("at") || before.equals("alle") || before.equals("ore") || before.equals("@")) end--;
+        }
+        Long day = null;
+        for (int n = 2; n >= 1 && day == null; n--) {
+            if (end - n < 1) continue;
+            StringBuilder b = new StringBuilder();
+            for (int i = end - n; i < end; i++) b.append(i > end - n ? " " : "").append(fold(w[i]));
+            Long d = date(b.toString(), now, tz, 1);
+            if (d == null && n == 1) d = weekday(b.toString(), now, tz);
+            if (d != null) {
+                day = d;
+                end -= n;
+            }
+        }
+        if (day != null && end > 1) {
+            String before = fold(w[end - 1]);
+            if (before.equals("on") || before.equals("il") || before.equals("the") || before.equals("per")) end--;
+        }
+        if (end < 1) return null;
+        StringBuilder title = new StringBuilder();
+        for (int i = 0; i < end; i++) title.append(i > 0 ? " " : "").append(w[i]);
+        Calendar c = calendar(day != null ? day : noon(now, tz), tz);
+        Moment out = new Moment();
+        out.title = title.toString();
+        out.timed = hour >= 0;
+        if (hour >= 0) {
+            c.set(Calendar.HOUR_OF_DAY, hour);
+            c.set(Calendar.MINUTE, minute);
+            c.set(Calendar.SECOND, 0);
+            // An hour that has passed, with no day named, is tomorrow's.
+            if (day == null && c.getTimeInMillis() < now) c.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        out.at = c.getTimeInMillis();
+        return out;
+    }
+
+    /** The next day of that name after today, at noon; null when it is not the name of a day. */
+    private static Long weekday(String name, long now, TimeZone tz) {
+        for (int i = 0; i < WEEKDAYS.length; i++) {
+            for (String n : WEEKDAYS[i]) {
+                if (!n.equals(name)) continue;
+                Calendar c = calendar(noon(now, tz), tz);
+                int ahead = (i + 1 - c.get(Calendar.DAY_OF_WEEK) + 7) % 7;
+                c.add(Calendar.DAY_OF_YEAR, ahead == 0 ? 7 : ahead);
+                return c.getTimeInMillis();
+            }
+        }
+        return null;
+    }
+
     private static int year(String s) {
         int y = Integer.parseInt(s);
         return s.length() <= 2 ? 2000 + y : y;

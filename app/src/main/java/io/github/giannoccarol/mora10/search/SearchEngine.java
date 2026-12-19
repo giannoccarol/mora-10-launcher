@@ -43,6 +43,10 @@ public final class SearchEngine {
     public static final int HELP = 8;
     /** Something searched for before, offered when nothing is typed yet. */
     public static final int RECENT = 9;
+    /** An appointment in the calendar. */
+    public static final int EVENT = 10;
+    /** Something the phone or the launcher does at a word: the torch, a panel, a page of the settings. */
+    public static final int COMMAND = 11;
     /** Every kind: the scope of a search that was not narrowed. */
     public static final int ALL = -1;
 
@@ -116,7 +120,8 @@ public final class SearchEngine {
         Uri uri;
     }
 
-    private static final Source[] SOURCES = {new AnswerSource(), new ActionSource(), new AppSource(), new ContactSource(), new HubSource(),
+    private static final Source[] SOURCES = {new AnswerSource(), new ActionSource(), new AppSource(),
+            new ShortcutSource(), new ContactSource(), new HubSource(), new EventSource(), new CommandSource(),
             new SettingSource(), new WebSource()};
 
     public static boolean contactsAllowed(Context c) {

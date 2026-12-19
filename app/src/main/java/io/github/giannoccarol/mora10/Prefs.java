@@ -61,6 +61,13 @@ public final class Prefs {
     public static final String SEARCH_HIDDEN = "search_hidden";
     /** true (default): the search remembers what is chosen, to put it first the next time. */
     public static final String SEARCH_HISTORY = "search_history";
+    /** true (default): the search looks among the shortcuts apps publish, and among the appointments. */
+    public static final String SEARCH_SHORTCUTS = "search_shortcuts";
+    public static final String SEARCH_EVENTS = "search_events";
+    /** Which web search the last line hands over to: 0 (default) the phone's own, then the ones of Web.ENGINES. */
+    public static final String SEARCH_ENGINE = "search_engine";
+    /** The user's own keywords: one a line, the word, a space, an address with %s where the words go. */
+    public static final String SEARCH_KEYWORDS = "search_keywords";
     public static final int[] ICON_SIZES = {70, 85, 100, 115, 130, 150};
 
     private static SharedPreferences sp;

@@ -427,6 +427,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return hubOpen && !hub.conversationOpen() && !hub.drawerOpen();
     }
 
+    /** The card of a person (call, text, mail, their conversations), for a contact the search found. */
+    public void showPerson(String name, io.github.giannoccarol.mora10.hub.People.Person p) {
+        hub.showPerson(name, p);
+    }
+
     public boolean hubRowSwipeAt(float x, float y) {
         return hub.rowSwipeAt(root, x, y);
     }

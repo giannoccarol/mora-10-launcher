@@ -42,6 +42,16 @@ final class SettingSource extends Source {
             {R.string.set_home, "home launcher default predefinita", Settings.ACTION_HOME_SETTINGS},
             {R.string.set_notifications, "notification access hub notifiche accesso", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS},
             {R.string.set_wallpaper, "wallpaper background sfondo", Intent.ACTION_SET_WALLPAPER},
+            {R.string.set_dnd, "do not disturb dnd silence non disturbare silenzio", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"},
+            {R.string.set_default_apps, "default apps browser dialer app predefinite", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS},
+            {R.string.set_battery_saver, "battery saver risparmio energetico batteria", Settings.ACTION_BATTERY_SAVER_SETTINGS},
+            {R.string.set_night, "night light blue luce notturna", Settings.ACTION_NIGHT_DISPLAY_SETTINGS},
+            {R.string.set_privacy, "privacy permissions permessi", Settings.ACTION_PRIVACY_SETTINGS},
+            {R.string.set_input, "input method ime on-screen keyboard tastiera su schermo", Settings.ACTION_INPUT_METHOD_SETTINGS},
+            {R.string.set_cast, "cast screen mirror trasmetti schermo", Settings.ACTION_CAST_SETTINGS},
+            {R.string.set_print, "print printer stampa stampante", Settings.ACTION_PRINT_SETTINGS},
+            {R.string.set_usage, "usage access accesso dati utilizzo", Settings.ACTION_USAGE_ACCESS_SETTINGS},
+            {R.string.set_screensaver, "screen saver daydream salvaschermo", Settings.ACTION_DREAM_SETTINGS},
             {R.string.set_all, "settings options impostazioni opzioni", Settings.ACTION_SETTINGS},
     };
 

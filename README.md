@@ -299,7 +299,7 @@ Google Play the same day.
 
 Version 0.7.3 lets the home hide the status bar, asked for by one of them for phones with a
 small screen: [0.7.3](docs/release/release-0.7.3.md). Checked on the emulators, not on a phone;
-not published yet.
+sent to the closed test on Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -12,6 +12,8 @@ missing deobfuscation file. bb2droid's `main` pins this version (its commit 2fe5
 the LineageOS 18.1 tree (`m Mora10Launcher`) and the APK read back as 0.7.2. **Not in a ROM
 release and not installed on a phone yet.**
 
+Approved and available to the testers later the same day; 0.7.3 was then sent in its place.
+
 ## What changed from 0.7.1
 
 - **The apps of a work profile.** They were missing altogether: the launcher listed the apps of

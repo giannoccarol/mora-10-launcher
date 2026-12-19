@@ -41,7 +41,9 @@ WOOD_DARK = "#D9853B"
 SW = 3.2
 
 # The colour of each step's card (the same values are in SetupActivity).
-CARDS = {"welcome": "#A9D4FF", "home": "#FFD95A", "hub": "#F79AC0", "more": "#8FE3C0", "done": "#C9BBFF"}
+# "search" and "widgets" have no picture drawn here: their step shows a small home (setup/HomeDemo).
+CARDS = {"welcome": "#A9D4FF", "home": "#FFD95A", "hub": "#F79AC0", "more": "#8FE3C0", "search": "#FFB98A",
+         "widgets": "#CDEB8B", "done": "#C9BBFF"}
 
 
 def f(v):

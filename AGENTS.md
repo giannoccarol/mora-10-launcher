@@ -84,9 +84,9 @@ margins) is worked out from the size of the view, never from a device name.
   left out by `skipped()`: the search step where there is a keyboard, the widgets step while
   `Prefs.WIDGETS_PAGE_DEFAULT` is false. A step that shows the home itself uses `HomeDemo`, a
   small home with the real page indicator, instead of a picture. The emulators always report a
-  keyboard; to see the guide as a phone without one, start it as root with
-  `am start -n io.github.giannoccarol.mora10/.setup.SetupActivity --ei step 4 --ez keys false`
-  (`step` is the step to open on, also one that is left out).
+  keyboard: `tools/guide.sh shot <step> <file.png>` opens the guide at one step as a phone
+  without one and saves the screen, also for a step that is left out; `tools/guide.sh next`
+  presses the key under the card, `tools/guide.sh lang it-IT` changes the system's language.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

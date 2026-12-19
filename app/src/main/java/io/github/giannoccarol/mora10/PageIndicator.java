@@ -61,6 +61,8 @@ public final class PageIndicator extends View {
     private final RectF pill = new RectF();
     private final String hint;
     private int pages = 1;
+    /** The page after Active Frames is the page of widgets, with a mark of its own. */
+    private boolean widgets;
     private float position;
     private int unread;
     private Listener listener;
@@ -158,6 +160,12 @@ public final class PageIndicator extends View {
 
     public void setListener(Listener l) {
         listener = l;
+    }
+
+    public void setWidgets(boolean on) {
+        if (widgets == on) return;
+        widgets = on;
+        invalidate();
     }
 
     /** @param pageCount number of pager pages, Active Frames included */
@@ -274,6 +282,9 @@ public final class PageIndicator extends View {
         } else if (slot == 1) {
             float s = (Ui.uf(24) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
             Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+        } else if (widgets && slot == 2) {
+            float s = (Ui.uf(20) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
+            Glyph.draw(c, Glyph.WIDGETS, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
         } else {
             float rest = (Ui.uf(DOT) + Ui.uf(DISC - DOT) * on) * swell;
             float r = rest + Math.max(0f, Ui.uf(LENS) - rest) * lens;
@@ -287,7 +298,7 @@ public final class PageIndicator extends View {
                 paint.setTypeface(Ui.semibold);
                 paint.setTextSize(size);
                 paint.setTextAlign(Paint.Align.CENTER);
-                c.drawText(String.valueOf(slot - 1), cx, cy + size * 0.357f, paint);
+                c.drawText(String.valueOf(slot - 1 - (widgets ? 1 : 0)), cx, cy + size * 0.357f, paint);
                 paint.setTextAlign(Paint.Align.LEFT);
                 paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }

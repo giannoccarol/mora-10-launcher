@@ -34,6 +34,8 @@
     <uses-permission android:name="android.permission.READ_FRAME_BUFFER" />
     <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" />
     <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+    <!-- Lets a ROM's launcher take other apps' widgets without the system asking the user first. -->
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" />
 
     <!--
       The packages the launcher works with: every app with an icon, and the apps behind its
@@ -46,6 +48,10 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
+        <!-- The apps that offer widgets, for the page of widgets. -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />

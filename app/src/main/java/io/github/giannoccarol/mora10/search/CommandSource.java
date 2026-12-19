@@ -6,14 +6,12 @@ package io.github.giannoccarol.mora10.search;
 
 import android.content.Context;
 import android.content.Intent;
-import android.hardware.camera2.CameraAccessException;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.CameraManager;
 import android.provider.Settings;
 
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.Torch;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
@@ -24,8 +22,6 @@ import java.util.List;
  * network, rearranging the home, the wallpaper, the Hub, a page of the launcher's settings.
  */
 final class CommandSource extends Source {
-    private static boolean torchOn;
-
     @Override
     int kind() {
         return SearchEngine.COMMAND;
@@ -40,8 +36,8 @@ final class CommandSource extends Source {
     void find(final Context c, Query q, List<SearchEngine.Result> out) {
         if (q.folded.length() < 2) return;
         final HomeActivity home = c instanceof HomeActivity ? (HomeActivity) c : null;
-        add(out, q, c.getString(torchOn ? R.string.cmd_torch_off : R.string.cmd_torch_on), "torch torcia flashlight light luce",
-                Glyph.INFO, null, () -> toggleTorch(c));
+        add(out, q, c.getString(Torch.isOn() ? R.string.cmd_torch_off : R.string.cmd_torch_on),
+                "torch torcia flashlight light luce", Glyph.TORCH, null, () -> Torch.toggle(c));
         add(out, q, c.getString(R.string.cmd_volume), "volume sound suono audio", Glyph.BELL,
                 new Intent("android.settings.panel.action.VOLUME"), null);
         add(out, q, c.getString(R.string.cmd_internet), "internet network rete connection connessione wifi wi-fi mobile data dati",
@@ -51,6 +47,7 @@ final class CommandSource extends Source {
                     Glyph.FRAMES, null, () -> home.setEditMode(true));
             add(out, q, c.getString(R.string.hub_title), "hub messages messaggi inbox", Glyph.HUB, null,
                     () -> home.openHub(true));
+            add(out, q, c.getString(R.string.widget_add), "widget widgets add aggiungi", Glyph.PLUS, null, home::addWidget);
         }
         add(out, q, c.getString(R.string.set_wallpaper), "wallpaper background sfondo", Glyph.IMAGE,
                 new Intent(Intent.ACTION_SET_WALLPAPER), null);
@@ -104,24 +101,6 @@ final class CommandSource extends Source {
         r.score = score - 4;
         r.key = "cmd:" + title;
         out.add(r);
-    }
-
-    /** The torch needs no permission: it is the camera's light, switched by the system. */
-    private static void toggleTorch(Context c) {
-        try {
-            CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
-            for (String id : cm.getCameraIdList()) {
-                Boolean flash = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
-                if (flash != null && flash) {
-                    torchOn = !torchOn;
-                    cm.setTorchMode(id, torchOn);
-                    return;
-                }
-            }
-        } catch (CameraAccessException | RuntimeException ignored) {
-            // No light on this phone, or the camera is in use.
-            torchOn = false;
-        }
     }
 
     @Override

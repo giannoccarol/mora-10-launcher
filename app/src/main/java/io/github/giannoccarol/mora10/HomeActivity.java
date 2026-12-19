@@ -50,6 +50,9 @@ import io.github.giannoccarol.mora10.priv.Priv;
 import io.github.giannoccarol.mora10.priv.RemoteAnim;
 import io.github.giannoccarol.mora10.search.SearchOverlay;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
+import io.github.giannoccarol.mora10.widgets.WidgetHost;
+import io.github.giannoccarol.mora10.widgets.WidgetPicker;
+import io.github.giannoccarol.mora10.widgets.WidgetsPage;
 import io.github.giannoccarol.mora10.setup.SetupActivity;
 import io.github.giannoccarol.mora10.settings.Shortcuts;
 
@@ -76,6 +79,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private SearchOverlay search;
     private FolderOverlay folder;
     private FramesPage framesPage;
+    /** The page of widgets, in the pager right after Active Frames while it holds something. */
+    private WidgetsPage widgetsPage;
+    private WidgetHost widgetHost;
+    /** Where the pages of apps begin in the pager: 1, or 2 when the page of widgets is there. */
+    private int firstGrid = 1;
     private final ArrayList<GridPage> grids = new ArrayList<>();
     private Layout layout;
     private DragController drag;
@@ -142,6 +150,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         pager.setListener(this);
         framesPage = new FramesPage(this);
         pager.addView(framesPage);
+        widgetHost = new WidgetHost(this);
+        widgetsPage = new WidgetsPage(this, widgetHost, this::syncWidgetsPage);
+        if (!widgetsPage.isEmpty()) {
+            pager.addView(widgetsPage);
+            firstGrid = 2;
+        }
         content.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         dock = new Dock(this, this);
         indicator = dock.indicator();
@@ -169,7 +183,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
         // the app list is still loading, so the page is chosen again once it has arrived.
         if (!grids.isEmpty()) {
-            pager.setCurrent(1, false);
+            pager.setCurrent(firstGrid, false);
             startOnApps = false;
         }
 
@@ -210,6 +224,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onStart() {
         super.onStart();
         started = true;
+        widgetHost.start();
+        widgetsPage.setShown(pager.currentView() == widgetsPage);
         returning = wasStopped;
         if (wasStopped && hiddenByApp) cameBackAt = SystemClock.uptimeMillis();
         wasStopped = false;
@@ -277,6 +293,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     protected void onStop() {
         started = false;
+        widgetsPage.setShown(false);
+        widgetHost.stop();
         wasStopped = true;
         // Stopped with the screen on means that an app covers the launcher; the screen going off
         // stops it too, and coming back from that is not a return from an app.
@@ -325,8 +343,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         if (hubOpen || hubProgress > 0) {
             settleHub(false, true);
-        } else if (pager.current() == 0 || framesPage.count() == 0) {
-            pager.setCurrent(1, true);
+        } else if (pager.current() < firstGrid || framesPage.count() == 0) {
+            pager.setCurrent(firstGrid, true);
         } else {
             pager.setCurrent(0, true);
         }
@@ -352,6 +370,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (!hub.onBack()) settleHub(false, true);
         } else if (editMode) {
             setEditMode(false);
+        } else if (pager.currentView() == widgetsPage) {
+            widgetsPage.onBack();
         }
         // Back does nothing else on the home screen.
     }
@@ -369,6 +389,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == REQ_CONTACTS) App.get().hub().peopleChanged();
         if (requestCode == REQ_CALENDAR) hub.calendarAnswered();
+        widgetsPage.refresh();
         if (requestCode == REQ_CONTACTS && search != null) search.rerun();
     }
 
@@ -427,6 +448,42 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return hubOpen && !hub.conversationOpen() && !hub.drawerOpen();
     }
 
+    // ---- widgets ---------------------------------------------------------------------------
+
+    /** Asks which widget to put on the page of widgets. */
+    public void addWidget() {
+        WidgetPicker.show(this, widgetsPage, widgetHost);
+    }
+
+    /**
+     * The page of widgets is in the pager only while it holds something: it comes in after
+     * Active Frames with the first widget (and is turned to), and goes with the last.
+     */
+    private void syncWidgetsPage() {
+        boolean want = !widgetsPage.isEmpty();
+        boolean have = widgetsPage.getParent() == pager;
+        if (want == have) return;
+        int at = pager.current();
+        if (want) {
+            pager.addView(widgetsPage, 1);
+            firstGrid = 2;
+            if (at >= 1) pager.setCurrent(at + 1, false);
+            pager.post(() -> pager.setCurrent(1, true));
+        } else {
+            pager.removeView(widgetsPage);
+            firstGrid = 1;
+            pager.setCurrent(Math.max(0, at - 1), false);
+        }
+        indicator.setWidgets(want);
+        indicator.setPages(grids.size() + firstGrid);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (widgetHost.onActivityResult(requestCode, resultCode, data)) return;
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
     /** The card of a person (call, text, mail, their conversations), for a contact the search found. */
     public void showPerson(String name, io.github.giannoccarol.mora10.hub.People.Person p) {
         hub.showPerson(name, p);
@@ -451,7 +508,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** Index of the current page among the pages of apps, or -1 on Active Frames. */
     public int currentGridIndex() {
-        return pager.current() - 1;
+        return pager.current() - firstGrid;
     }
 
     // ---- apps and pages ------------------------------------------------------------------
@@ -467,7 +524,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         syncPages(false);
         if (startOnApps && !grids.isEmpty()) {
             startOnApps = false;
-            pager.setCurrent(1, false);
+            pager.setCurrent(firstGrid, false);
             // A cold start: the pages were kept out of sight until there were apps to show, and
             // come forward now.
             if (pager.getAlpha() < 1f) {
@@ -509,11 +566,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             GridPage g = grids.remove(grids.size() - 1);
             pager.removeView(g);
         }
-        if (pager.current() > grids.size()) pager.setCurrent(grids.size(), false);
+        if (pager.current() > grids.size() + firstGrid - 1) pager.setCurrent(grids.size() + firstGrid - 1, false);
         for (int i = 0; i < grids.size(); i++) {
             grids.get(i).bind(layout.pages.get(i), apps, editMode, animate, drag.item());
         }
-        indicator.setPages(grids.size() + 1);
+        indicator.setWidgets(firstGrid == 2);
+        indicator.setPages(grids.size() + firstGrid);
     }
 
     public int badgeFor(Layout.Item it) {
@@ -676,6 +734,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         ArrayList<SideMenu.Action> a = new ArrayList<>();
         a.add(new SideMenu.Action(Glyph.SEARCH, getString(R.string.dock_search), () -> openSearch("")));
         a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_edit_home), () -> setEditMode(true)));
+        a.add(new SideMenu.Action(Glyph.PLUS, getString(R.string.widget_add), this::addWidget));
         a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.set_wallpaper),
                 () -> startSafely(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null), null)));
         a.add(new SideMenu.Action(Glyph.GEAR, getString(R.string.settings_title),
@@ -724,7 +783,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         layout.normalize(capacity());
         syncPages(true);
         int now = layout.pageOf(it);
-        if (now >= 0 && pager.current() != now + 1) pager.setCurrent(now + 1, true);
+        if (now >= 0 && pager.current() != now + firstGrid) pager.setCurrent(now + firstGrid, true);
         IconView moved = viewFor(it);
         if (moved != null) {
             moved.requestFocus();
@@ -736,8 +795,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** Called while an icon is held at the screen edge. */
     public void flipPageForDrag(int dir, Layout.Item item) {
         int target = pager.current() + dir;
-        if (target < 1) return;
-        if (target > grids.size()) {
+        if (target < firstGrid) return;
+        if (target > grids.size() + firstGrid - 1) {
             int page = layout.pageOf(item);
             if (item == null || page < 0 || layout.pages.get(page).size() <= 1) return;
             layout.pages.add(new ArrayList<>());
@@ -1044,7 +1103,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void focusAfterFramesEmpty() {
         if (pager.current() == 0 && grids.size() > 0) {
-            pager.setCurrent(1, true);
+            pager.setCurrent(firstGrid, true);
             focusCurrentPage();
         }
     }
@@ -1320,6 +1379,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     @Override
     public void onPageSelected(int page) {
+        widgetsPage.setShown(started && pager.currentView() == widgetsPage);
         View focus = getCurrentFocus();
         if (focus != null && !root.isInTouchMode() && isInside(focus, pager) && !isInside(focus, pager.currentView())) {
             focusCurrentPage();
@@ -1343,6 +1403,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         View page = pager.currentView();
         View target = null;
         if (page == framesPage) target = framesPage.firstFrame();
+        else if (page == widgetsPage) target = widgetsPage.firstCard();
         else if (page instanceof GridPage) target = ((GridPage) page).viewAt(0);
         if (target == null) target = dock.button(Dock.LEFT);
         target.requestFocus();
@@ -1352,6 +1413,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public View focusFromPageEdge(GridPage page, int row, int dir, View focused) {
         int idx = grids.indexOf(page);
         if (dir < 0) {
+            if (idx <= 0 && firstGrid == 2 && widgetsPage.firstCard() != null) {
+                pager.setCurrent(1, true);
+                return widgetsPage.firstCard();
+            }
             if (idx <= 0) {
                 View f = framesPage.firstFrame();
                 if (f == null) {
@@ -1361,12 +1426,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 pager.setCurrent(0, true);
                 return f;
             }
-            pager.setCurrent(idx, true);
+            pager.setCurrent(idx + firstGrid - 1, true);
             View v = grids.get(idx - 1).entryFocus(row, -1);
             return v != null ? v : focused;
         }
         if (idx + 1 >= grids.size()) return focused;
-        pager.setCurrent(idx + 2, true);
+        pager.setCurrent(idx + 1 + firstGrid, true);
         View v = grids.get(idx + 1).entryFocus(row, 1);
         return v != null ? v : focused;
     }
@@ -1375,7 +1440,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (grids.isEmpty()) return focused;
         View v = grids.get(0).entryFocus(0, 1);
         if (v == null) return focused;
-        pager.setCurrent(1, true);
+        pager.setCurrent(firstGrid, true);
         return v;
     }
 

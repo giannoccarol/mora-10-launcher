@@ -180,6 +180,23 @@ public final class People {
         }
     }
 
+    /** The contacts marked as favourites, by name. Worker thread. */
+    public List<Person> favourites(int max) {
+        ArrayList<Person> out = new ArrayList<>();
+        if (!allowed(context)) return out;
+        try (Cursor c = context.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, COLS,
+                ContactsContract.Contacts.STARRED + "=1", null, ContactsContract.Contacts.DISPLAY_NAME + " COLLATE NOCASE")) {
+            while (c != null && c.moveToNext() && out.size() < max) {
+                Person p = read(c);
+                details(p);
+                out.add(p);
+            }
+        } catch (RuntimeException ignored) {
+            // No contacts provider.
+        }
+        return out;
+    }
+
     /** Contacts whose name begins with, or holds, these letters. Worker thread. */
     public List<Person> search(String query, int max) {
         ArrayList<Person> out = new ArrayList<>();

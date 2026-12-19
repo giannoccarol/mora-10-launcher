@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026 Lorenzo Giannoccaro
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.giannoccarol.mora10.widgets;
+
+import android.content.Context;
+import android.view.View;
+
+import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.R;
+
+/**
+ * One of the launcher's own widgets: a view drawn by hand like the rest of the launcher, which
+ * lives only on the widget page. It works (ticks, listens) only while the page is in sight.
+ */
+public abstract class MoraWidget extends View {
+    public static final String CLOCK = "mora:clock";
+    public static final String HUB = "mora:hub";
+    public static final String AGENDA = "mora:agenda";
+    public static final String MUSIC = "mora:music";
+    public static final String PEOPLE = "mora:people";
+    public static final String ACTIONS = "mora:actions";
+    /** Every kind, in the order the picker shows them. */
+    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS};
+
+    protected final HomeActivity home;
+    protected final Look look;
+    protected final WidgetModel.Item item;
+    private boolean shown;
+
+    protected MoraWidget(HomeActivity home, Look look, WidgetModel.Item item) {
+        super(home);
+        this.home = home;
+        this.look = look;
+        this.item = item;
+    }
+
+    public static MoraWidget create(HomeActivity home, Look look, WidgetModel.Item item) {
+        switch (item.kind) {
+            case CLOCK:
+                return new ClockWidget(home, look, item);
+            case HUB:
+                return new HubWidget(home, look, item);
+            case AGENDA:
+                return new AgendaWidget(home, look, item);
+            case MUSIC:
+                return new MusicWidget(home, look, item);
+            case PEOPLE:
+                return new PeopleWidget(home, look, item);
+            case ACTIONS:
+                return new ActionsWidget(home, look, item);
+            default:
+                return null;
+        }
+    }
+
+    public static int name(String kind) {
+        switch (kind) {
+            case HUB:
+                return R.string.hub_title;
+            case AGENDA:
+                return R.string.widget_agenda;
+            case MUSIC:
+                return R.string.widget_music;
+            case PEOPLE:
+                return R.string.widget_people;
+            case ACTIONS:
+                return R.string.widget_actions;
+            default:
+                return R.string.widget_clock;
+        }
+    }
+
+    public static int about(String kind) {
+        switch (kind) {
+            case HUB:
+                return R.string.widget_hub_about;
+            case AGENDA:
+                return R.string.widget_agenda_about;
+            case MUSIC:
+                return R.string.widget_music_about;
+            case PEOPLE:
+                return R.string.widget_people_about;
+            case ACTIONS:
+                return R.string.widget_actions_about;
+            default:
+                return R.string.widget_clock_about;
+        }
+    }
+
+    /** The size a widget of this kind starts with: columns (2 or 4) and rows. */
+    public static int[] size(String kind) {
+        switch (kind) {
+            case HUB:
+            case AGENDA:
+                return new int[] {4, 3};
+            case PEOPLE:
+            case ACTIONS:
+            case MUSIC:
+                return new int[] {4, 2};
+            default:
+                return new int[] {4, 2};
+        }
+    }
+
+    /** Called when the page comes into sight and when it leaves: the widget wakes and rests with it. */
+    public final void setShown(boolean on) {
+        if (shown == on) return;
+        shown = on;
+        if (on) onShown();
+        else onHidden();
+    }
+
+    protected boolean isShownNow() {
+        return shown;
+    }
+
+    protected void onShown() {}
+
+    protected void onHidden() {}
+
+    /** Asks what the widget can be set to, in a sheet; null for a widget with nothing to set. */
+    public Runnable settings(Context c, Runnable changed) {
+        return null;
+    }
+}

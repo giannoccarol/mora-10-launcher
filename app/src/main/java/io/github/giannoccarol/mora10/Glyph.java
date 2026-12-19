@@ -61,6 +61,15 @@ public final class Glyph extends Drawable {
     public static final String IMAGE = "R3.5 5 20.5 19 1.5 M4 16 L9 11 L13 15 L16 12.5 L20 16.5 O15.5 9 1.2";
     public static final String FOLDER = "M3.5 7 H10 L12 9.5 H20.5 V19 H3.5 Z";
     public static final String PLUS = "M12 5 V19 M5 12 H19";
+    public static final String MINUS = "M5 12 H19";
+    public static final String PLAY = "F:M8 5 L19.5 12 L8 19 Z";
+    public static final String PAUSE = "F:R6.5 5 10.5 19 1 R13.5 5 17.5 19 1";
+    public static final String NEXT = "F:M5.5 6 L14.5 12 L5.5 18 Z R16 6 18.5 18 0.8";
+    public static final String PREVIOUS = "F:M18.5 6 L9.5 12 L18.5 18 Z R5.5 6 8 18 0.8";
+    /** A hand torch, its light at the top. */
+    public static final String TORCH = "M9 9.5 L8 5 H16 L15 9.5 M9 9.5 H15 V19.5 H9 Z M12 12.5 V15";
+    /** Filled: a wide tile over two small ones, as widgets stand on their page. */
+    public static final String WIDGETS = "F:R4 4 20 11 2 R4 13.5 11 20 2 R13 13.5 20 20 2";
     public static final String FLAG = "M6 20 V4.5 M6 5 H18 L15.5 9 L18 13 H6";
     public static final String FLAG_SOLID = "F:M5.1 4 H6.9 V20.5 H5.1 Z M6.9 5 H18.4 L15.7 9 L18.4 13 H6.9 Z";
     private static final String STAR_SHAPE =

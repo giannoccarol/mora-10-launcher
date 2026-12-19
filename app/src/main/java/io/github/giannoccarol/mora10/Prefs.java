@@ -59,6 +59,8 @@ public final class Prefs {
     public static final String ICON_LABELS = "icon_labels";
     /** false: apps hidden from the home are left out of the search too. */
     public static final String SEARCH_HIDDEN = "search_hidden";
+    /** true (default): the search remembers what is chosen, to put it first the next time. */
+    public static final String SEARCH_HISTORY = "search_history";
     public static final int[] ICON_SIZES = {70, 85, 100, 115, 130, 150};
 
     private static SharedPreferences sp;

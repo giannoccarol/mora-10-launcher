@@ -744,6 +744,12 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
         toggle(R.string.set_search_hidden, R.string.set_search_hidden_sum, Prefs.SEARCH_HIDDEN, true);
+
+        header(R.string.set_grp_search);
+        toggle(R.string.set_search_history, R.string.set_search_history_sum, Prefs.SEARCH_HISTORY, true);
+        row(getString(R.string.set_search_clear), getString(R.string.set_search_clear_sum), null,
+                () -> Sheet.confirm(c, getString(R.string.set_search_clear), getString(R.string.set_search_clear_confirm),
+                        getString(R.string.delete), true, () -> io.github.giannoccarol.mora10.search.History.clear(c)));
         row(getString(R.string.set_default_home), getString(R.string.set_default_home_sum), null,
                 () -> open(new Intent(Settings.ACTION_HOME_SETTINGS)));
     }

@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -31,6 +32,9 @@ import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.SideMenu;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
@@ -70,6 +74,13 @@ public final class SearchOverlay extends FrameLayout {
     /** Everything the last query found; {@link #rows} is the part of it that fits on the screen. */
     private List<SearchEngine.Result> found = new ArrayList<>();
     private int generation;
+    /** The kind of result the search is narrowed to, or all of them. */
+    private int scope = SearchEngine.ALL;
+    private final HorizontalScrollView chipScroll;
+    private final LinearLayout chips;
+    private static final int[] SCOPES = {SearchEngine.ALL, SearchEngine.APP, SearchEngine.CONTACT, SearchEngine.HUB,
+            SearchEngine.SETTING, SearchEngine.WEB};
+    private static final int CHIPS_H = 60;
     private boolean cardsShown;
     private boolean enterDown;
     private int lastHeight;
@@ -100,6 +111,35 @@ public final class SearchOverlay extends FrameLayout {
         LayoutParams slp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         slp.bottomMargin = Ui.u(BAR_H + MARGIN);
         addView(scroll, slp);
+
+        // Under the cards, a row of keys that narrow the search to one kind of thing.
+        chips = new LinearLayout(c);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(Ui.u(MARGIN), 0, Ui.u(MARGIN), 0);
+        chipScroll = new HorizontalScrollView(c);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        chipScroll.setClipToPadding(false);
+        chipScroll.addView(chips);
+        chipScroll.setVisibility(GONE);
+        LayoutParams chlp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(CHIPS_H - 8), Gravity.BOTTOM);
+        chlp.bottomMargin = Ui.u(BAR_H + MARGIN + 10);
+        addView(chipScroll, chlp);
+        int[] names = {R.string.scope_all, R.string.sec_apps, R.string.scope_people, R.string.scope_messages,
+                R.string.sec_settings, R.string.sec_web};
+        for (int i = 0; i < SCOPES.length; i++) {
+            final int kind = SCOPES[i];
+            String label = c.getString(names[i]);
+            KeyButton chip = new KeyButton(c, look, null).label(label);
+            chip.setContentDescription(label);
+            chip.setFocusable(false);
+            chip.setOnClickListener(v -> setScope(kind));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    Math.round(Ui.uf(23) * 0.56f * label.length()) + Ui.u(50), LayoutParams.MATCH_PARENT);
+            if (i > 0) lp.leftMargin = Ui.u(8);
+            chips.addView(chip, lp);
+        }
+        chips.getChildAt(0).setSelected(true);
 
         // The field is one long key: search mark, text, close.
         bar = new LinearLayout(c);
@@ -167,8 +207,26 @@ public final class SearchOverlay extends FrameLayout {
                     enterDown = true;
                 } else if (event.getAction() == KeyEvent.ACTION_UP && enterDown) {
                     enterDown = false;
-                    runFirst();
+                    // With Shift, the other thing the first result can do (text instead of call).
+                    if (event.isShiftPressed() && !rows.isEmpty() && !rows.get(0).more.isEmpty()) {
+                        runExtra(rows.get(0), rows.get(0).more.get(0));
+                    } else {
+                        runFirst();
+                    }
                 }
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_TAB) {
+                // Tab goes through the kinds of result the search can be narrowed to.
+                if (event.getAction() == KeyEvent.ACTION_DOWN && chipScroll.getVisibility() == VISIBLE) {
+                    int at = 0;
+                    for (int i = 0; i < SCOPES.length; i++) if (SCOPES[i] == scope) at = i;
+                    setScope(SCOPES[(at + (event.isShiftPressed() ? SCOPES.length - 1 : 1)) % SCOPES.length]);
+                }
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_MENU) {
+                if (event.getAction() == KeyEvent.ACTION_UP && !rows.isEmpty()) showMore(rows.get(0));
                 return true;
             }
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
@@ -206,6 +264,26 @@ public final class SearchOverlay extends FrameLayout {
         field.setText(initial);
         field.setSelection(field.length());
         field.requestFocus();
+        // With nothing typed yet, what is usually opened from here and the last searches.
+        if (initial == null || initial.isEmpty()) search("");
+    }
+
+    /** Narrows the search to one kind of result, or widens it again. */
+    private void setScope(int kind) {
+        if (scope == kind) return;
+        scope = kind;
+        for (int i = 0; i < SCOPES.length; i++) chips.getChildAt(i).setSelected(SCOPES[i] == kind);
+        Haptics.tick(chips);
+        search(field.getText().toString());
+    }
+
+    /** The keys that narrow the search stand under the cards while there is something to narrow. */
+    private void showChips(boolean show) {
+        if (show == (chipScroll.getVisibility() == VISIBLE)) return;
+        chipScroll.setVisibility(show ? VISIBLE : GONE);
+        ((LayoutParams) scroll.getLayoutParams()).bottomMargin = Ui.u(BAR_H + MARGIN + (show ? CHIPS_H : 0));
+        scroll.requestLayout();
+        if (show && Motion.on()) Motion.rise(chipScroll, 0);
     }
 
     /**
@@ -332,7 +410,7 @@ public final class SearchOverlay extends FrameLayout {
         int height = bottom - top;
         if (lastHeight != 0 && height != lastHeight && !leaving) {
             float shift = lastHeight - height;
-            for (View v : new View[] {bar, scroll}) {
+            for (View v : new View[] {bar, scroll, chipScroll}) {
                 v.setTranslationY(v.getTranslationY() + shift);
                 v.animate().translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
             }
@@ -357,28 +435,50 @@ public final class SearchOverlay extends FrameLayout {
      * found, and no more than stands above the bar without scrolling. More typing narrows it.
      */
     private void fit() {
-        int room = scroll.getHeight();
-        if (room == 0) room = home.root().getHeight() - Ui.u(BAR_H + MARGIN);
+        // The room above the bar, and above the keys that narrow the search when they are there: worked
+        // out from the whole height, since the cards' own box may not have been laid out again yet.
+        int whole = getHeight() > 0 ? getHeight() : home.root().getHeight();
+        int room = whole - Ui.u(BAR_H + MARGIN + (chipScroll.getVisibility() == VISIBLE ? CHIPS_H : 0));
         room -= cards.getPaddingTop() + cards.getPaddingBottom();
         rows.clear();
         headers.clear();
+        // Narrowed to one kind, or asked what it can do, the search shows all there is: the cards scroll.
+        boolean everything = scope != SearchEngine.ALL || SearchEngine.asksForHelp(query());
         int section = -1;
         int inSection = 0;
+        int left = 0;
         boolean full = false;
-        for (SearchEngine.Result r : found) {
-            int kind = r.type == SearchEngine.GRANT ? SearchEngine.CONTACT : r.type;
+        for (int i = 0; i < found.size(); i++) {
+            SearchEngine.Result r = found.get(i);
+            int kind = SearchEngine.kindOf(r);
             if (kind != section) {
                 // A new card: it must fit with at least one row.
-                if (full || room < Ui.u(CARD_EXTRA + ROW_H)) {
+                if (!everything && (full || room < Ui.u(CARD_EXTRA + ROW_H))) {
                     full = true;
                     continue;
                 }
                 section = kind;
                 inSection = 0;
+                left = 0;
+                for (SearchEngine.Result other : found) if (SearchEngine.kindOf(other) == kind) left++;
                 room -= Ui.u(CARD_EXTRA);
             }
-            int most = kind == SearchEngine.APP ? MAX_APPS : MAX_OTHER;
-            if (inSection >= most || room < Ui.u(ROW_H)) continue;
+            int most = everything ? 40 : kind == SearchEngine.APP ? MAX_APPS : MAX_OTHER;
+            if (inSection >= most || (!everything && room < Ui.u(ROW_H))) continue;
+            // The last place of a card that cannot hold them all says how many more there are.
+            boolean last = inSection == most - 1 || (!everything && room < Ui.u(ROW_H * 2));
+            if (!everything && last && left - inSection > 1 && kind != SearchEngine.ACTION && kind != SearchEngine.WEB) {
+                SearchEngine.Result more = new SearchEngine.Result();
+                more.type = r.type;
+                more.moreOf = kind;
+                more.title = getContext().getString(R.string.search_more, left - inSection);
+                more.glyph = Glyph.MORE;
+                headers.add(inSection == 0 ? sectionTitle(kind) : null);
+                rows.add(more);
+                inSection = most;
+                room -= Ui.u(ROW_H);
+                continue;
+            }
             headers.add(inSection == 0 ? sectionTitle(kind) : null);
             rows.add(r);
             inSection++;
@@ -416,6 +516,12 @@ public final class SearchOverlay extends FrameLayout {
             Row row = new Row(c);
             row.bind(result, i == 0);
             row.setOnClickListener(v -> run(result));
+            row.setOnLongClickListener(v -> {
+                if (result.more.isEmpty()) return false;
+                Haptics.hold(v);
+                showMore(result);
+                return true;
+            });
             // Right under the title: every later result goes above the ones before it.
             card.addView(row, 1, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(ROW_H)));
             rowViews.add(row);
@@ -445,18 +551,17 @@ public final class SearchOverlay extends FrameLayout {
 
     private void search(final String q) {
         final int gen = ++generation;
-        if (q.trim().isEmpty()) {
-            found = new ArrayList<>();
+        String typed = q.trim();
+        showChips(!typed.isEmpty() && !SearchEngine.asksForHelp(typed));
+        if (typed.isEmpty()) {
+            found = SearchEngine.zero(getContext());
             fit();
             return;
         }
-        App.IO.execute(() -> {
-            final List<SearchEngine.Result> results = SearchEngine.query(getContext(), q);
-            App.MAIN.post(() -> {
-                if (gen != generation) return;
-                found = results;
-                fit();
-            });
+        SearchEngine.search(getContext(), q, scope, (results, complete) -> {
+            if (gen != generation) return;
+            found = results;
+            fit();
         });
     }
 
@@ -466,13 +571,19 @@ public final class SearchOverlay extends FrameLayout {
             case SearchEngine.ACTION:
                 return c.getString(R.string.sec_actions);
             case SearchEngine.APP:
-                return c.getString(R.string.sec_apps);
+                return c.getString(query().trim().isEmpty() ? R.string.sec_often : R.string.sec_apps);
             case SearchEngine.CONTACT:
                 return c.getString(R.string.sec_contacts);
             case SearchEngine.SETTING:
                 return c.getString(R.string.sec_settings);
             case SearchEngine.HUB:
                 return c.getString(R.string.hub_title);
+            case SearchEngine.ANSWER:
+                return c.getString(R.string.sec_answer);
+            case SearchEngine.HELP:
+                return c.getString(R.string.sec_help);
+            case SearchEngine.RECENT:
+                return c.getString(R.string.sec_recent);
             default:
                 return c.getString(R.string.sec_web);
         }
@@ -483,14 +594,48 @@ public final class SearchOverlay extends FrameLayout {
     }
 
     private void run(SearchEngine.Result r) {
+        if (r.moreOf != SearchEngine.ALL) {
+            setScope(r.moreOf);
+            return;
+        }
+        if (r.fill != null) {
+            // Something to type, not to open: an example from the help, an earlier search.
+            field.setText(r.fill);
+            field.setSelection(field.length());
+            field.requestFocus();
+            return;
+        }
         if (r.type == SearchEngine.GRANT) {
             home.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, HomeActivity.REQ_CONTACTS);
             return;
         }
+        String typed = query().trim();
+        History.picked(getContext(), r.key, AppInfo.fold(typed), typed);
         home.closeSearch();
-        if (r.app != null) home.launchApp(r.app, null);
+        if (r.run != null) r.run.run();
+        else if (r.app != null) home.launchApp(r.app, null);
         else if (r.hubItem != null) home.openHubItem(r.hubItem, r.hubTime);
         else if (r.intent != null) home.startSafely(r.intent, null);
+    }
+
+    /** What else can be done with a result, as a menu at the side. */
+    private void showMore(final SearchEngine.Result r) {
+        if (r.more.isEmpty()) return;
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.OPEN, getContext().getString(R.string.open), () -> run(r)));
+        for (final SearchEngine.Extra e : r.more) {
+            SideMenu.Action act = new SideMenu.Action(e.glyph, e.label, () -> runExtra(r, e));
+            a.add(Glyph.TRASH.equals(e.glyph) ? act.danger() : act);
+        }
+        SideMenu.show(home.root(), r.title, a);
+    }
+
+    private void runExtra(SearchEngine.Result r, SearchEngine.Extra e) {
+        String typed = query().trim();
+        History.picked(getContext(), r.key, AppInfo.fold(typed), typed);
+        home.closeSearch();
+        if (e.run != null) e.run.run();
+        else if (e.intent != null) home.startSafely(e.intent, null);
     }
 
     /** Runs the query again, for instance after the contacts permission was granted. */
@@ -518,6 +663,15 @@ public final class SearchOverlay extends FrameLayout {
             result = r;
             first = isFirst;
             invalidate();
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            if (keyCode == KeyEvent.KEYCODE_MENU && result != null && !result.more.isEmpty()) {
+                showMore(result);
+                return true;
+            }
+            return super.onKeyUp(keyCode, event);
         }
 
         @Override
@@ -565,8 +719,25 @@ public final class SearchOverlay extends FrameLayout {
             tp.setTypeface(Ui.regular);
             tp.setTextSize(Ui.uf(28));
             tp.setColor(ink);
-            c.drawText(TextUtils.ellipsize(result.title, tp, width, TextUtils.TruncateAt.END).toString(), x,
-                    two ? Ui.uf(36) : h / 2f + Ui.uf(10), tp);
+            String name = TextUtils.ellipsize(result.title, tp, width, TextUtils.TruncateAt.END).toString();
+            float baseline = two ? Ui.uf(36) : h / 2f + Ui.uf(10);
+            int from = result.markAt;
+            int to = from + result.markLen;
+            if (from >= 0 && result.markLen > 0 && to <= name.length() && !active) {
+                // The letters typed stand out in the name, in the weight and the colour of what is being written.
+                float nx = x;
+                c.drawText(name, 0, from, nx, baseline, tp);
+                nx += tp.measureText(name, 0, from);
+                tp.setTypeface(Ui.semibold);
+                tp.setColor(look.accent);
+                c.drawText(name, from, to, nx, baseline, tp);
+                nx += tp.measureText(name, from, to);
+                tp.setTypeface(Ui.regular);
+                tp.setColor(ink);
+                c.drawText(name, to, name.length(), nx, baseline, tp);
+            } else {
+                c.drawText(name, x, baseline, tp);
+            }
             if (two) {
                 tp.setTextSize(Ui.uf(22));
                 tp.setColor(inkDim);

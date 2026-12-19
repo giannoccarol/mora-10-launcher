@@ -1206,8 +1206,12 @@ public final class HubStore {
 
     /** The sources were allowed, refused or switched: the Hub follows them, or lets them go. */
     public void sourcesChanged() {
-        boolean any = Sources.callsOn(context) || Sources.smsOn(context);
-        if (any && phoneObserver == null) {
+        // From nothing each time: one source may be turned on while the other is watched already.
+        if (phoneObserver != null) {
+            context.getContentResolver().unregisterContentObserver(phoneObserver);
+            phoneObserver = null;
+        }
+        if (Sources.callsOn(context) || Sources.smsOn(context)) {
             phoneObserver = new android.database.ContentObserver(App.MAIN) {
                 @Override
                 public void onChange(boolean self) {
@@ -1226,9 +1230,6 @@ public final class HubStore {
             } catch (RuntimeException ignored) {
                 // No such record on this phone: the rows are read when the Hub is asked to.
             }
-        } else if (!any && phoneObserver != null) {
-            context.getContentResolver().unregisterContentObserver(phoneObserver);
-            phoneObserver = null;
         }
         reloadPhone();
     }

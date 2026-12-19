@@ -581,10 +581,12 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         ArrayList<SideMenu.Action> a = new ArrayList<>();
         a.add(new SideMenu.Action(Glyph.solid(Glyph.FLAG), c.getString(it.flagged ? R.string.hub_unflag : R.string.hub_flag),
                 () -> store.setFlagged(one, !it.flagged)));
-        a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later), () -> {
-            closeConversation();
-            askLater(one);
-        }));
+        if (it.source == HubItem.SRC_NOTIFICATION) {
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later), () -> {
+                closeConversation();
+                askLater(one);
+            }));
+        }
         final boolean prio = store.prioritySender(it);
         a.add(new SideMenu.Action(Glyph.solid(Glyph.STAR), c.getString(prio ? R.string.hub_priority_off
                 : R.string.hub_priority_on), () -> store.setPrioritySender(it, !prio)));
@@ -665,7 +667,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         if (it.later > 0) {
             a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later_now),
                     () -> store.later(one, 0)));
-        } else {
+        } else if (it.source == HubItem.SRC_NOTIFICATION) {
             a.add(new SideMenu.Action(Glyph.solid(Glyph.CLOCK), c.getString(R.string.hub_later), () -> askLater(one)));
         }
         final boolean prio = store.prioritySender(it);
@@ -923,9 +925,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 store.setFlagged(items, !all);
                 break;
             }
-            case HubList.ACT_LATER:
-                askLater(items);
+            case HubList.ACT_LATER: {
+                // Not the rows that are the phone's own records: those cannot be put off.
+                ArrayList<HubItem> can = new ArrayList<>();
+                for (HubItem it : items) if (it.source == HubItem.SRC_NOTIFICATION) can.add(it);
+                if (!can.isEmpty()) askLater(can);
                 break;
+            }
             case HubList.ACT_APP: {
                 // The app's own first action, the one the row offered.
                 StatusBarNotification sbn = store.lastFor(items.get(0));

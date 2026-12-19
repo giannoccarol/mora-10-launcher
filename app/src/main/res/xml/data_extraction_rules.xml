@@ -6,5 +6,10 @@
         <exclude domain="database" path="hub.db-journal" />
         <exclude domain="database" path="hub.db-wal" />
         <exclude domain="database" path="hub.db-shm" />
+        <!-- What the Hub knows of calls and text messages, what it understood of each app, and what was
+             searched: they stay on the phone like the Hub itself. -->
+        <exclude domain="sharedpref" path="hub_sources.xml" />
+        <exclude domain="sharedpref" path="hub_diag.xml" />
+        <exclude domain="sharedpref" path="search_history.xml" />
     </cloud-backup>
 </data-extraction-rules>

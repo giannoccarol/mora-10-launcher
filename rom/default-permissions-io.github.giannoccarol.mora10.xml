@@ -4,17 +4,21 @@
   SPDX-License-Identifier: Apache-2.0
 
   Optional. Run-time permissions granted to Mora 10 Launcher on first boot, so that the home search
-  finds contacts and "call" actions dial directly, and the Hub has its agenda, the call log and the
-  text messages. Leave out the lines for what the ROM should ask the user instead. The user can still revoke them (fixed="false").
+  finds contacts and "call" actions dial directly. The user can still revoke them (fixed="false").
+
+  The Hub's own are listed below, commented out: with them the agenda, the call log and the text
+  messages are in the Hub from the first boot, without the launcher asking the user. That is a
+  choice for whoever builds the ROM; left as they are, the launcher asks when each is turned on.
 -->
 <exceptions>
     <exception package="io.github.giannoccarol.mora10">
         <permission name="android.permission.READ_CONTACTS" fixed="false" />
         <permission name="android.permission.CALL_PHONE" fixed="false" />
-        <!-- For the Hub: appointments in its agenda, and the phone's own call log and text messages. -->
+        <!--
         <permission name="android.permission.READ_CALENDAR" fixed="false" />
         <permission name="android.permission.READ_CALL_LOG" fixed="false" />
         <permission name="android.permission.READ_SMS" fixed="false" />
         <permission name="android.permission.SEND_SMS" fixed="false" />
+        -->
     </exception>
 </exceptions>

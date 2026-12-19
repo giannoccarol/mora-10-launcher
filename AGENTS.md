@@ -114,7 +114,16 @@ change to how notifications are read or kept (`hub/Notes.java`, `HubStore.java`,
 ./gradlew :app:assembleDebug :demoapp:assembleChatDebug :demoapp:assembleMailDebug
 tools/hub-check.sh                                   # square Android 11 profile
 MORA_AVD=moraplaysq MORA_PORT=5684 tools/hub-check.sh
+tools/hub-check.sh phone                             # with the call log and the text messages
 ```
+
+`phone` allows the launcher to read the call log and the text messages (the debug build can; the
+Google Play one cannot), sends a text message and a missed call from the emulator's console, and
+wants one row for each, read from the phone's records, no second row from the notification of the
+phone or messaging app, and the other rows unchanged. Run it after a change to `hub/Sources.java`,
+`CallSource.java`, `SmsSource.java` or to what `HubStore` does with rows whose `source` is not a
+notification. Those rows are not in the Hub's database: what the Hub knows of them is in the
+`hub_sources` preferences.
 
 A new shape goes in `demoapp/src/main/java/demo/msg/Shapes.java` and in the script; `tools/hub-check.sh
 write` then writes the expected file again, to be read before it is committed. The Hub is read with

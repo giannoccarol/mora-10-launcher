@@ -54,6 +54,14 @@ PRODUCT_PACKAGES += \
     default_permissions_io.github.giannoccarol.mora10
 ```
 
+The same file (`rom/default-permissions-io.github.giannoccarol.mora10.xml`) lists, commented out,
+the permissions of the Hub: `READ_CALENDAR` for its agenda, and `READ_CALL_LOG`, `READ_SMS` and
+`SEND_SMS` for the phone's own calls and text messages. The build of `Android.bp` declares all of
+them; left commented, the launcher asks the user when each is turned on (the agenda the first
+time it is pulled down, the other two in Launcher settings → Hub). Uncomment them only if the ROM
+should have calls and text messages in the Hub from the first boot without asking: reading and
+sending text messages is the kind of thing a user expects to be asked about.
+
 ## 3. Rights the launcher uses
 
 The launcher checks each right on its own and falls back when one is missing, so a partly

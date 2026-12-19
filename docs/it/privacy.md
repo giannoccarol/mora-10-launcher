@@ -18,6 +18,10 @@ può inviare nulla fuori dal telefono. Non ci sono account, pubblicità, statist
 arresto anomalo o tracciamenti. Ciò che legge resta sul telefono, nella memoria privata del
 launcher, e viene cancellato quando lo disinstalli.
 
+Il launcher installato da Google Play è quello descritto qui. Una build fatta dal codice sorgente,
+o quella che arriva con una ROM, può fare due cose in più, solo se le consenti: vedi "Build che
+non vengono da Google Play" più sotto.
+
 ## Che cosa legge il launcher sul telefono, e perché
 
 - **Le tue app.** Nomi e icone delle app che si possono aprire, per mostrarle nella home e nella
@@ -52,11 +56,34 @@ launcher, e viene cancellato quando lo disinstalli.
   quell'app; il launcher gli dà un posto e non legge ciò che mostra. I widget del launcher mostrano
   ciò che esso legge già quando lo hai consentito: l'Hub, i tuoi appuntamenti, i contatti
   preferiti, e il titolo e la copertina del brano in riproduzione (con l'accesso alle notifiche).
+  Il livello della batteria e lo spazio libero che mostrano sono dati che Android dà a qualsiasi
+  app. Ciò che scrivi in una nota o come giorno di un conto alla rovescia è conservato insieme
+  alla disposizione della home.
 - **La disposizione della home e le impostazioni**, conservate nella memoria privata del launcher.
+
+## Build che non vengono da Google Play
+
+Google Play non permette a un launcher di leggere il registro delle chiamate o gli SMS, quindi la
+build pubblicata lì non li chiede e non può leggerli. Una build fatta dal codice sorgente, o
+quella che arriva dentro una ROM, ha due cose in più che puoi attivare da Impostazioni del
+launcher → Hub, ciascuna con la richiesta di permesso di Android:
+
+- **Registro chiamate.** L'Hub mostra le tue chiamate, una riga per numero. Il registro viene
+  letto sul telefono ogni volta che cambia; il launcher non ne conserva una copia. Ricorda solo
+  quali righe hai letto, contrassegnato o tolto dall'Hub.
+- **SMS.** L'Hub mostra le conversazioni SMS e la loro storia, lette dal telefono allo stesso
+  modo e non copiate. Se rispondi a una di esse dall'Hub, il launcher chiede il permesso di
+  inviare SMS e poi **invia la tua risposta come SMS**, attraverso il servizio di messaggi del
+  telefono, al numero di quella conversazione. Parte come qualsiasi altro SMS, con il tuo
+  operatore e al suo prezzo, e il telefono la registra fra i messaggi inviati. Il launcher invia
+  un SMS solo quando ne scrivi uno e premi invio.
+
+Una ROM può concedere questi permessi in anticipo; puoi revocarli dalle impostazioni di Android.
 
 ## Che cosa esce dal telefono
 
-Nulla, attraverso il launcher. Tre cose da sapere:
+Nulla, attraverso il launcher installato da Google Play. Tre cose da sapere (e, per le altre
+build, gli SMS che invii dall'Hub, descritti sopra):
 
 - **Backup di Android.** Se il backup sull'account Google è attivo, Android può includere la
   disposizione della home e le impostazioni del launcher. Il database dell'Hub è escluso. Il

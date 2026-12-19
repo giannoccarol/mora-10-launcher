@@ -118,6 +118,12 @@ fill the screen (a setting turns this off).
 - **Agenda.** Pulling the list down at its top brings the day's and tomorrow's appointments and
   the next alarm over it, as the calendar did on BB10.
 - **Search** looks through every message kept, and opens the entry at the one found.
+- **The phone's own calls and text messages** (not in the Google Play build, whose rules keep
+  the call log and text messages from a launcher). Once allowed in the Hub's settings, calls come
+  from the call log, one row for each number with every call behind it and keys to call back and
+  to write; text messages come from the phone, one row for each conversation with its whole
+  history, and an answer written in the Hub goes out as a text message. Nothing of them is copied
+  into the Hub: it reads them again when they change.
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts; let go
   to stay on the home, keep going to open the Hub.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
@@ -175,6 +181,11 @@ search or a keyword opens an address in your browser.
 
 ### Widgets
 
+<p align="center">
+  <img src="docs/screenshots/widgets.png" width="270" alt="The page of widgets: the clock and the Hub">
+  <img src="docs/screenshots/widgets-more.png" width="270" alt="More of the launcher's own widgets: two clock faces, the stopwatch, battery and storage, search">
+</p>
+
 A page of widgets stands between Active Frames and the apps, once the first widget is put on it
 (the home's menu, or `add widget` in the search). It scrolls; a widget takes half the width or all
 of it, and as many rows as you give it. Hold a widget to lift it: keys move it up and down, change
@@ -182,11 +193,13 @@ its width and height, open its settings or take it off the page, and it can be d
 another to take its place.
 
 - **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
-  **Clock** (figures or hands, the date, the next alarm, a second city), **Hub** (what is unread
-  and the newest entries: a touch opens one), **Agenda** (your next appointments), **Now playing**
-  (song, cover and keys of whichever player is on), **People** (your favourite contacts: a touch
-  opens the person's card), **Quick actions** (the torch, and whatever apps and launcher actions
-  you put there).
+  **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
+  second city), **Hub** (what is unread and the newest entries: a touch opens one), **Agenda**
+  (your next appointments), **Now playing** (song, cover and keys of whichever player is on),
+  **People** (your favourite contacts: a touch opens the person's card), **Quick actions** (the
+  torch, and whatever apps and launcher actions you put there), **Search** (the search as a field
+  to touch), **Battery and storage**, **Note** (a few words to keep in sight), **Countdown** (the
+  days left to a day: type "holiday 14 august"), **Stopwatch**.
 - **Other apps' widgets** live on the same page, in the same frames. The first time, Android asks
   whether the launcher may hold widgets; a ROM that ships the launcher grants that beforehand.
 
@@ -249,6 +262,16 @@ works in two ways and decides by the permissions it actually holds.
 
 ## Status
 
+Versions 0.4.0 to 0.7.0 grew the Hub (sorting, richer messages, people, accounts and their rules,
+the agenda, and outside Google Play the phone's own calls and text messages), rebuilt the search
+(order by use, answers worked out on the phone, more to find and to do) and added the page of
+widgets with eleven of the launcher's own. They were built and checked on the Android 11 and
+Android 16 emulators, on a square and on a tall screen, with test apps that post notifications of
+the shapes real apps use; **none of them has been on a phone, in a ROM or on Google Play yet.**
+What was checked and what was not is in the notes of each:
+[0.4.0](docs/release/release-0.4.0.md), [0.5.0](docs/release/release-0.5.0.md),
+[0.6.0](docs/release/release-0.6.0.md), [0.7.0](docs/release/release-0.7.0.md).
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -281,9 +304,11 @@ Not done or not verified yet:
 - **Not tried on the phone.** Trackpad feel, the four toolbar keys and speed on the real hardware
   are untested.
 - **`Android.bp` has not been compiled in a ROM tree.** The Gradle build is the one that was run.
-- **The Hub is built from notifications.** It has no mailbox, SMS or call-log reader of its own:
-  it shows what apps post. Of a letter it has what the notification carries, not the mailbox, its
-  folders or its attachments. A conversation's history starts when the Hub is installed. A picture
+- **The Hub is built from notifications.** It has no mailbox of its own: it shows what apps
+  post. (Calls and text messages can come from the phone's own records instead, but not in the
+  Google Play build; picture messages stay in the messaging app, and so do the chats it keeps
+  outside the text messages.) Of a letter it has what the notification carries, not the mailbox,
+  its folders or its attachments. A conversation's history starts when the Hub is installed. A picture
   shows only when the app hands it to the notification. Answering in place needs an app that
   offers a reply action; otherwise "Open in app" goes to the right chat, when the app published
   it as a shortcut.
@@ -302,7 +327,8 @@ Not done or not verified yet:
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
 - Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
-  "Remove from folder" in the menu). No widgets, no app shortcuts, no work-profile apps.
+  "Remove from folder" in the menu). No app shortcuts in an icon's menu (the search finds them), no
+  work-profile apps.
 - **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with
   Android 17 a swipe home from an app landed on the first page of apps instead of Active Frames:
   the system had already brought the launcher in front when the Home intent arrived. That order
@@ -365,6 +391,11 @@ step at a time, and every step can be skipped:
 The guide can be seen again from Launcher settings → About → "First steps", and everything it
 asks for is in the Launcher settings as well.
 
+The APK built from the sources can also show the phone's own call log and text messages in the
+Hub, and answer a text message from there: Launcher settings → Hub → "Call log" and "Text
+messages" ask for those permissions when they are turned on, and nothing is asked before. The
+Google Play build does not have them.
+
 Phones with gesture navigation keep the screen edges for "back": the Hub can be pulled in from
 the middle of the left edge, by swiping right on Active Frames, or with the mark in the page
 indicator. Android 11 and 13 emulator images have been tested; vendor skins have not.
@@ -401,7 +432,7 @@ app/src/main/java/io/github/giannoccarol/mora10/
   apps/       app list, saved layout, grid pages, icons, folders, dragging
   frames/     Active Frames and where they come from (TaskSource)
   hub/        notification listener, store and database, accounts and their rules, list,
-              conversation, replies, people, agenda
+              conversation, replies, people, agenda, the call log and text messages (Sources)
   search/     search screen, the sources it asks, sums, measures and dates
   widgets/    the page of widgets, other apps' widgets, the launcher's own
   settings/   launcher settings (index and pages), grid preview, key shortcuts and their keyboard

@@ -54,6 +54,11 @@ HUB
 A SEARCH THAT ACTS
 • Type on the home screen, or hold the page indicator, to find apps, contacts, settings and Hub messages
 • Instant actions: "call anna", "text marco running late", "timer 5", "alarm 7:30", "map trieste", "note buy milk"
+• Answers worked out on the phone: sums, measures, dates, the time in another city
+
+WIDGETS
+• A page of widgets between Active Frames and your apps, for the launcher's own and for those of your apps
+• Clock, Hub, Agenda, Now playing, People, Quick actions, Search, Battery and storage, Note, Countdown, Stopwatch
 
 KEYBOARDS AND SQUARE SCREENS
 • Every letter can open an app, an action or a number, like the shortcuts of keyboard phones
@@ -107,6 +112,11 @@ HUB
 UNA RICERCA CHE AGISCE
 • Scrivi sulla home, o tieni premuto l'indicatore di pagina, per trovare app, contatti, impostazioni e messaggi dell'Hub
 • Azioni immediate: "chiama anna", "messaggio marco arrivo tardi", "timer 5", "sveglia 7:30", "mappa trieste", "nota comprare il latte"
+• Risposte calcolate sul telefono: conti, misure, date, l'ora in un'altra città
+
+WIDGET
+• Una pagina di widget fra gli Active Frames e le tue app, per quelli del launcher e per quelli delle tue app
+• Orologio, Hub, Agenda, In riproduzione, Persone, Azioni rapide, Ricerca, Batteria e memoria, Nota, Conto alla rovescia, Cronometro
 
 TASTIERE E SCHERMI QUADRATI
 • Ogni lettera può aprire un'app, un'azione o un numero, come le scorciatoie dei telefoni con tastiera

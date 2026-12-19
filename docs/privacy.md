@@ -18,6 +18,10 @@ cannot send anything off your phone. There are no accounts, ads, analytics, cras
 trackers. What it reads stays on your phone, in the launcher's private storage, and is deleted
 when you uninstall it.
 
+The launcher installed from Google Play is the one described here. A build made from the source
+code, or one that comes with a ROM, can do two things more, only if you allow them: see "Builds
+that are not from Google Play" below.
+
 ## What the launcher reads on your phone, and why
 
 - **Your apps.** The names and icons of the apps that can be opened, to show them on the home
@@ -49,12 +53,34 @@ when you uninstall it.
 - **Widgets.** A widget of another app that you put on the page of widgets is drawn by that app;
   the launcher gives it a place and does not read what it shows. The launcher's own widgets show
   what it already reads when you allowed it: the Hub, your appointments, your favourite contacts,
-  and the name and cover of the song that is playing (through notification access).
+  and the name and cover of the song that is playing (through notification access). The battery
+  level and the free storage they show are given by Android to any app. What you write in a note
+  or as the day of a countdown is kept with your layout.
 - **Your layout and settings**, kept in the launcher's private storage.
+
+## Builds that are not from Google Play
+
+Google Play does not let a launcher read the call log or text messages, so the build published
+there does not ask for them and cannot. A build made from the source code, or the one that comes
+inside a ROM, has two more things you can turn on in Launcher settings → Hub, each with Android's
+own permission question:
+
+- **Call log.** The Hub shows your calls, one row for each number. The call log is read on the
+  phone each time it changes; the launcher keeps no copy of it. It remembers only which rows you
+  have read, flagged or removed from the Hub.
+- **Text messages.** The Hub shows your text message conversations and their history, read from
+  the phone in the same way and not copied. If you answer one from the Hub, the launcher asks
+  for the permission to send text messages and then **sends your answer as a text message**,
+  through the phone's own messaging service, to the number of that conversation. It is sent like
+  any other text message, by your carrier and at your carrier's price, and the phone records it
+  among the sent ones. The launcher sends a text message only when you write one and press send.
+
+A ROM can grant these permissions beforehand; you can take them back in Android's settings.
 
 ## What leaves your phone
 
-Nothing, through the launcher. Three things are worth knowing:
+Nothing, through the launcher installed from Google Play. Three things are worth knowing (and,
+for other builds, the text messages you send from the Hub, described above):
 
 - **Android backup.** If backup to your Google account is on, Android may include the
   launcher's layout and settings in it. The Hub's database is excluded. The backup is run by

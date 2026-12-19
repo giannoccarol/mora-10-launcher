@@ -779,7 +779,9 @@ final class HubList extends ListView {
                     }
                 }
             }
-            keys = quick != null ? new int[] {ACT_DELETE, ACT_FLAG, ACT_LATER, ACT_APP}
+            // A call or a text message read from the phone is the phone's record: it cannot be put off.
+            keys = item != null && item.source != HubItem.SRC_NOTIFICATION ? new int[] {ACT_DELETE, ACT_FLAG}
+                    : quick != null ? new int[] {ACT_DELETE, ACT_FLAG, ACT_LATER, ACT_APP}
                     : new int[] {ACT_DELETE, ACT_FLAG, ACT_LATER};
             setContentDescription(name + ". " + body);
             invalidate();

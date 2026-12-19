@@ -20,7 +20,7 @@ Contact: lorenzo.giannoccaro998@gmail.com.
 
 ## Permissions in the release build
 
-Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.4.0):
+Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.0):
 
 | Permission | Why | Play declaration |
 |---|---|---|
@@ -37,7 +37,10 @@ Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.4.0):
 | Notification listener (special access) | The Hub | none |
 
 No SMS, call log, accessibility, all-files, exact alarm, foreground service, location, camera,
-microphone or photo permissions. No `INTERNET`. Apps are seen through `<queries>` (launcher
+microphone or photo permissions. No `INTERNET`. The main manifest does declare `READ_CALL_LOG`,
+`READ_SMS` and `SEND_SMS`, for the ROM and for builds from the sources;
+`app/src/release/AndroidManifest.xml` removes them from the Play build, and this check is what
+proves they stayed out: run it again before every upload. Apps are seen through `<queries>` (launcher
 intent, web search, dial, sms and mail), not `QUERY_ALL_PACKAGES`, so there is no package
 visibility declaration.
 

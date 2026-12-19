@@ -58,6 +58,13 @@ public final class FrameView extends View {
         // It shows the focus itself: none of Android's own grey rectangle over it.
         setDefaultFocusHighlightEnabled(false);
         setClickable(true);
+        // Held, a frame says what can be done with it: pin it, close it.
+        setLongClickable(true);
+        setOnLongClickListener(v -> {
+            closeArmed = false;
+            home.showFrameMenu(this);
+            return true;
+        });
         text.setTypeface(Ui.regular);
         text.setTextSize(Ui.uf(23));
         small.setTypeface(Ui.regular);
@@ -178,6 +185,12 @@ public final class FrameView extends View {
                 paint.setColor(0xFFFFFFFF);
                 c.drawBitmap(icon, src, dst, paint);
             }
+            if (info.resting) {
+                // Pinned and not open: the frame stands back until its app is opened.
+                paint.setColor(0x52000000);
+                c.drawRect(0, 0, w, body, paint);
+                paint.setColor(0xFFFFFFFF);
+            }
             if (hasText) {
                 int pad = Ui.u(16);
                 if (snippetLayout == null || snippetLayout.getWidth() != w - 2 * pad) {
@@ -230,8 +243,20 @@ public final class FrameView extends View {
             c.drawRect(w - closeW, body, w, h, paint);
             ink = 0xFFFFFFFF;
         }
+        // An app that is not open has nothing to close: its place shows the pin instead.
         paint.setColor(active || closeArmed ? 0xFFFFFFFF : 0xFF5C5C5C);
-        Glyph.draw(c, Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs, paint, 1.6f, scratch);
+        Glyph.draw(c, info.resting ? Glyph.TACK : Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs,
+                paint, 1.6f, scratch);
+        if (info.pinned && !info.resting) {
+            // The pin of an open app: a small disc at the corner of its picture.
+            float r = Ui.uf(17);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xB3101216);
+            c.drawCircle(r + Ui.uf(8), r + Ui.uf(8), r, paint);
+            paint.setColor(0xFFFFFFFF);
+            float g = Ui.uf(21);
+            Glyph.draw(c, Glyph.TACK, r + Ui.uf(8) - g / 2f, r + Ui.uf(8) - g / 2f, g, paint, 1.8f, scratch);
+        }
 
         if (badge > 0) {
             float r = Ui.uf(18);
@@ -260,6 +285,7 @@ public final class FrameView extends View {
     }
 
     private boolean onClose(float x, float y) {
+        if (info != null && info.resting) return false;
         return y > getHeight() - footer() - Ui.u(16) && x > getWidth() - footer() - Ui.u(34);
     }
 
@@ -272,7 +298,12 @@ public final class FrameView extends View {
             case MotionEvent.ACTION_UP:
                 if (closeArmed && onClose(e.getX(), e.getY())) {
                     closeArmed = false;
-                    setPressed(false);
+                    // The touch ends here: nothing of it is left to press the frame later, which
+                    // shows on a pinned frame, the only one that stays after it is closed.
+                    MotionEvent over = MotionEvent.obtain(e);
+                    over.setAction(MotionEvent.ACTION_CANCEL);
+                    super.onTouchEvent(over);
+                    over.recycle();
                     invalidate();
                     home.closeFrame(this);
                     return true;
@@ -299,7 +330,7 @@ public final class FrameView extends View {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
-            home.closeFrame(this);
+            if (info != null && !info.resting) home.closeFrame(this);
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {

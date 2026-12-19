@@ -87,6 +87,13 @@ margins) is worked out from the size of the view, never from a device name.
   keyboard: `tools/guide.sh shot <step> <file.png>` opens the guide at one step as a phone
   without one and saves the screen, also for a step that is left out; `tools/guide.sh next`
   presses the key under the card, `tools/guide.sh lang it-IT` changes the system's language.
+- An app is an `AppInfo`, and the same app in a work profile is another one. The saved layout
+  knows it by `key`; Active Frames, pins and the Hub's counts know it by `owner`, the package in
+  its profile. An app is opened with `HomeActivity.launchApp`, never with an intent made where
+  it is needed: only the system starts something in another profile. To try a work profile on a
+  rooted emulator: `pm create-user --profileOf 0 --managed Work`, then with the number it gives
+  `settings put --user N secure user_setup_complete 1` (without it the system keeps the profile's
+  tasks out of the recent ones) and `am start-user N`; `pm remove-user N` takes it away.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

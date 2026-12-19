@@ -54,6 +54,10 @@ holds something, the page of widgets.
 - **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
   Columns and rows are settings.
 - **Folders**: drop one icon on another. The name is edited in place.
+- **Work profile**: the apps of a work profile are on the home and in the search, each with a
+  small case on its icon, beside your own copy of the same app. Each has its own frame and its
+  own unread count. While the profile is paused they are grey, and opening one offers to turn
+  the profile on.
 - **Moving icons**: hold an icon and drag; hold it at the screen edge to carry it to another page.
 - **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
   indicator between them. The corners are the phone and the camera out of the box; hold one to
@@ -81,6 +85,10 @@ the eighth by halving the last places: eight frames are four whole ones and four
 BB10's wide square phone. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off).
+
+Hold a frame to **pin** its app. Up to four pinned apps keep their place before the others, in
+the order they were pinned, whether they are open or not: the limit of eight open apps never
+closes them, and closing one only empties its frame, which is still there to open it from.
 
 <p align="center">
   <img src="docs/screenshots/minimise.gif" width="300" alt="An app window shrinking into its Active Frame">
@@ -235,7 +243,7 @@ Everything can be reached with the D-pad focus; Enter (the trackpad click) opens
 |---|---|
 | Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon |
 | Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
-| Active Frames | Enter: resume · Del: close |
+| Active Frames | Enter: resume · Del: close · Menu: pin, app info |
 | Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
 | Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
 | Search | Enter: the first result · Shift+Enter: the other thing it can do · Tab: next kind of result · Menu: more to do with it · Up: the results |
@@ -281,6 +289,10 @@ phone without a keyboard: [0.7.1](docs/release/release-0.7.1.md). It was checked
 has not been on a phone either. It is the first of them on Google Play: sent to the closed test
 on 19 December 2026.
 
+Version 0.7.2 adds the apps of a work profile and pinned apps in Active Frames, both asked for
+by the first people who tried it: [0.7.2](docs/release/release-0.7.2.md). Checked on the
+emulators with a work profile made for the purpose; not on a phone, and not uploaded yet.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -325,6 +337,9 @@ Not done or not verified yet:
   has only test apps that post notifications of the same shapes. Settings → Hub → Diagnostics
   says, app by app and without any message text, what the Hub understood.
 - **The pinch on the Hub's list** could not be tried on the emulator, which has one finger.
+- **A work profile** was tried with one made on the emulator, not with one a company manages.
+  The shortcuts and the widgets of work apps are not listed. Android's private space and cloned
+  apps were not tried: if the system lists them as a profile they show like work apps.
 - **Widgets were tried on the emulators only**: the launcher's own, and a few of other apps
   (Gallery, the Google search bar, the Clock's digital one). A widget with a list that scrolls
   inside the page that scrolls was not tried. A widget of another app is drawn by that app: how it

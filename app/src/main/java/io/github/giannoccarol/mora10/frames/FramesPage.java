@@ -99,7 +99,8 @@ public final class FramesPage extends FrameLayout {
             if (fresh) v = new FrameView(getContext());
             else {
                 v.animate().cancel();
-                if (f.thumb == null && v.info.thumb != null) {
+                // A pinned app that was closed has no picture to show: its frame is its icon again.
+                if (f.thumb == null && v.info.thumb != null && !f.resting) {
                     f.thumb = v.info.thumb;
                     f.thumbTop = v.info.thumbTop;
                 }
@@ -110,8 +111,8 @@ public final class FramesPage extends FrameLayout {
             v.setScaleY(1f);
             v.setTranslationX(0);
             v.setTranslationY(0);
-            v.setBadge(home.hubUnreadFor(f.pkg));
-            v.setSnippet(f.thumb == null ? home.hubSnippetFor(f.pkg) : null);
+            v.setBadge(home.hubUnreadFor(f));
+            v.setSnippet(f.thumb == null ? home.hubSnippetFor(f) : null);
             grid.put(v);
             final FrameView view = v;
             if (f.thumb == null || fresh) home.tasks().loadThumb(f, view::invalidate);
@@ -153,8 +154,8 @@ public final class FramesPage extends FrameLayout {
     public void refreshHubInfo() {
         for (int i = 0; i < grid.getChildCount(); i++) {
             FrameView v = (FrameView) grid.getChildAt(i);
-            v.setBadge(home.hubUnreadFor(v.info.pkg));
-            v.setSnippet(v.info.thumb == null ? home.hubSnippetFor(v.info.pkg) : null);
+            v.setBadge(home.hubUnreadFor(v.info));
+            v.setSnippet(v.info.thumb == null ? home.hubSnippetFor(v.info) : null);
         }
     }
 
@@ -166,14 +167,17 @@ public final class FramesPage extends FrameLayout {
         return null;
     }
 
-    public FrameView viewForTask(int taskId, String pkg) {
+    /**
+     * @param owner the app's package in its profile, for when no frame has that task
+     */
+    public FrameView viewForTask(int taskId, String owner) {
         for (int i = 0; i < grid.getChildCount(); i++) {
             FrameView v = (FrameView) grid.getChildAt(i);
             if (taskId >= 0 && v.info.taskId == taskId) return v;
         }
-        for (int i = 0; i < grid.getChildCount() && pkg != null; i++) {
+        for (int i = 0; i < grid.getChildCount() && owner != null; i++) {
             FrameView v = (FrameView) grid.getChildAt(i);
-            if (pkg.equals(v.info.pkg)) return v;
+            if (owner.equals(v.info.owner)) return v;
         }
         return null;
     }

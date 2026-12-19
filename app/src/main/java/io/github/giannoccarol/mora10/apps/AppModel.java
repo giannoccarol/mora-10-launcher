@@ -4,30 +4,40 @@
  */
 package io.github.giannoccarol.mora10.apps;
 
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.util.DisplayMetrics;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** The list of installed, launchable apps with their icons. Loaded off the main thread. */
 public final class AppModel {
@@ -41,11 +51,35 @@ public final class AppModel {
     private volatile List<AppInfo> apps = Collections.emptyList();
     private volatile HashMap<String, AppInfo> byKey = new HashMap<>();
     private volatile HashMap<String, AppInfo> byPkg = new HashMap<>();
-    private boolean loaded;
+    private volatile HashMap<String, AppInfo> byOwner = new HashMap<>();
+    /** The serial numbers of the profiles beside the launcher's own. */
+    private volatile Set<Long> workSerials = Collections.emptySet();
+    /** The system's number for each such profile, which is how a task says whose it is. */
+    private volatile HashMap<Integer, Long> serialById = new HashMap<>();
+    private final UserManager users;
+    private volatile boolean loaded;
 
     public AppModel(Context context) {
         this.context = context;
+        users = (UserManager) context.getSystemService(Context.USER_SERVICE);
         launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+        // A work profile that comes, goes, or is paused and turned on again changes the list.
+        IntentFilter profiles = new IntentFilter();
+        profiles.addAction(Intent.ACTION_MANAGED_PROFILE_ADDED);
+        profiles.addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED);
+        profiles.addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
+        profiles.addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE);
+        profiles.addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED);
+        try {
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, Intent intent) {
+                    reload();
+                }
+            }, profiles);
+        } catch (RuntimeException e) {
+            // The list is still read again when a package changes.
+        }
         launcherApps.registerCallback(new LauncherApps.Callback() {
             @Override
             public void onPackageRemoved(String packageName, UserHandle user) {
@@ -96,9 +130,46 @@ public final class AppModel {
         return byKey.get(key);
     }
 
-    /** The main launcher entry of a package, or null when it has none. */
+    /** The main launcher entry of a package in the launcher's own profile, or null when it has none. */
     public AppInfo forPackage(String pkg) {
         return byPkg.get(pkg);
+    }
+
+    /** The main launcher entry of a package in a profile ({@link AppInfo#owner}), or null. */
+    public AppInfo forOwner(String owner) {
+        return owner == null ? null : byOwner.get(owner);
+    }
+
+    /** The serial numbers of the profiles beside the launcher's own: a work profile, when there is one. */
+    public Set<Long> workSerials() {
+        return workSerials;
+    }
+
+    /** What a package is known by when it belongs to the profile with this serial number. */
+    public String ownerOf(String pkg, long serial) {
+        return AppInfo.owner(pkg, serial, workSerials.contains(serial));
+    }
+
+    /**
+     * What a package is known by when it belongs to the profile the system numbers so (the user
+     * id of a task): the package alone for the launcher's own profile or one that is not known.
+     */
+    public String ownerById(String pkg, int userId) {
+        Long serial = serialById.get(userId);
+        return serial == null ? pkg : AppInfo.owner(pkg, serial, true);
+    }
+
+    /**
+     * Asks the system to turn a paused work profile on again. Android lets the home app do it.
+     *
+     * @return false when it could not even be asked
+     */
+    public boolean resume(AppInfo app) {
+        try {
+            return users.requestQuietModeEnabled(false, app.user);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public LauncherApps launcherApps() {
@@ -110,41 +181,78 @@ public final class AppModel {
             final ArrayList<AppInfo> list = new ArrayList<>();
             final HashMap<String, AppInfo> keys = new HashMap<>();
             final HashMap<String, AppInfo> pkgs = new HashMap<>();
+            final HashMap<String, AppInfo> owners = new HashMap<>();
+            final HashSet<Long> work = new HashSet<>();
+            final HashMap<Integer, Long> ids = new HashMap<>();
             int size = iconSize();
-            List<LauncherActivityInfo> infos;
+            // The launcher's own profile first, then the ones beside it: a work profile.
+            UserHandle me = Process.myUserHandle();
+            ArrayList<UserHandle> profiles = new ArrayList<>();
+            profiles.add(me);
             try {
-                infos = launcherApps.getActivityList(null, Process.myUserHandle());
+                for (UserHandle u : launcherApps.getProfiles()) if (!u.equals(me)) profiles.add(u);
             } catch (RuntimeException e) {
-                infos = Collections.emptyList();
+                // Its own apps are enough to be a home screen.
             }
             HashMap<String, AppInfo> old = byKey;
-            for (LauncherActivityInfo info : infos) {
-                ComponentName cn = info.getComponentName();
-                if (cn.getPackageName().equals(context.getPackageName())) continue;
-                boolean system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-                AppInfo app = new AppInfo(cn, String.valueOf(info.getLabel()), system);
-                AppInfo previous = old.get(app.key);
-                if (previous != null && previous.icon != null && previous.icon.getWidth() == size
-                        && previous.label.equals(app.label)) {
-                    app.icon = previous.icon;
-                    app.tint = previous.tint;
-                } else {
+            for (UserHandle user : profiles) {
+                boolean other = !user.equals(me);
+                long serial = users.getSerialNumberForUser(user);
+                boolean paused = false;
+                if (other) {
+                    work.add(serial);
+                    // A user handle's hash is the system's number for the user: no other way to it from here.
+                    ids.put(user.hashCode(), serial);
                     try {
-                        app.icon = render(info.getIcon(DisplayMetrics.DENSITY_XXHIGH), size);
+                        paused = users.isQuietModeEnabled(user);
                     } catch (RuntimeException e) {
-                        app.icon = render(context.getPackageManager().getDefaultActivityIcon(), size);
+                        // Taken as running.
                     }
-                    app.tint = tintOf(app.icon);
                 }
-                list.add(app);
-                keys.put(app.key, app);
-                if (!pkgs.containsKey(app.pkg)) pkgs.put(app.pkg, app);
+                List<LauncherActivityInfo> infos;
+                try {
+                    infos = launcherApps.getActivityList(null, user);
+                } catch (RuntimeException e) {
+                    infos = Collections.emptyList();
+                }
+                for (LauncherActivityInfo info : infos) {
+                    ComponentName cn = info.getComponentName();
+                    if (cn.getPackageName().equals(context.getPackageName())) continue;
+                    boolean system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                    AppInfo app = new AppInfo(cn, String.valueOf(info.getLabel()), system, user, serial, other);
+                    app.paused = paused;
+                    AppInfo previous = old.get(app.key);
+                    if (previous != null && previous.icon != null && previous.icon.getWidth() == size
+                            && previous.label.equals(app.label) && previous.paused == paused) {
+                        app.icon = previous.icon;
+                        app.tint = previous.tint;
+                    } else {
+                        try {
+                            app.icon = render(info.getIcon(DisplayMetrics.DENSITY_XXHIGH), size);
+                        } catch (RuntimeException e) {
+                            app.icon = render(context.getPackageManager().getDefaultActivityIcon(), size);
+                        }
+                        app.tint = tintOf(app.icon);
+                        if (other) app.icon = marked(app.icon, paused);
+                    }
+                    list.add(app);
+                    keys.put(app.key, app);
+                    if (!other && !pkgs.containsKey(app.pkg)) pkgs.put(app.pkg, app);
+                    if (!owners.containsKey(app.owner)) owners.put(app.owner, app);
+                }
             }
-            Collections.sort(list, (a, b) -> a.folded.compareTo(b.folded));
+            Collections.sort(list, (a, b) -> {
+                int byName = a.folded.compareTo(b.folded);
+                // Of two apps with one name, the user's own comes before the one of work.
+                return byName != 0 ? byName : Boolean.compare(a.work, b.work);
+            });
             App.MAIN.post(() -> {
                 apps = list;
                 byKey = keys;
                 byPkg = pkgs;
+                byOwner = owners;
+                workSerials = work;
+                serialById = ids;
                 loaded = true;
                 for (Listener l : new ArrayList<>(listeners)) l.onAppsChanged();
             });
@@ -191,6 +299,41 @@ public final class AppModel {
         }
         return bmp;
     }
+
+    /**
+     * The icon of an app of a work profile: the same icon with a small case at its corner, so the
+     * two copies of an app can be told apart; grey and faint while the profile is paused.
+     */
+    private static Bitmap marked(Bitmap icon, boolean paused) {
+        int size = icon.getWidth();
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        if (paused) {
+            ColorMatrix grey = new ColorMatrix();
+            grey.setSaturation(0f);
+            p.setColorFilter(new ColorMatrixColorFilter(grey));
+            p.setAlpha(120);
+        }
+        c.drawBitmap(icon, 0, 0, p);
+        p.setColorFilter(null);
+        p.setAlpha(255);
+        float r = size * 0.19f;
+        float cx = size - r;
+        float cy = size - r;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFFFFFFF);
+        c.drawCircle(cx, cy, r, p);
+        p.setColor(paused ? 0xFF7A8290 : WORK);
+        c.drawCircle(cx, cy, r * 0.86f, p);
+        p.setColor(0xFFFFFFFF);
+        float g = r * 1.25f;
+        Glyph.draw(c, Glyph.WORK, cx - g / 2f, cy - g / 2f, g, p, 2.2f, new Path());
+        return out;
+    }
+
+    /** The blue of the work mark. */
+    public static final int WORK = 0xFF1A73E8;
 
     static int tintOf(Bitmap icon) {
         Bitmap small = Bitmap.createScaledBitmap(icon, 12, 12, true);

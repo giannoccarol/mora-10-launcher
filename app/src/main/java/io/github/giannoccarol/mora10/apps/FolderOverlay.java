@@ -169,7 +169,7 @@ public final class FolderOverlay extends FrameLayout {
             v.parentFolder = f;
             v.bindApp(app);
             v.setEdit(edit);
-            v.setBadge(home.badgeForPackage(app.pkg));
+            v.setBadge(home.badgeFor(app));
             cells.addView(v);
         }
         if (focusName) {

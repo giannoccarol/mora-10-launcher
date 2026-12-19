@@ -463,7 +463,15 @@
     <string name="set_usage_access">Usage access</string>
     <string name="set_usage_access_sum">Lets Active Frames show apps opened from elsewhere too</string>
     <string name="set_frames_limit">Keep eight apps open</string>
-    <string name="set_frames_limit_sum">Opening a ninth closes the oldest</string>
+    <string name="set_frames_limit_sum">Opening a ninth closes the oldest; pinned apps are never closed for it</string>
+    <string name="frame_pin">Pin to the top</string>
+    <string name="frame_unpin">Unpin</string>
+    <string name="frame_pin_full">%1$d apps can be pinned: unpin one first</string>
+    <string name="work_profile">Work profile</string>
+    <string name="work_paused_short">Work profile, paused</string>
+    <string name="work_paused">Work apps are paused</string>
+    <string name="work_paused_text">Turn the work profile on to open %1$s.</string>
+    <string name="work_turn_on">Turn on</string>
     <string name="set_priv_details">System capabilities</string>
     <string name="cap_tasks">List open apps</string>
     <string name="cap_close">Close apps</string>

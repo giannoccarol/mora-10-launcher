@@ -521,7 +521,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         boolean longText = it.text != null && it.text.length() > 90;
         if (!chat && !hasActions && !longText) {
             // Nothing to read or answer here: go straight to the app, as tapping the notification would.
-            home.noteExternalLaunch(it.pkg);
+            home.noteExternalLaunch(it.pkg, it.user);
             if (store.open(home, it)) return;
             // Nothing to open either (a notification without a target): show it in full instead.
         }
@@ -643,7 +643,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     @Override
     public void openInApp(HubItem it) {
         if (it == null) return;
-        home.noteExternalLaunch(it.pkg);
+        home.noteExternalLaunch(it.pkg, it.user);
         if (!store.open(home, it)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
     }
 
@@ -753,7 +753,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                     openItem(it, reply);
                 } else {
                     // It cannot be answered from here: straight to its chat in the app.
-                    home.noteExternalLaunch(it.pkg);
+                    home.noteExternalLaunch(it.pkg, it.user);
                     if (!store.open(home, it)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
                 }
             }

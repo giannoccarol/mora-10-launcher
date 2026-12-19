@@ -626,26 +626,29 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (!Prefs.bool(this, Prefs.SHOW_BADGES, true)) return 0;
         if (!it.isFolder()) {
             AppInfo a = apps.get(it.key);
-            return a == null ? 0 : hubStore.unreadFor(a.pkg);
+            return a == null ? 0 : hubStore.unreadFor(a.pkg, a.serial, a.work);
         }
         int n = 0;
         for (String key : it.apps) {
             AppInfo a = apps.get(key);
-            if (a != null) n += hubStore.unreadFor(a.pkg);
+            if (a != null) n += hubStore.unreadFor(a.pkg, a.serial, a.work);
         }
         return n;
     }
 
-    public int badgeForPackage(String pkg) {
-        return Prefs.bool(this, Prefs.SHOW_BADGES, true) ? hubStore.unreadFor(pkg) : 0;
+    /** What is unread of an app, in its own profile. */
+    public int badgeFor(AppInfo a) {
+        return Prefs.bool(this, Prefs.SHOW_BADGES, true) ? hubStore.unreadFor(a.pkg, a.serial, a.work) : 0;
     }
 
-    public int hubUnreadFor(String pkg) {
-        return hubStore.unreadFor(pkg);
+    public int hubUnreadFor(FrameInfo f) {
+        AppInfo a = f.app;
+        return a != null ? hubStore.unreadFor(a.pkg, a.serial, a.work) : hubStore.unreadFor(f.pkg, 0, false);
     }
 
-    public String hubSnippetFor(String pkg) {
-        return hubStore.snippetFor(pkg);
+    public String hubSnippetFor(FrameInfo f) {
+        AppInfo a = f.app;
+        return a != null ? hubStore.snippetFor(a.pkg, a.serial, a.work) : hubStore.snippetFor(f.pkg, 0, false);
     }
 
     private void onHubChanged() {
@@ -692,7 +695,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     private void uninstall(AppInfo app) {
-        startSafely(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null)), null);
+        Intent i = new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null));
+        // The app of a work profile is removed from that profile, not from the user's own.
+        if (app.work) i.putExtra(Intent.EXTRA_USER, app.user);
+        startSafely(i, null);
     }
 
     public void setEditMode(boolean on) {
@@ -727,7 +733,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         a.add(new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> launchApp(app, null)));
         a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
             try {
-                apps.launcherApps().startAppDetailsActivity(app.component, android.os.Process.myUserHandle(), null, null);
+                apps.launcherApps().startAppDetailsActivity(app.component, app.user, null, null);
             } catch (RuntimeException e) {
                 toast(R.string.app_not_found);
             }
@@ -915,35 +921,42 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      * and the frame grows to fill the screen. It is the way home, played backwards.
      */
     public void launchApp(final AppInfo app, View source) {
-        final Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(app.component)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (app.paused) {
+            // Its work profile is paused: nothing of it opens until the profile is turned on.
+            Sheet.confirm(this, getString(R.string.work_paused), getString(R.string.work_paused_text, app.label),
+                    getString(R.string.work_turn_on), false, () -> {
+                        if (!apps.resume(app)) toast(R.string.app_not_found);
+                    });
+            return;
+        }
         if (!Prefs.bool(this, Prefs.LAUNCH_VIA_FRAMES, true)) {
-            if (startSafely(i, source)) noteExternalLaunch(app.pkg);
+            if (startApp(app, source)) noteExternalLaunch(app.owner);
             return;
         }
         if (launchingFrame != null) return;
         if (search != null) closeSearch(false);
         if (editMode) setEditMode(false);
         if (hubProgress > 0) settleHub(false, false);
-        noteExternalLaunch(app.pkg);
+        noteExternalLaunch(app.owner);
 
         ArrayList<FrameInfo> order = new ArrayList<>(framesPage.frames());
         FrameInfo frame = null;
         for (int k = 0; k < order.size(); k++) {
-            if (app.pkg.equals(order.get(k).pkg)) {
-                frame = order.remove(k);
+            if (app.owner.equals(order.get(k).owner)) {
+                frame = order.get(k);
                 break;
             }
         }
         if (frame == null) {
             frame = new FrameInfo();
             frame.pkg = app.pkg;
+            frame.owner = app.owner;
             frame.component = app.component;
             frame.app = app;
             frame.label = app.label;
         }
-        order.add(0, frame);
+        // A pinned app opens where it is pinned; any other takes the first place after the pinned ones.
+        final int place = TaskSource.promote(order, frame);
         while (order.size() > TaskSource.MAX_FRAMES) order.remove(order.size() - 1);
 
         final FrameInfo target = frame;
@@ -989,11 +1002,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (sprite != null && framesPage.getWidth() > 0) {
             Rect slot = new Rect();
             Rect to = new Rect();
-            framesPage.slotOnScreen(0, slot);
+            framesPage.slotOnScreen(place, slot);
             // The frames are a page to the left of the one in sight: where the slot will be.
             if (!wasOnFrames) slot.offset(pager.getScrollX(), 0);
             boolean picture = target.thumb != null;
-            String line = picture ? null : hubSnippetFor(target.pkg);
+            String line = picture ? null : hubSnippetFor(target);
             FrameView.artIn(slot, picture, line != null && line.length() > 0, to);
             root.fly(sprite, from, to, picture, wasOnFrames ? Motion.MOVE : Motion.ENTER);
         }
@@ -1001,16 +1014,44 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         root.postDelayed(() -> {
             if (launchingFrame != target) return;
             FrameView v = framesPage.viewFor(target.key());
-            if (!startSafely(i, v)) {
+            if (!startApp(app, v)) {
                 launchingFrame = null;
                 tasks.refresh();
             }
         }, wasOnFrames ? 220 : 320);
     }
 
-    public void noteExternalLaunch(String pkg) {
-        lastLaunched = pkg;
-        tasks.noteLaunch(pkg);
+    /** Starts an app in the profile it belongs to: its own, or the work profile. */
+    private boolean startApp(AppInfo app, View source) {
+        if (!app.work) {
+            return startSafely(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setComponent(app.component)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), source);
+        }
+        try {
+            // Only the system starts something in another profile, and it does it for the home app.
+            Rect from = source != null && source.isAttachedToWindow() ? sourceRect(source) : null;
+            apps.launcherApps().startMainActivity(app.component, app.user, from, launchOptions(source));
+            return true;
+        } catch (RuntimeException e) {
+            Haptics.refuse(root);
+            toast(R.string.app_not_found);
+            return false;
+        }
+    }
+
+    /**
+     * @param owner the app's package in its profile ({@link AppInfo#owner}); the package alone
+     *     for an app of the user's own profile
+     */
+    public void noteExternalLaunch(String owner) {
+        lastLaunched = owner;
+        tasks.noteLaunch(owner);
+    }
+
+    /** The same for something opened from the Hub, which knows the profile by its serial number. */
+    public void noteExternalLaunch(String pkg, long serial) {
+        noteExternalLaunch(apps.ownerOf(pkg, serial));
     }
 
     public boolean startSafely(Intent intent, View source) {
@@ -1100,9 +1141,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void openFrame(FrameView v) {
         FrameInfo f = v.info;
+        if (f.app != null && f.app.paused) {
+            launchApp(f.app, v);
+            return;
+        }
         Bundle opts = launchOptions(v);
-        lastLaunched = f.pkg;
-        tasks.noteLaunch(f.pkg);
+        String owner = f.owner != null ? f.owner : f.pkg;
+        lastLaunched = owner;
+        tasks.noteLaunch(owner);
         if (f.taskId >= 0) {
             if (Priv.canStartFromRecents(this) && Priv.startFromRecents(f.taskId, opts)) return;
             try {
@@ -1112,12 +1158,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 // Fall through to a plain launch.
             }
         }
-        Intent i = null;
         if (f.app != null) {
-            i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(f.app.component);
-        } else {
-            i = getPackageManager().getLaunchIntentForPackage(f.pkg);
+            startApp(f.app, v);
+            return;
         }
+        Intent i = getPackageManager().getLaunchIntentForPackage(f.pkg);
         if (i == null) {
             toast(R.string.app_not_found);
             return;
@@ -1132,9 +1177,51 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void closeFrame(final FrameView v) {
         final FrameInfo f = v.info;
+        if (f.resting) return;
         Haptics.tick(v);
+        if (f.pinned) {
+            // A pinned app is closed and its frame stays where it is, empty.
+            v.animate().alpha(0.4f).setDuration(Motion.QUICK).setInterpolator(Motion.IN)
+                    .withEndAction(() -> tasks.close(f)).start();
+            return;
+        }
         v.animate().scaleX(0.82f).scaleY(0.82f).alpha(0f).setDuration(Motion.QUICK).setInterpolator(Motion.IN)
                 .withEndAction(() -> tasks.close(f)).start();
+    }
+
+    /** What can be done with a frame that is held: open it, pin it or let it go, close it. */
+    public void showFrameMenu(final FrameView v) {
+        final FrameInfo f = v.info;
+        if (f == null) return;
+        Haptics.hold(v);
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> openFrame(v)));
+        final String owner = f.owner != null ? f.owner : f.pkg;
+        if (f.pinned) {
+            a.add(new SideMenu.Action(Glyph.TACK, getString(R.string.frame_unpin), () -> tasks.setPinned(owner, false)));
+        } else if (f.app != null) {
+            a.add(new SideMenu.Action(Glyph.TACK, getString(R.string.frame_pin), () -> {
+                if (tasks.canPin()) {
+                    tasks.setPinned(owner, true);
+                } else {
+                    Haptics.refuse(v);
+                    Toast.makeText(this, getString(R.string.frame_pin_full, TaskSource.MAX_PINNED), Toast.LENGTH_SHORT)
+                            .show();
+                }
+            }));
+        }
+        if (f.app != null) {
+            final AppInfo app = f.app;
+            a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
+                try {
+                    apps.launcherApps().startAppDetailsActivity(app.component, app.user, null, null);
+                } catch (RuntimeException e) {
+                    toast(R.string.app_not_found);
+                }
+            }));
+        }
+        if (!f.resting) a.add(new SideMenu.Action(Glyph.CLOSE, getString(R.string.close), () -> closeFrame(v)));
+        SideMenu.show(root, f.label, a);
     }
 
     public void showFrames() {
@@ -1163,18 +1250,21 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         setHubProgress(0f);
         hubOpen = false;
         showFramesNow();
-        // The app that is being left becomes the first frame; make room for it straight away.
+        // The app that is being left becomes the first frame after the pinned ones, or goes back
+        // to its own place if it is pinned; make room for it straight away.
         ArrayList<FrameInfo> order = new ArrayList<>(framesPage.frames());
+        int place = 0;
+        while (place < order.size() && order.get(place).pinned) place++;
         for (int i = 0; i < order.size(); i++) {
             if (order.get(i).taskId == taskId) {
-                order.add(0, order.remove(i));
+                place = TaskSource.promote(order, order.get(i));
                 break;
             }
         }
         framesPage.bind(order, true);
         tasks.refresh();
         Rect r = new Rect();
-        framesPage.slotOnScreen(0, r);
+        framesPage.slotOnScreen(place, r);
         r.bottom -= FrameView.footer();
         return r;
     }
@@ -1598,6 +1688,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             }
             if (code == KeyEvent.KEYCODE_MENU) {
                 if (focus instanceof IconView) showIconMenu((IconView) focus);
+                else if (focus instanceof FrameView) showFrameMenu((FrameView) focus);
                 else showHomeMenu();
                 return true;
             }

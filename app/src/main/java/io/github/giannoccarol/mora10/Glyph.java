@@ -83,6 +83,11 @@ public final class Glyph extends Drawable {
     public static final String PIN =
             "M12 21 C12 21 5.5 14.5 5.5 10 C5.5 6.4 8.4 3.5 12 3.5 C15.6 3.5 18.5 6.4 18.5 10 C18.5 14.5 12 21 12 21 Z "
                     + "O12 10 2.5";
+    /** A pushpin: something kept in its place. */
+    public static final String TACK = "M8.5 4.5 H15.5 M9.5 4.5 V10 L7 14 H17 L14.5 10 V4.5 M12 14 V20.5";
+    /** A case: an app of the work profile. */
+    public static final String WORK =
+            "R4 8 20 19 2 M9 8 V6.3 C9 5.3 9.7 4.6 10.7 4.6 H13.3 C14.3 4.6 15 5.3 15 6.3 V8 M4 13 H20";
     public static final String UNREAD = "F:O12 12 5";
     public static final String READ = "O12 12 5";
     public static final String KEY = "R3 7 21 17 2 M6.5 10.5 H7.5 M10 10.5 H11 M13.5 10.5 H14.5 M17 10.5 H18 M7.5 14 H16.5";

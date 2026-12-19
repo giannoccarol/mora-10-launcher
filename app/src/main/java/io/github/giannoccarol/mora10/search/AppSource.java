@@ -50,6 +50,11 @@ final class AppSource extends Source {
             r.markAt = Match.at(a.folded, q);
             r.markLen = q.folded.length();
         }
+        if (a.work) {
+            // The same name as the user's own copy: the line under it says which one this is.
+            r.subtitle = c.getString(a.paused ? R.string.work_paused_short : R.string.work_profile);
+            return r;
+        }
         r.more(Glyph.INFO, c.getString(R.string.menu_app_info),
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.pkg, null)));
         if (!a.system) {

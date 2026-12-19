@@ -17,12 +17,14 @@ import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.priv.Priv;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 
@@ -33,11 +35,21 @@ import java.util.List;
  * real closing. Unprivileged: the apps opened from this launcher, plus the usage statistics when
  * the user has granted "usage access"; closing then only forgets the frame and asks the system to
  * stop the app's background processes.
+ *
+ * A few apps can be pinned. A pinned app has its frame before the others, in the order they were
+ * pinned, whether it is open or not; the limit of open apps leaves it alone, and closing it only
+ * empties its frame. Apps are told apart by package and profile, so the app of a work profile has
+ * a frame of its own.
  */
 public final class TaskSource {
     public static final int MAX_FRAMES = 8;
+    /** Half the frames can be pinned: the other half is always there for whatever is opened next. */
+    public static final int MAX_PINNED = 4;
+    /** Asks the system for the tasks of the profiles beside the user's own (hidden RECENT_INCLUDE_PROFILES). */
+    private static final int INCLUDE_PROFILES = 0x0004;
     private static final String KEY_LOCAL = "frames_local";
     private static final String KEY_CLOSED = "frames_closed";
+    private static final String KEY_PINNED = "frames_pinned";
     private static final long WINDOW_MS = 24L * 60 * 60 * 1000;
 
     public interface Listener {
@@ -49,6 +61,8 @@ public final class TaskSource {
     private final ArrayList<Listener> listeners = new ArrayList<>();
     private final HashMap<String, Long> local = new HashMap<>();
     private final HashMap<String, Long> closed = new HashMap<>();
+    /** The pinned apps by {@link AppInfo#owner}, in the order they were pinned. */
+    private final ArrayList<String> pinned = new ArrayList<>();
     private final java.util.concurrent.ConcurrentHashMap<String, Priv.Snapshot> thumbs =
             new java.util.concurrent.ConcurrentHashMap<>();
     private List<FrameInfo> frames = Collections.emptyList();
@@ -63,6 +77,109 @@ public final class TaskSource {
         SharedPreferences sp = Prefs.get(context);
         readMap(sp.getString(KEY_LOCAL, null), local);
         readMap(sp.getString(KEY_CLOSED, null), closed);
+        try {
+            JSONArray a = new JSONArray(sp.getString(KEY_PINNED, "[]"));
+            for (int i = 0; i < a.length(); i++) pinned.add(a.getString(i));
+        } catch (JSONException ignored) {
+            // Nothing pinned.
+        }
+    }
+
+    // ---- pinned apps ---------------------------------------------------------------------
+
+    public synchronized boolean isPinned(String owner) {
+        return owner != null && pinned.contains(owner);
+    }
+
+    /** False when as many apps are pinned as can be. */
+    public boolean canPin() {
+        return pins().size() < MAX_PINNED;
+    }
+
+    /** Pins an app after the ones already pinned, or lets it go; the frames are read again. */
+    public void setPinned(String owner, boolean on) {
+        if (owner == null) return;
+        JSONArray a = new JSONArray();
+        ArrayList<String> installed = pins();
+        synchronized (this) {
+            pinned.remove(owner);
+            // An app that is gone gives its place up to one that is pinned now.
+            if (on && pinned.size() >= MAX_PINNED) pinned.retainAll(installed);
+            if (on && pinned.size() < MAX_PINNED) pinned.add(owner);
+            for (String p : pinned) a.put(p);
+        }
+        Prefs.get(context).edit().putString(KEY_PINNED, a.toString()).apply();
+        refresh();
+    }
+
+    /**
+     * The pinned apps that are there to be shown, in the order they were pinned. One that was
+     * uninstalled, or whose profile is gone, keeps its pin and takes no place until it is back.
+     */
+    private ArrayList<String> pins() {
+        ArrayList<String> out;
+        synchronized (this) {
+            out = new ArrayList<>(pinned);
+        }
+        // Before the apps are listed nothing can be told from one that is missing.
+        if (App.get().apps().isLoaded()) {
+            for (Iterator<String> it = out.iterator(); it.hasNext(); ) {
+                if (App.get().apps().forOwner(it.next()) == null) it.remove();
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Puts the pinned apps before the other frames, in the order they were pinned: each with the
+     * frame of its open app, or with an empty one that opens it.
+     */
+    private List<FrameInfo> withPinned(List<FrameInfo> open) {
+        ArrayList<String> pins = pins();
+        if (pins.isEmpty()) return open;
+        ArrayList<FrameInfo> rest = new ArrayList<>(open);
+        ArrayList<FrameInfo> out = new ArrayList<>();
+        for (String owner : pins) {
+            FrameInfo f = null;
+            for (int i = 0; i < rest.size(); i++) {
+                if (owner.equals(rest.get(i).owner)) {
+                    f = rest.remove(i);
+                    break;
+                }
+            }
+            if (f == null) {
+                AppInfo app = App.get().apps().forOwner(owner);
+                // Uninstalled, or its profile is gone: the pin waits for it without a frame.
+                if (app == null) continue;
+                f = new FrameInfo();
+                f.pkg = app.pkg;
+                f.owner = owner;
+                f.component = app.component;
+                f.app = app;
+                f.label = app.label;
+                f.resting = true;
+            }
+            f.pinned = true;
+            out.add(f);
+        }
+        out.addAll(rest);
+        return out;
+    }
+
+    /**
+     * Moves a frame to where it belongs among these: a pinned one stays where it is, any other
+     * becomes the first after the pinned ones, which is where the app just opened or left goes.
+     *
+     * @return the place it has now
+     */
+    public static int promote(ArrayList<FrameInfo> order, FrameInfo f) {
+        int at = order.indexOf(f);
+        if (f.pinned && at >= 0) return at;
+        if (at >= 0) order.remove(at);
+        int first = 0;
+        while (first < order.size() && order.get(first).pinned) first++;
+        order.add(first, f);
+        return first;
     }
 
     private static void readMap(String json, HashMap<String, Long> out) {
@@ -108,12 +225,16 @@ public final class TaskSource {
         return frames;
     }
 
-    /** Remembers that an app was opened from the launcher. */
-    public void noteLaunch(String pkg) {
-        if (pkg == null || pkg.equals(context.getPackageName())) return;
+    /**
+     * Remembers that an app was opened from the launcher.
+     *
+     * @param owner the app's package in its profile ({@link AppInfo#owner})
+     */
+    public void noteLaunch(String owner) {
+        if (owner == null || owner.equals(context.getPackageName())) return;
         synchronized (this) {
-            local.put(pkg, System.currentTimeMillis());
-            closed.remove(pkg);
+            local.put(owner, System.currentTimeMillis());
+            closed.remove(owner);
         }
         persist();
     }
@@ -121,7 +242,7 @@ public final class TaskSource {
     /** Reloads the list off the main thread and tells the listeners. */
     public void refresh() {
         App.IO.execute(() -> {
-            final List<FrameInfo> list = privileged() ? loadSystem() : loadLocal();
+            final List<FrameInfo> list = withPinned(privileged() ? loadSystem() : loadLocal());
             for (FrameInfo f : list) {
                 Priv.Snapshot t = thumbs.get(f.key());
                 if (t != null) {
@@ -140,11 +261,15 @@ public final class TaskSource {
         ArrayList<FrameInfo> out = new ArrayList<>();
         List<ActivityManager.RecentTaskInfo> tasks;
         try {
-            tasks = am.getRecentTasks(MAX_FRAMES + 8, ActivityManager.RECENT_IGNORE_UNAVAILABLE);
+            tasks = am.getRecentTasks(MAX_FRAMES + 8, ActivityManager.RECENT_IGNORE_UNAVAILABLE | INCLUDE_PROFILES);
         } catch (RuntimeException e) {
             return out;
         }
         boolean closeExtra = Prefs.bool(context, Prefs.FRAME_LIMIT_CLOSE, true) && Priv.canRemoveTasks(context);
+        // Every pinned app has a place, open or not; the rest of the places is for the others.
+        ArrayList<String> pins = pins();
+        HashSet<String> pinsOpen = new HashSet<>();
+        int free = MAX_FRAMES - pins.size();
         for (ActivityManager.RecentTaskInfo t : tasks) {
             ComponentName cn = t.baseActivity != null ? t.baseActivity
                     : t.baseIntent != null ? t.baseIntent.getComponent() : null;
@@ -156,7 +281,12 @@ public final class TaskSource {
                     || (t.baseIntent != null && t.baseIntent.hasCategory(Intent.CATEGORY_HOME))) {
                 continue;
             }
-            if (out.size() >= MAX_FRAMES) {
+            String owner = App.get().apps().ownerById(pkg, userIdOf(t));
+            if (pins.contains(owner) && pinsOpen.add(owner)) {
+                // The task of a pinned app: it is never the one too many.
+            } else if (free > 0) {
+                free--;
+            } else {
                 // BB10 keeps eight apps open: opening one more closes the oldest.
                 if (closeExtra) Priv.removeTask(t.taskId);
                 continue;
@@ -164,14 +294,25 @@ public final class TaskSource {
             FrameInfo f = new FrameInfo();
             f.taskId = t.taskId;
             f.pkg = pkg;
+            f.owner = owner;
             f.component = cn;
-            f.app = App.get().apps().forPackage(pkg);
+            f.app = App.get().apps().forOwner(owner);
+            if (f.app == null) f.app = App.get().apps().forPackage(pkg);
             CharSequence label = t.taskDescription != null ? t.taskDescription.getLabel() : null;
             f.label = label != null && label.length() > 0 ? label.toString()
                     : f.app != null ? f.app.label : pkg;
             out.add(f);
         }
         return out;
+    }
+
+    /** The system's number of the user a task belongs to, or -1 where it does not say. */
+    private static int userIdOf(ActivityManager.RecentTaskInfo t) {
+        try {
+            return t.getClass().getField("userId").getInt(t);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return -1;
+        }
     }
 
     private List<FrameInfo> loadLocal() {
@@ -201,24 +342,34 @@ public final class TaskSource {
             }
             closedCopy = new HashMap<>(closed);
         }
-        ArrayList<FrameInfo> out = new ArrayList<>();
+        ArrayList<FrameInfo> all = new ArrayList<>();
         for (HashMap.Entry<String, Long> e : seen.entrySet()) {
-            String pkg = e.getKey();
-            if (pkg.equals(context.getPackageName())) continue;
-            Long closedAt = closedCopy.get(pkg);
+            // What the launcher opened is remembered by package and profile; the usage statistics
+            // know the user's own profile only.
+            String owner = e.getKey();
+            if (owner.equals(context.getPackageName())) continue;
+            Long closedAt = closedCopy.get(owner);
             if (closedAt != null && closedAt >= e.getValue()) continue;
-            AppInfo app = App.get().apps().forPackage(pkg);
+            AppInfo app = App.get().apps().forOwner(owner);
             if (app == null) continue;
             FrameInfo f = new FrameInfo();
-            f.pkg = pkg;
+            f.pkg = app.pkg;
+            f.owner = owner;
             f.component = app.component;
             f.app = app;
             f.label = app.label;
             f.time = e.getValue();
-            out.add(f);
+            all.add(f);
         }
-        Collections.sort(out, (a, b) -> Long.compare(b.time, a.time));
-        while (out.size() > MAX_FRAMES) out.remove(out.size() - 1);
+        Collections.sort(all, (a, b) -> Long.compare(b.time, a.time));
+        // Every pinned app has a place, open or not; the rest of the places is for the others.
+        ArrayList<String> pins = pins();
+        int free = MAX_FRAMES - pins.size();
+        ArrayList<FrameInfo> out = new ArrayList<>();
+        for (FrameInfo f : all) {
+            if (pins.contains(f.owner)) out.add(f);
+            else if (free-- > 0) out.add(f);
+        }
         return out;
     }
 
@@ -229,13 +380,15 @@ public final class TaskSource {
             if (f.taskId >= 0 && Priv.canRemoveTasks(context)) {
                 Priv.removeTask(f.taskId);
             } else {
+                String owner = f.owner != null ? f.owner : f.pkg;
                 synchronized (TaskSource.this) {
-                    closed.put(f.pkg, System.currentTimeMillis());
-                    local.remove(f.pkg);
+                    closed.put(owner, System.currentTimeMillis());
+                    local.remove(owner);
                 }
                 persist();
                 try {
-                    am.killBackgroundProcesses(f.pkg);
+                    // Only the user's own profile can be reached from here.
+                    if (owner.equals(f.pkg)) am.killBackgroundProcesses(f.pkg);
                 } catch (RuntimeException ignored) {
                     // Not fatal: the frame is forgotten either way.
                 }

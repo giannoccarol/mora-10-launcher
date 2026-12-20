@@ -6,8 +6,29 @@ among them.
 
 ## Status
 
-Built on 20 December 2026 and on GitHub. Not sent to Google Play: 0.7.10 went for review the same
-evening.
+Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
+a release of the closed test (it takes the place of 71000, which had been approved and was
+available to the testers since 18:52). The only message of the Console was the usual one about
+the missing deobfuscation file; the accessibility declaration made for 0.7.10 stands.
+
+With it went the pictures of the store listing, taken again with this look: the feature graphic
+in English and in Italian and the eight phone screenshots in each language (the icon is the
+same). All of them are labelled as made with AI, as the developer chose for 0.7.10.
+
+The notes sent to Google Play:
+
+```
+<en-US>
+New look: one blue accent with white on it, softer corners in three sizes, rounder Active Frames, and a search in one card with the key that Enter presses.
+Also new: choose what a swipe up, a swipe down and a double tap on the home do (Lock the screen is one of the actions); the Hub's keys lie over the list, with a round key to write; touchpad keyboards (Titan) and TalkBack open apps and turn pages; Active Frames in three rows. New icon.
+Fixed: the wallpaper flashed on the home gesture.
+</en-US>
+<it-IT>
+Aspetto nuovo: un solo azzurro con il bianco sopra, angoli più morbidi in tre misure, Active Frames arrotondati e la ricerca in una scheda sola, con il tasto che Invio preme.
+Novità: scegli cosa fanno lo scorrimento in su, in giù e il doppio tocco sulla home (c'è anche Blocca lo schermo); i tasti dell'Hub stanno sopra la lista, con un tasto tondo per scrivere; tastiere touchpad (Titan) e TalkBack aprono le app e girano le pagine. Icona nuova.
+Corretto: lo sfondo lampeggiava al gesto home.
+</it-IT>
+```
 
 ## What changed from 0.7.10
 

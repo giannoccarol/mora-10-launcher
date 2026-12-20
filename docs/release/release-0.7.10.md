@@ -7,7 +7,8 @@ things a tester on a Unihertz Titan 2 Elite asked for.
 ## Status
 
 Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as a
-release of the closed test (it takes the place of 70800, which was available to the testers).
+release of the closed test (it takes the place of 70800, which was available to the testers),
+**and approved**: available to the testers from 18:52 of that day, with the new listing.
 The only message of the Console was the usual one about the missing deobfuscation file.
 
 - **Accessibility services declaration**, filled before the release could be saved: the API is

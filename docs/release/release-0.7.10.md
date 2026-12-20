@@ -6,18 +6,21 @@ things a tester on a Unihertz Titan 2 Elite asked for.
 
 ## Status
 
-Built on 20 December 2026 and on GitHub. In the Play Console the bundle is in a draft release of
-the closed test, and the new graphics are in a draft of the store listing. **Neither has been
-sent for review**: the Console first wants two declarations that are the developer's to make.
+Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as a
+release of the closed test (it takes the place of 70800, which was available to the testers).
+The only message of the Console was the usual one about the missing deobfuscation file.
 
-- **Accessibility services.** The release cannot be saved until the declaration is filled: why
-  the service is used, whether it collects personal data, and a link to a short video that
-  shows the notice the app gives before sending the user to turn the service on. The video is
-  recorded (87 seconds, on the tall emulator: the home's menu, the settings, "Lock the screen"
-  chosen for the double tap, the panel with its two keys, Android's accessibility settings and
-  its own consent, then the double tap that locks). It has to be put where a link can reach it.
-- **Images made with AI.** Saving the listing asks whether its images were created or changed
-  with AI; declared ones carry a label on Google Play.
+- **Accessibility services declaration**, filled before the release could be saved: the API is
+  used for "App functionality" and for nothing else, no personal or sensitive data is collected
+  or shared through it, and the notice the app gives is shown in a video (87 seconds, on the
+  tall emulator: the home's menu, the settings, "Lock the screen" chosen for the double tap, the
+  panel with its two keys, Android's accessibility settings and its own consent, then the double
+  tap that locks). The developer put the video on his Google Drive, open to whoever has the
+  link, and that link is in the declaration.
+- **The store listing is still a draft**: the new icon, feature graphics and screenshots are
+  uploaded in both languages, but saving them asks whether the images were created or changed
+  with AI (declared ones carry a label on Google Play), and that is the developer's to say. The
+  listing on Google Play shows the old graphics until then.
 
 A bundle of 0.7.9 (70900) was uploaded as a draft first, so that code is used: this is why the
 release is 71000.

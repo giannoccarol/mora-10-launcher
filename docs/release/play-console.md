@@ -104,7 +104,7 @@ If Play Console asks for instructions anyway, this fits in the 500 characters:
 | COVID-19 contact tracing | No |
 | Foreground services, exact alarms, photo and video permissions | Not used |
 | Restricted permissions (SMS, call log, all files, package visibility) | None |
-| Accessibility API (from 0.7.9, **not answered yet**: 0.7.9 has not been uploaded) | Used, not as an accessibility tool (`isAccessibilityTool` is not set). Purpose: the user's own "Lock the screen" action, through `GLOBAL_ACTION_LOCK_SCREEN`. The service asks for no event types and cannot retrieve window content, so it reads, collects and shares nothing. The app shows what the service is for, and that it collects nothing, in a panel with "Cancel" and "Open the settings" before the user is sent to turn it on (`ScreenLock.explain`). The Console may ask for a short video of that panel and of the action |
+| Accessibility API (answered on 20 December 2026, with the release of 0.7.10: "App functionality", no data collected or shared, a link to a video of the notice) | Used, not as an accessibility tool (`isAccessibilityTool` is not set). Purpose: the user's own "Lock the screen" action, through `GLOBAL_ACTION_LOCK_SCREEN`. The service asks for no event types and cannot retrieve window content, so it reads, collects and shares nothing. The app shows what the service is for, and that it collects nothing, in a panel with "Cancel" and "Open the settings" before the user is sent to turn it on (`ScreenLock.explain`). The Console may ask for a short video of that panel and of the action |
 
 ## DSA trader status
 

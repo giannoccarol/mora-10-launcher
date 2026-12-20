@@ -359,6 +359,13 @@
     <string name="set_badges">Unread counts on icons</string>
     <string name="set_badges_sum">Taken from the Hub</string>
     <string name="set_swipe_down">Swipe down on the home</string>
+    <string name="set_swipe_up">Swipe up on the home</string>
+    <string name="set_double_tap">Double tap on an empty place</string>
+    <string name="shortcut_lock">Lock the screen</string>
+    <string name="lock_explain_text">Android lets an app lock the screen only through an accessibility service. The one of Mora 10 does nothing else: it is not told what happens on the screen, it cannot read it, and it collects nothing. Turn on Mora 10 Launcher among the accessibility services and this will work.</string>
+    <string name="lock_explain_open">Open the settings</string>
+    <string name="lock_service_summary">Locks the screen when you ask Mora 10 to</string>
+    <string name="lock_service_description">Lets Mora 10 lock the screen with a gesture, a key or a shortcut you chose. It receives no events and cannot read the screen.</string>
     <string name="set_swipe_notifications">Notifications</string>
     <string name="set_swipe_quick">Quick settings</string>
     <string name="set_hidden_apps">Hidden apps</string>

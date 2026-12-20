@@ -35,8 +35,9 @@ Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.1, the bu
 | `CALL_PHONE` (runtime) | "Call directly", off unless the user turns it on | none |
 | `PACKAGE_USAGE_STATS` (special access) | Optional: apps opened elsewhere in Active Frames | none |
 | Notification listener (special access) | The Hub | none |
+| Accessibility service (`LockService`, from 0.7.9) | Only "Lock the screen": it performs the lock-screen action when the user's gesture, key or corner asks. No event types, no window content | **Accessibility declaration**, see below |
 
-No SMS, call log, accessibility, all-files, exact alarm, foreground service, location, camera,
+No SMS, call log, all-files, exact alarm, foreground service, location, camera,
 microphone or photo permissions. No `INTERNET`. The main manifest does declare `READ_CALL_LOG`,
 `READ_SMS` and `SEND_SMS`, for the ROM and for builds from the sources;
 `app/src/release/AndroidManifest.xml` removes them from the Play build, and this check is what
@@ -102,7 +103,8 @@ If Play Console asks for instructions anyway, this fits in the 500 characters:
 | Financial features | "My app doesn't provide any financial features" |
 | COVID-19 contact tracing | No |
 | Foreground services, exact alarms, photo and video permissions | Not used |
-| Restricted permissions (SMS, call log, all files, accessibility, package visibility) | None |
+| Restricted permissions (SMS, call log, all files, package visibility) | None |
+| Accessibility API (from 0.7.9, **not answered yet**: 0.7.9 has not been uploaded) | Used, not as an accessibility tool (`isAccessibilityTool` is not set). Purpose: the user's own "Lock the screen" action, through `GLOBAL_ACTION_LOCK_SCREEN`. The service asks for no event types and cannot retrieve window content, so it reads, collects and shares nothing. The app shows what the service is for, and that it collects nothing, in a panel with "Cancel" and "Open the settings" before the user is sent to turn it on (`ScreenLock.explain`). The Console may ask for a short video of that panel and of the action |
 
 ## DSA trader status
 

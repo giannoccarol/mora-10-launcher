@@ -85,7 +85,17 @@ all the apps and, when it is turned on and holds something, the page of widgets.
 - **The whole screen**: the status bar can be hidden on the home (Settings, Home, Screen), for
   the room it takes on a small screen. A swipe down still opens the notifications, and the bar
   is back as soon as an app is in front.
-- **A swipe down of your choice**: the notifications, the quick settings or the search.
+- **Gestures of your choice**: a swipe up, a swipe down and a double tap on an empty place of a
+  page each do what you pick (Settings, Home, Apps and gestures): any app, a number, the search,
+  the Hub, the notifications, the quick settings, locking the screen and the other actions the
+  keys can have. Out of the box a swipe up opens the search, a swipe down the notifications,
+  and a double tap does nothing.
+- **Locking the screen** from a gesture, a key or a corner. In a ROM the launcher does it by
+  itself. As an ordinary app Android gives it one way only, an accessibility service, so the
+  launcher has one that does nothing else: it asks for no events and cannot read the screen.
+  It is off until you turn it on in Android's settings, and the launcher says so when you choose
+  the action. On an APK installed by hand Android 13 and later may first ask you to allow
+  restricted settings for the app (App info, the three dots).
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
@@ -353,6 +363,11 @@ and not on a phone; sent to the closed test on Google Play the same day.
 Version 0.7.8 mends the pages of apps that stayed with three rows of icons on a tall phone after
 it had been held on its side: [0.7.8](docs/release/release-0.7.8.md). Checked on the emulators,
 not on the phone it was seen on; sent to the closed test on Google Play the same day.
+
+Version 0.7.9 gives a swipe up, a swipe down and a double tap on the home an action of your
+choice, locking the screen among them, and stops the wallpaper flashing lighter when the system's
+home gesture is made on the home: [0.7.9](docs/release/release-0.7.9.md). Checked on the
+emulators, not on a phone; on GitHub, not sent to Google Play yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

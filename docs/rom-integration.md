@@ -76,6 +76,7 @@ privileged install still works; it just does less.
 | `BIND_APPWIDGET` | signature\|privileged | priv-app + allowlist XML | Other apps' widgets go on the page of widgets without the system asking first |
 | `READ_FRAME_BUFFER` | signature | platform certificate | Frames show the app's last screenshot |
 | `REMOVE_TASKS` | signature | platform certificate | The cross on a frame really closes the app |
+| `DEVICE_POWER` | signature | platform certificate | "Lock the screen" turns the screen off by itself, with no accessibility service to turn on |
 
 The levels were read from the Android 11 emulator image with `cmd package list permissions -f`.
 

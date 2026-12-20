@@ -100,6 +100,19 @@ public final class Bars {
         }
     }
 
+    /**
+     * True where the system is moved with gestures, not with keys: the phone says so in a
+     * setting of the system's own, 2 for gestures.
+     */
+    public static boolean gestureNavigation(Context c) {
+        try {
+            int id = c.getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
+            return id != 0 && c.getResources().getInteger(id) == 2;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** True for the home screen, and for what it opens over itself, while its status bar is turned off. */
     public static boolean hidesStatus(Context c) {
         return c instanceof HomeActivity && Prefs.bool(c, Prefs.HIDE_STATUS_BAR, false);

@@ -48,10 +48,23 @@ public final class HomeRoot extends FrameLayout {
     private float downY;
     private float startProgress;
 
+    // The double touch: where and when the last short touch on an empty place ended, and
+    // whether the touch now on the screen is one, and comes soon enough after it.
+    private final int doubleSlop;
+    private float tapX;
+    private float tapY;
+    private boolean tapEmpty;
+    private boolean tapMoved;
+    private boolean tapSecond;
+    private long lastTapUp;
+    private float lastTapX;
+    private float lastTapY;
+
     public HomeRoot(Context context) {
         super(context);
         home = (HomeActivity) context;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        doubleSlop = ViewConfiguration.get(context).getScaledDoubleTapSlop();
         setWillNotDraw(false);
     }
 
@@ -65,6 +78,55 @@ public final class HomeRoot extends FrameLayout {
         int from = Math.max(0, (h - band) / 2);
         setSystemGestureExclusionRects(java.util.Collections.singletonList(
                 new android.graphics.Rect(0, from, Ui.u(40), Math.min(h, from + band))));
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        watchTaps(e);
+        return super.dispatchTouchEvent(e);
+    }
+
+    /**
+     * Looks for two short touches, one soon after the other, on the same empty place of a page.
+     * It only watches: the touches go on to whatever they are for, and an empty place does
+     * nothing with a short one.
+     */
+    private void watchTaps(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                tapX = e.getRawX();
+                tapY = e.getRawY();
+                tapMoved = false;
+                tapEmpty = home.emptyAt(tapX, tapY);
+                tapSecond = tapEmpty && lastTapUp != 0
+                        && e.getEventTime() - lastTapUp <= ViewConfiguration.getDoubleTapTimeout()
+                        && Math.hypot(tapX - lastTapX, tapY - lastTapY) <= doubleSlop;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(e.getRawX() - tapX, e.getRawY() - tapY) > slop) tapMoved = true;
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                tapMoved = true;
+                break;
+            case MotionEvent.ACTION_UP: {
+                boolean tap = tapEmpty && !tapMoved
+                        && e.getEventTime() - e.getDownTime() < ViewConfiguration.getLongPressTimeout();
+                if (tap && tapSecond) {
+                    lastTapUp = 0;
+                    if (home.hasGesture(Prefs.GESTURE_DOUBLE)) home.onGesture(Prefs.GESTURE_DOUBLE);
+                } else {
+                    lastTapUp = tap ? e.getEventTime() : 0;
+                    lastTapX = tapX;
+                    lastTapY = tapY;
+                }
+                break;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                lastTapUp = 0;
+                break;
+            default:
+                break;
+        }
     }
 
     @Override
@@ -132,11 +194,18 @@ public final class HomeRoot extends FrameLayout {
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
                     }
-                    if (dy > slop * 2f && Math.abs(dy) > Math.abs(dx) * 1.6f && downY < getHeight() * 0.55f
-                            && !home.currentPageCanScrollUp() && !home.editMode()) {
-                        mode = CONSUMED;
-                        home.onSwipeDown();
-                        return true;
+                    // Up or down, where the page has nothing of its own to scroll that way, and
+                    // the settings give the swipe something to do. Down starts in the upper part
+                    // of the screen, as a pull of the status bar would; up starts on a page, not
+                    // on the keys of the dock.
+                    if (Math.abs(dy) > slop * 2f && Math.abs(dy) > Math.abs(dx) * 1.6f && !home.editMode()) {
+                        String which = dy > 0 ? Prefs.GESTURE_DOWN : Prefs.GESTURE_UP;
+                        boolean placed = dy < 0 ? downY < home.pagesBottom() : downY < getHeight() * 0.55f;
+                        if (placed && !home.currentPageCanScroll(dy > 0 ? -1 : 1) && home.hasGesture(which)) {
+                            mode = CONSUMED;
+                            home.onGesture(which);
+                            return true;
+                        }
                     }
                 } else if (horizontal && home.hubListShowing()) {
                     if (dx < 0) {

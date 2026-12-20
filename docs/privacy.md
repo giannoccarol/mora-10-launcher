@@ -5,7 +5,7 @@ permalink: /privacy
 
 # Mora 10 Launcher: privacy policy
 
-Last updated: 19 December 2026 · [Italiano](it/privacy)
+Last updated: 20 December 2026 · [Italiano](it/privacy)
 
 Mora 10 Launcher ("the launcher") is a home screen app for Android. It is made by Lorenzo
 Giannoccaro as an independent, non-commercial and open-source project; the source code is at
@@ -65,6 +65,11 @@ that are not from Google Play" below.
   and the name and cover of the song that is playing (through notification access). The battery
   level and the free storage they show are given by Android to any app. What you write in a note
   or as the day of a countdown is kept with your layout.
+- **Locking the screen, only if you turn its service on.** Android lets an ordinary app lock the
+  screen only through an accessibility service. The launcher has one for the "Lock the screen"
+  action, off until you turn it on in Android's settings. It asks Android for no events and
+  cannot read what is on the screen: it reads, keeps and sends nothing, and only locks the screen
+  when a gesture, a key or a corner you set asks for it.
 - **Your layout and settings**, kept in the launcher's private storage.
 
 ## Builds that are not from Google Play

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Lorenzo Giannoccaro
+  SPDX-License-Identifier: Apache-2.0
+
+  The service that locks the screen (LockService). No kind of event is asked for and the window
+  content cannot be retrieved: it only performs the lock-screen action when the launcher asks.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/lock_service_description"
+    android:summary="@string/lock_service_summary" />

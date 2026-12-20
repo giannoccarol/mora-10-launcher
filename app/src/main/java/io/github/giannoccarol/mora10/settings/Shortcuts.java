@@ -17,8 +17,10 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.ScreenLock;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.priv.Priv;
 
 
 /**
@@ -34,7 +36,8 @@ public final class Shortcuts {
 
     /** Built-in actions, in the order shown when choosing one. */
     public static final String[] ACTIONS = {
-            "act:hub", "act:search", "act:frames", "act:phone", "act:sms", "act:compose", "act:contacts",
+            "act:hub", "act:search", "act:frames", "act:notifications", "act:quick_settings", "act:lock",
+            "act:phone", "act:sms", "act:compose", "act:contacts",
             "act:browser", "act:calendar", "act:calculator", "act:clock", "act:camera", "act:settings",
             "act:launcher_settings",
     };
@@ -97,6 +100,12 @@ public final class Shortcuts {
                 return c.getString(R.string.dock_search);
             case "act:frames":
                 return c.getString(R.string.frames_title);
+            case "act:notifications":
+                return c.getString(R.string.set_swipe_notifications);
+            case "act:quick_settings":
+                return c.getString(R.string.set_swipe_quick);
+            case "act:lock":
+                return c.getString(R.string.shortcut_lock);
             case "act:phone":
                 return c.getString(R.string.dock_phone);
             case "act:sms":
@@ -136,6 +145,10 @@ public final class Shortcuts {
                 return Glyph.SEARCH;
             case "act:frames":
                 return Glyph.FRAMES;
+            case "act:notifications":
+                return Glyph.BELL;
+            case "act:lock":
+                return Glyph.LOCK;
             case "act:phone":
                 return Glyph.PHONE;
             case "act:sms":
@@ -230,6 +243,16 @@ public final class Shortcuts {
                 break;
             case "act:frames":
                 home.showFrames();
+                break;
+            case "act:notifications":
+                Priv.expandStatusBar(home, false);
+                break;
+            case "act:quick_settings":
+                Priv.expandStatusBar(home, true);
+                break;
+            case "act:lock":
+                // Where the phone does not let the launcher do it yet, it says what is needed.
+                if (!ScreenLock.lock(home)) ScreenLock.explain(home);
                 break;
             case "act:phone":
                 home.startSafely(new Intent(Intent.ACTION_DIAL), null);

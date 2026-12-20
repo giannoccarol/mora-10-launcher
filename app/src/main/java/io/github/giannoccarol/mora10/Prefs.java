@@ -70,9 +70,47 @@ public final class Prefs {
         return get(c).getBoolean(FREQUENT_PAGE, true);
     }
     public static final String WALL_DIM = "wallpaper_dim";
+
+    /**
+     * Whether the home lays a dark veil over the wallpaper. On by default, but not where the
+     * system is moved with gestures: there Android hides the home's window for a moment when
+     * the home gesture is made on the home itself, the veil goes with it, and the wallpaper
+     * flashes lighter. Whoever chose in the settings has what they chose.
+     */
+    public static boolean wallDim(Context c) {
+        return get(c).getBoolean(WALL_DIM, wallDimDefault(c));
+    }
+
+    public static boolean wallDimDefault(Context c) {
+        return !Bars.gestureNavigation(c);
+    }
     /** false (default): the home shows the status bar; true: it hides it, for the room it takes. */
     public static final String HIDE_STATUS_BAR = "hide_status_bar";
     public static final String HIDDEN_APPS = "hidden_apps";
+    /**
+     * What a swipe up, a swipe down and a double touch on an empty place of the home do: an
+     * action of settings.Shortcuts ("act:search", "app:...", ...), or "none".
+     */
+    public static final String GESTURE_UP = "gesture_up";
+    public static final String GESTURE_DOWN = "gesture_down";
+    public static final String GESTURE_DOUBLE = "gesture_double";
+
+    /**
+     * The action of a gesture, or null for none. Out of the box a swipe down brings the
+     * notifications and a swipe up the search; a double touch does nothing.
+     */
+    public static String gesture(Context c, String which) {
+        String v = get(c).getString(which, null);
+        if (v != null) return "none".equals(v) ? null : v;
+        if (GESTURE_UP.equals(which)) return "act:search";
+        if (GESTURE_DOWN.equals(which)) {
+            // What was chosen when the swipe down had three choices of its own.
+            int old = swipeDown(c);
+            return old == SWIPE_SEARCH ? "act:search" : old == SWIPE_QUICK ? "act:quick_settings" : "act:notifications";
+        }
+        return null;
+    }
+
     /** The old choice between the two panels, read still by {@link #swipeDown} for who made it. */
     public static final String SWIPE_DOWN_PANEL = "swipe_down_panel";
     /** What a swipe down on the home brings: 0 the notifications, 1 the quick settings, 2 the search. */

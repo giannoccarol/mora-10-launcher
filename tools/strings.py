@@ -387,6 +387,25 @@ S = {
     "set_badges": ("Unread counts on icons", "Contatori sulle icone"),
     "set_badges_sum": ("Taken from the Hub", "Presi dall'Hub"),
     "set_swipe_down": ("Swipe down on the home", "Scorrimento verso il basso sulla home"),
+    "set_swipe_up": ("Swipe up on the home", "Scorrimento verso l'alto sulla home"),
+    "set_double_tap": ("Double tap on an empty place", "Doppio tocco su un posto vuoto"),
+    "shortcut_lock": ("Lock the screen", "Blocca lo schermo"),
+    "lock_explain_text": (
+        "Android lets an app lock the screen only through an accessibility service. The one of Mora 10 "
+        "does nothing else: it is not told what happens on the screen, it cannot read it, and it "
+        "collects nothing. Turn on Mora 10 Launcher among the accessibility services and this will work.",
+        "Android lascia bloccare lo schermo a un'app solo tramite un servizio di accessibilità. Quello "
+        "di Mora 10 non fa altro: non viene avvisato di ciò che accade sullo schermo, non può leggerlo "
+        "e non raccoglie nulla. Attiva Mora 10 Launcher tra i servizi di accessibilità e funzionerà.",
+    ),
+    "lock_explain_open": ("Open the settings", "Apri le impostazioni"),
+    "lock_service_summary": ("Locks the screen when you ask Mora 10 to", "Blocca lo schermo quando lo chiedi a Mora 10"),
+    "lock_service_description": (
+        "Lets Mora 10 lock the screen with a gesture, a key or a shortcut you chose. It receives no "
+        "events and cannot read the screen.",
+        "Permette a Mora 10 di bloccare lo schermo con un gesto, un tasto o una scorciatoia scelti da "
+        "te. Non riceve eventi e non può leggere lo schermo.",
+    ),
     "set_swipe_notifications": ("Notifications", "Notifiche"),
     "set_swipe_quick": ("Quick settings", "Impostazioni rapide"),
     "set_hidden_apps": ("Hidden apps", "App nascoste"),

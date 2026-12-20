@@ -137,6 +137,26 @@ margins) is worked out from the size of the view, never from a device name.
 - When the search closes, its field must tell the keyboard it is done (`SearchOverlay.release`):
   after a touch no other view takes the focus, and the keyboard would go on taking the keys typed
   on the home. Try any change to how the search closes with: type, touch outside, type again.
+- A swipe up, a swipe down and a double tap on an empty place of a page each run an action of
+  `settings/Shortcuts` (`Prefs.gesture`, kept as `gesture_up`, `gesture_down`, `gesture_double`;
+  "none" is kept as the word). `HomeRoot.detect` takes a swipe only when the page in front has
+  nothing of its own to scroll that way and an action is set. `HomeRoot.watchTaps` only watches
+  the touches, from `dispatchTouchEvent`, and `HomeActivity.emptyAt` says whether a touch fell on
+  no icon, frame, widget or key. To try a double tap: `cmd input tap x y; cmd input tap x y` in
+  one shell on Android 16; on Android 11 `input` is too slow, so `monkey -f` with a script of two
+  `Tap(x,y,40)` and a `UserWait(90)` between them.
+- "Lock the screen" (`ScreenLock`): with the platform's key the launcher holds `DEVICE_POWER`
+  and asks the power manager; as an ordinary app it needs `LockService`, an accessibility
+  service that asks for no events (`res/xml/lock_service.xml`) and that the user turns on. On
+  an emulator: `settings put secure enabled_accessibility_services
+  io.github.giannoccarol.mora10/io.github.giannoccarol.mora10.LockService`, then
+  `settings put secure accessibility_enabled 1`. Google Play wants the accessibility
+  declaration for it (`docs/release/play-console.md`).
+- The veil over the wallpaper (`Prefs.wallDim`) starts off where the system is moved with
+  gestures (`Bars.gestureNavigation`): there a home gesture made on the home has the system fade
+  the home's window for a moment, the veil goes with it, and the wallpaper flashes lighter. To
+  see it: `screenrecord` while `input swipe 540 1915 540 1100 180` on the home, and compare the
+  brightness of a patch of wallpaper frame by frame.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

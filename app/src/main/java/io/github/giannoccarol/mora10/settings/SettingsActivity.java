@@ -39,6 +39,7 @@ import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.Prefs;
+import io.github.giannoccarol.mora10.ScreenLock;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.Ui;
@@ -308,6 +309,19 @@ public final class SettingsActivity extends Activity {
             String before = shown.put(title.toString(), value.toString());
             if (before != null && !before.equals(value.toString())) Motion.pop(v);
         }
+    }
+
+    /** A row for one gesture on the pages of the home: what it does now, and a touch to choose something else. */
+    private void gesture(final int title, final String which) {
+        final Context c = this;
+        final String now = Prefs.gesture(c, which);
+        row(getString(title), null, Shortcuts.describe(c, now), () ->
+                Shortcuts.choose(c, getString(title), true, now, action -> {
+                    Prefs.put(c, which, action == null ? "none" : action);
+                    build();
+                    // Locking needs something turned on once, on a phone where the launcher is an ordinary app.
+                    if ("act:lock".equals(action) && !ScreenLock.ready(c)) ScreenLock.explain(c);
+                }));
     }
 
     void toggle(final int title, int summary, final String key, final boolean def) {
@@ -775,7 +789,7 @@ public final class SettingsActivity extends Activity {
                 () -> open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null)));
         row(getString(R.string.set_wallpaper_own), getString(R.string.set_wallpaper_own_sum), null,
                 () -> Wallpapers.apply(c));
-        toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, true);
+        toggle(R.string.set_dim, R.string.set_dim_sum, Prefs.WALL_DIM, Prefs.wallDimDefault(c));
 
         header(R.string.set_grp_screen);
         toggle(R.string.set_hide_status, R.string.set_hide_status_sum, Prefs.HIDE_STATUS_BAR, false);
@@ -784,20 +798,9 @@ public final class SettingsActivity extends Activity {
         toggle(R.string.set_widgets_page, R.string.set_widgets_page_sum, Prefs.WIDGETS_PAGE, Prefs.WIDGETS_PAGE_DEFAULT);
 
         header(R.string.set_grp_apps);
-        final int swipe = Prefs.swipeDown(c);
-        final int[] swipes = {R.string.set_swipe_notifications, R.string.set_swipe_quick, R.string.set_grp_search};
-        final String[] swipeGlyphs = {Glyph.BELL, Glyph.GEAR, Glyph.SEARCH};
-        row(getString(R.string.set_swipe_down), null, getString(swipes[Math.max(0, Math.min(2, swipe))]), () -> {
-            Sheet s = new Sheet(c, getString(R.string.set_swipe_down));
-            for (int i = 0; i < swipes.length; i++) {
-                final int value = i;
-                s.choice(swipeGlyphs[i], null, getString(swipes[i]), null, swipe == i, () -> {
-                    Prefs.put(c, Prefs.SWIPE_DOWN, value);
-                    build();
-                });
-            }
-            s.show();
-        });
+        gesture(R.string.set_swipe_up, Prefs.GESTURE_UP);
+        gesture(R.string.set_swipe_down, Prefs.GESTURE_DOWN);
+        gesture(R.string.set_double_tap, Prefs.GESTURE_DOUBLE);
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);

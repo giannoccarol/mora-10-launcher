@@ -214,7 +214,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     private int dimColor() {
-        return Prefs.bool(this, Prefs.WALL_DIM, true) ? 0x40000000 : 0x00000000;
+        return Prefs.wallDim(this) ? 0x40000000 : 0x00000000;
     }
 
     private void applyLook() {
@@ -493,9 +493,54 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return pager.current() == 0 && pager.settled() && pager.getScrollX() == 0;
     }
 
-    public boolean currentPageCanScrollUp() {
+    /** True when the page in front has more to show above (-1) or below (1), so a swipe that way is its own. */
+    public boolean currentPageCanScroll(int direction) {
         View v = pager.currentView();
-        return v != null && v.canScrollVertically(-1);
+        return v != null && v.canScrollVertically(direction);
+    }
+
+    /** Where the pages end and the dock begins, as a height of the root. */
+    public int pagesBottom() {
+        int[] page = new int[2];
+        int[] all = new int[2];
+        pager.getLocationOnScreen(page);
+        root.getLocationOnScreen(all);
+        return page[1] - all[1] + pager.getHeight();
+    }
+
+    /**
+     * True when a point of the screen falls on an empty place of the page in front: on the page
+     * and not on an icon, a frame, a widget or a key of it.
+     */
+    public boolean emptyAt(float x, float y) {
+        if (editMode || hubProgress > 0f || overlayOpen() || drag.active() || !pager.settled()) return false;
+        View page = pager.currentView();
+        if (page == null) return false;
+        View v = viewAt(page, Math.round(x), Math.round(y), new int[2]);
+        if (v == null) return false;
+        for (View at = v; at != page; at = (View) at.getParent()) {
+            android.view.ViewParent p = at.getParent();
+            // What only holds the things of a page, or says that the page is empty, is no thing of it.
+            boolean holder = at instanceof android.widget.ScrollView || p instanceof android.widget.ScrollView
+                    || at instanceof EmptyState || (p instanceof EmptyState && !(at instanceof KeyButton));
+            if (!holder) return false;
+        }
+        return true;
+    }
+
+    /** The innermost view that is shown at a point of the screen, from v down; null when v is not there. */
+    private static View viewAt(View v, int x, int y, int[] at) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return null;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View found = viewAt(g.getChildAt(i), x, y, at);
+                if (found != null) return found;
+            }
+        }
+        return v;
     }
 
     public boolean hubListShowing() {
@@ -1877,10 +1922,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return false;
     }
 
-    public void onSwipeDown() {
-        int what = Prefs.swipeDown(this);
-        if (what == Prefs.SWIPE_SEARCH) openSearch("");
-        else Priv.expandStatusBar(this, what == Prefs.SWIPE_QUICK);
+    /** True when the settings give something to do to a gesture on the pages (Prefs.GESTURE_UP and the others). */
+    public boolean hasGesture(String which) {
+        return Prefs.gesture(this, which) != null;
+    }
+
+    /** A swipe up or down on a page, or a double touch on an empty place of it: does what the settings say. */
+    public void onGesture(String which) {
+        Shortcuts.run(this, Prefs.gesture(this, which));
     }
 
     // ---- focus (trackpad) ----------------------------------------------------------------

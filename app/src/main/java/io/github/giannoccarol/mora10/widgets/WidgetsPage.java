@@ -17,6 +17,7 @@ import android.widget.TextView;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.PageScroll;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -62,7 +63,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         look = Look.get(home);
         model = WidgetModel.load(home);
         flow = new Flow(home);
-        scroll = new ScrollView(home);
+        scroll = new PageScroll(home);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setFocusable(false);

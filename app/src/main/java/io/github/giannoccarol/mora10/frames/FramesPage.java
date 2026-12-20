@@ -16,6 +16,7 @@ import android.widget.TextView;
 import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.PageScroll;
 import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
@@ -37,7 +38,7 @@ public final class FramesPage extends FrameLayout {
     public FramesPage(Context context) {
         super(context);
         home = (HomeActivity) context;
-        scroll = new ScrollView(context);
+        scroll = new PageScroll(context);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setFillViewport(true);

@@ -420,8 +420,9 @@ Not done or not verified yet:
 
 ## Build and try
 
-Requirements: JDK 17 and the Android SDK with platform 36 and build-tools. Create
-`local.properties` with `sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME`.
+Requirements: JDK 17 and the Android SDK with platforms 36 and 30 (`hiddenapi/` compiles against
+the `android.jar` of 30) and build-tools. Create `local.properties` with
+`sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME`.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -429,6 +430,11 @@ Requirements: JDK 17 and the Android SDK with platform 36 and build-tools. Creat
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (about 1 MB). It uses framework
 APIs only: no support library, no Kotlin runtime.
+
+GitHub Actions builds the debug and preview APKs on every push and pull request
+(`.github/workflows/build.yml`); they can be downloaded from the run's page, under Artifacts.
+Each run signs them with a debug key of its own, so an APK from one run cannot be installed over
+one from another run or from a local build: uninstall first.
 
 Sizes follow the display density (the Classic at 240 dpi is the reference), so text and controls
 keep their physical size on a phone; the grid takes as many rows as the screen fits.

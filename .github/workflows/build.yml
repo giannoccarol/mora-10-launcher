@@ -1,10 +1,13 @@
-# Builds the debug and preview APKs on every push and pull request, the same way as "Build and try"
-# in the README, and keeps them with the run as two downloadable files. It needs no secrets, so it
-# runs the same on forks. The Google Play bundle needs the upload key and is not built here.
+# Builds the debug and preview APKs on every push to main and on every pull request, the same way
+# as "Build and try" in the README, and keeps them with the run as two downloadable files. It needs
+# no secrets, so it runs the same on forks. The Google Play bundle needs the upload key and is not
+# built here. Pushes to other branches are left alone: a branch is built when it becomes a pull
+# request, once and not twice.
 name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

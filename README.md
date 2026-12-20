@@ -484,7 +484,7 @@ the `android.jar` of 30) and build-tools. Create `local.properties` with
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (about 1 MB). It uses framework
 APIs only: no support library, no Kotlin runtime.
 
-GitHub Actions builds the debug and preview APKs on every push and pull request
+GitHub Actions builds the debug and preview APKs on every push to `main` and on every pull request
 (`.github/workflows/build.yml`); they can be downloaded from the run's page, under Artifacts.
 Each run signs them with a debug key of its own, so an APK from one run cannot be installed over
 one from another run or from a local build: uninstall first.
@@ -611,6 +611,9 @@ The interface is in English and Italian. Both come from one table in `tools/stri
   source (`search/core/intentHelpers/SearchEngineIntents.kt`) is where it was learnt that Gemini
   and Claude take a search as shared text. No code of it is here: the launcher asks the system
   which way each app takes words.
+- **leukoplast1980** ([pull request 1](https://github.com/giannoccarol/mora-10-launcher/pull/1),
+  commit `ea69f4c`): the GitHub Actions workflow that builds the debug and preview APKs, and the
+  correction that the build needs SDK platform 30 beside 36.
 - **Gradle wrapper** (`gradlew`, `gradle/wrapper/`): Gradle, Apache License 2.0.
 - The interaction model is that of BlackBerry 10 by BlackBerry Limited (see the notice at the top).
 

@@ -230,7 +230,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Phones with a gesture or button bar: the wallpaper continues under it, as under the
         // status bar, and at the bottom the Hub's own colour comes in with the Hub. Dark bar icons
         // over a light Hub.
-        Bars.set(this, Ui.blend(dimColor(), look.base, p), dimColor(), look.base, p * w + root.peekLead(),
+        // The strip of the peek has no ground of its own: over it the bars stay the wallpaper's.
+        Bars.set(this, Ui.blend(dimColor(), look.base, p), dimColor(), look.base, p * w,
                 !look.dark && p > 0.5f);
     }
 

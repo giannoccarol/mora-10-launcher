@@ -175,8 +175,9 @@ closes them, and closing one only empties its frame, which is still there to ope
   to write; text messages come from the phone, one row for each conversation with its whole
   history, and an answer written in the Hub goes out as a text message. Nothing of them is copied
   into the Hub: it reads them again when they change.
-- **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts, in the
-  Hub's own colour, running ahead of its edge; let go to stay on the home, keep going and the
+- **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts running
+  ahead of its edge: the accounts' marks and their counts on the wallpaper, with no ground of
+  their own, and the home steps aside for them. Let go to stay on the home, keep going and the
   strip slips back under the Hub as it opens.
   The same strip comes with BB10's own gesture, from any page of the home: swipe up and keep the
   finger down. The page steps back under the finger as far as it goes, and once the finger
@@ -440,6 +441,11 @@ second and follow the system's animation scale, makes a drag to the left in the 
 it (rows are no longer dragged unless that is turned on), and shows the page of widgets as soon
 as it is turned on, empty, with the key that fills it: [0.7.13](docs/release/release-0.7.13.md). Checked on the
 emulators, not on a phone; sent for review to the closed test on Google Play on 20 December 2026.
+
+Version 0.7.14 takes the ground away from the strip of the peek, which is now the accounts'
+marks and counts on the wallpaper, and puts the launcher's berry beside the Hub's title:
+[0.7.14](docs/release/release-0.7.14.md). Checked on the emulators, not on a phone; on GitHub,
+not sent to Google Play.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -173,10 +173,14 @@ margins) is worked out from the size of the view, never from a device name.
   still moves, it is the swipe of the settings, whose action now runs as the finger leaves.
   Still for `REST_MS`, or turned to the right, it is the peek (`hold`): the strip of the edge
   drag comes in alone (`shown`, `since`), its marks one after the other, and the pages and the
-  dock make room for exactly what the hold brought in (`place`). Turned to the right, the Hub
+  dock make room for the strip (`place`). Turned to the right, the Hub
   follows the finger through `setHubProgress`, which tells the root each time (`hubMoved`): the
   strip is a function of both, `peekLead`. Whatever is added there has to end in `atRest`, also
-  when the Hub is caught half way by another touch, or the home stays small.
+  when the Hub is caught half way by another touch, or the home stays small. The strip has no
+  ground: it is its marks on the wallpaper, white with a shadow (`drawPeek`). That only reads
+  because nothing of the home is ever under it, so `place` makes room for all of `peekLead`,
+  in the drag from the edge as in the peek, and the system bars' strips end at the Hub's edge
+  (`tintStatusBar`), not at the strip's.
 - A page that scrolls holds a `PageScroll`, not a `ScrollView`: a ScrollView touched between its
   things takes every drag up or down after a few pixels, also with nothing to scroll, and the
   swipes of the home were never seen from an empty place of Active Frames or of the widgets.

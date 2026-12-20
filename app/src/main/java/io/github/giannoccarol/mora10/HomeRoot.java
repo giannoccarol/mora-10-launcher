@@ -705,20 +705,22 @@ public final class HomeRoot extends FrameLayout {
     }
 
     /**
-     * Puts the home where a held swipe has it. The whole of it, pages and dock, makes room for
-     * the strip that the hold brought in: it grows smaller and moves aside by just as much, so
-     * that its left edge stays on the strip's and nothing of it lies under the strip. In it,
-     * the page gives as far as the finger has gone up.
+     * Puts the home where the strip and a held swipe have it. The whole of it, pages and dock,
+     * makes room for the strip, whether a hold brought it in or the Hub dragged from the edge
+     * pushes it ahead: it grows smaller and moves aside by just as much, so that its left edge
+     * stays on the strip's and nothing of it lies under the strip. The strip has no ground of
+     * its own: what is under it is the wallpaper, never an icon. In the home, the page gives as
+     * far as the finger of a held swipe has gone up.
      */
     private void place() {
-        if (page == null) return;
         float w = Math.max(1, getWidth());
-        float lead = lead(false);
+        float lead = lead(true);
         float fit = 1f - lead / w;
         View all = home.content();
         all.setScaleX(fit);
         all.setScaleY(fit);
         all.setTranslationX(home.hubProgress() * w + lead / 2f);
+        if (page == null) return;
         float give = 1f - GIVE * lift;
         page.setScaleX(give);
         page.setScaleY(give);
@@ -747,11 +749,12 @@ public final class HomeRoot extends FrameLayout {
     // ---- the strip of the peek -------------------------------------------------------------
 
     /**
-     * A strip of the Hub's own colour that shows which accounts have something new: the BB10
-     * "peek". It is the Hub's leading edge. While the Hub is dragged in it comes out from under
-     * that edge as the drag begins, runs ahead of it, and goes back under it as the Hub opens
-     * further, so nothing is ever seen through it. A swipe up that is held brings the same strip
-     * in alone, at the left of the screen, before the Hub moves at all.
+     * A strip that shows which accounts have something new: the BB10 "peek". It runs ahead of
+     * the Hub's edge. While the Hub is dragged in it comes out from under that edge as the drag
+     * begins, and goes back under it as the Hub opens further. A swipe up that is held brings
+     * the same strip in alone, at the left of the screen, before the Hub moves at all. It has no
+     * ground: its marks stand on the wallpaper, white with a shadow as the names of the icons
+     * are, and the home makes room for it (place()), so nothing of the home shows through it.
      *
      * @return how far the strip reaches past the Hub's edge now, in pixels
      */
@@ -791,16 +794,13 @@ public final class HomeRoot extends FrameLayout {
         if (lead <= 0f || peekLook == null) return;
         float edge = home.hubProgress() * getWidth();
         float right = edge + lead;
-        // The Hub lies over what of the strip is still behind its edge. The strip begins a
-        // pixel under that edge, in the Hub's own colour: the Hub's edge falls between two
-        // pixels most of the time and is drawn soft, the strip's is cut on a whole pixel, and
-        // the wallpaper showed between the two as a hairline that came and went with the drag.
-        float from = (float) Math.floor(edge) - 1f;
+        // The Hub lies over what of the strip is still behind its edge: the marks come out from
+        // under it.
         c.save();
-        c.clipRect(from, 0, right, getHeight());
+        c.clipRect(edge, 0, right, getHeight());
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(peekLook.base);
-        c.drawRect(from, 0, right, getHeight(), paint);
+        // On the wallpaper, as the page marks and the names of the icons: white, with a shadow.
+        paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xB0000000);
         float step = Ui.uf(104);
         int n = marks();
         float top = (getHeight() - n * step) / 2f;
@@ -818,17 +818,18 @@ public final class HomeRoot extends FrameLayout {
                 paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
                 c.drawBitmap(a.icon, null, rect, paint);
             } else if (a.glyph != null) {
-                paint.setColor(Ui.withAlpha(peekLook.textDim, in));
+                paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
                 Glyph.draw(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(10), s, paint, 1.8f, scratch);
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(peekLook.accent, in));
+            paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
             paint.setTypeface(Ui.semibold);
             paint.setTextSize(Ui.uf(23));
             paint.setTextAlign(Paint.Align.CENTER);
             c.drawText(String.valueOf(a.unread), cx, cy + s / 2 + Ui.uf(16), paint);
             paint.setTextAlign(Paint.Align.LEFT);
         }
+        paint.clearShadowLayer();
         c.restore();
     }
 }

@@ -66,6 +66,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final TextView counter;
     /** The mark beside the title that says it opens the accounts. */
     private final View arrow;
+    private final View berry;
     private final EditText search;
     private final HubList list;
     private final EmptyState emptyBox;
@@ -133,6 +134,17 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         Ui.pad(header, 28, 6, 24, 0);
+        // The launcher's berry stands beside the word while the Hub shows everything: the same
+        // drawing as the icon's single-colour layer, in the colour of the title. The drawing
+        // keeps an empty margin around the berry, so it is set a little into the header's own.
+        berry = new View(c);
+        android.graphics.drawable.Drawable mark = c.getDrawable(R.drawable.ic_launcher_monochrome).mutate();
+        mark.setTint(look.text);
+        berry.setBackground(mark);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.u(76), Ui.u(76));
+        blp.leftMargin = -Ui.u(10);
+        blp.rightMargin = -Ui.u(4);
+        header.addView(berry, blp);
         title = Ui.line(c, 46, look.text, Ui.light);
         header.addView(title, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         arrow = new View(c);
@@ -469,6 +481,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         counter.setText(String.valueOf(unread));
         counter.setVisibility(unread > 0 && !picking ? VISIBLE : INVISIBLE);
         arrow.setVisibility(picking ? INVISIBLE : VISIBLE);
+        berry.setVisibility(!picking && account.type == Accounts.ALL ? VISIBLE : GONE);
         // A count that changes while the Hub is in sight shows it.
         if (unreadShown >= 0 && unread != unreadShown && unread > 0 && getVisibility() == VISIBLE) Motion.pop(counter);
         unreadShown = unread;

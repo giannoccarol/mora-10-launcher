@@ -203,6 +203,7 @@ S = {
     "sec_often": ("Often opened", "Aperte spesso"),
     "sec_answer": ("Answer", "Risposta"),
     "search_more": ("%1$d more", "Altri %1$d"),
+    "search_go": ("Go", "Vai"),
     "scope_all": ("All", "Tutto"),
     "scope_people": ("People", "Persone"),
     "scope_messages": ("Messages", "Messaggi"),

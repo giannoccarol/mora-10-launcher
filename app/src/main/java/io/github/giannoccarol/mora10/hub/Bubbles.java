@@ -262,7 +262,7 @@ final class Bubbles extends BaseAdapter {
             picture.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Ui.uf(22));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Ui.uf(Look.R_KEY));
                 }
             });
             picture.setOnClickListener(v -> {
@@ -333,7 +333,7 @@ final class Bubbles extends BaseAdapter {
             body.setText(m.text);
             body.setTextColor(m.outgoing ? look.onAccent : look.text);
             // Wide corners, with the one nearest the speaker tightened on the last bubble of a run.
-            float big = Ui.uf(26);
+            float big = Ui.uf(Look.R_KEY);
             float small = Ui.uf(8);
             GradientDrawable bubble = new GradientDrawable();
             bubble.setColor(m.outgoing ? look.accentFill : look.surface);

@@ -142,7 +142,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         header.addView(arrow, alp);
         header.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         counter = Ui.line(c, 23, look.tonalText, Ui.semibold);
-        counter.setBackground(look.keycap(look.tonal, 30));
+        counter.setBackground(look.keycap(look.tonal, Look.R_SMALL));
         Ui.pad(counter, 16, 5, 16, 6);
         header.addView(counter);
         tidyKey = new KeyButton(c, look, Glyph.TIDY).round().bare();
@@ -161,7 +161,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         search.setTextColor(look.text);
         search.setHintTextColor(look.textFaint);
         search.setHint(R.string.hub_search_hint);
-        search.setBackground(look.keycap(look.key, 34));
+        search.setBackground(look.keycap(look.key, Look.R_KEY));
         Ui.pad(search, 26, 14, 26, 14);
         search.setVisibility(GONE);
         search.addTextChangedListener(new TextWatcher() {
@@ -204,7 +204,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         notice = new LinearLayout(c);
         notice.setOrientation(LinearLayout.HORIZONTAL);
         notice.setGravity(Gravity.CENTER_VERTICAL);
-        notice.setBackground(look.keycap(look.tonal, 24));
+        notice.setBackground(look.keycap(look.tonal, Look.R_KEY));
         Ui.pad(notice, 22, 8, 8, 8);
         TextView noticeText = Ui.label(c, 23, look.tonalText, Ui.regular);
         noticeText.setText(R.string.hub_asleep);

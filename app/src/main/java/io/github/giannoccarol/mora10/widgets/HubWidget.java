@@ -112,7 +112,7 @@ final class HubWidget extends MoraWidget {
             float pw = tp.measureText(n) + Ui.uf(28);
             rect.set(w - pad - pw, Ui.uf(17), w - pad, Ui.uf(51));
             paint.setColor(look.tonal);
-            c.drawRoundRect(rect, Ui.uf(17), Ui.uf(17), paint);
+            c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
             tp.setColor(look.tonalText);
             c.drawText(n, w - pad - pw + Ui.uf(14), Ui.uf(42), tp);
         }

@@ -6,15 +6,14 @@ package io.github.giannoccarol.mora10.frames;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.text.Layout;
-import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.KeyEvent;
@@ -23,16 +22,18 @@ import android.view.View;
 
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Ui;
 
 /**
- * An Active Frame: the minimised app as a large tile. Under the picture a light strip carries the
- * app's icon and name and, at its right end, the cross that closes the app. The strip turns to
- * the accent colour on the frame that has the focus.
+ * An Active Frame: the minimised app as a large tile with the corners of a key. Under the picture
+ * a strip in the colours of the launcher's panels carries the app's icon and name and, at its
+ * right end, the cross that closes the app.
  *
  * With a task screenshot (privileged mode) the tile shows the app as it was left. Without one it
- * shows the app's icon on a colour taken from it, and the newest Hub item of that app.
+ * shows the app's icon on a colour taken from it, and the newest Hub item of that app under the
+ * icon: who wrote on one line, what they wrote on the next, neither of them broken in two.
  */
 public final class FrameView extends View {
     public FrameInfo info;
@@ -44,16 +45,32 @@ public final class FrameView extends View {
     private final Path scratch = new Path();
     private final Rect src = new Rect();
     private final RectF dst = new RectF();
+    private final Look look;
+    /** The picture part and the strip, each with its own two round corners. */
+    private final Path above = new Path();
+    private final Path below = new Path();
+    private final Path corner = new Path();
+    private final Matrix fit = new Matrix();
+    private final RectF from = new RectF();
+    private int shapedW;
+    private int shapedH;
+    private Bitmap shaded;
+    private BitmapShader shade;
+    /** The lines under the icon: who wrote and what, or one of the two alone. */
     private String snippet;
-    private StaticLayout snippetLayout;
+    private String who;
+    private String what;
     private int badge;
     private boolean closeArmed;
-    private LinearGradient strip;
-    private int stripTop = -1;
+    /** What the words under the icon take: the gap over them and the height of each line. */
+    private static final int WORDS_GAP = 10;
+    private static final int WHO_H = 28;
+    private static final int WHAT_H = 26;
 
     public FrameView(Context context) {
         super(context);
         home = (HomeActivity) context;
+        look = Look.get(context);
         setFocusable(true);
         // It shows the focus itself: none of Android's own grey rectangle over it.
         setDefaultFocusHighlightEnabled(false);
@@ -67,9 +84,7 @@ public final class FrameView extends View {
         });
         text.setTypeface(Ui.regular);
         text.setTextSize(Ui.uf(23));
-        small.setTypeface(Ui.regular);
-        small.setTextSize(Ui.uf(21));
-        small.setColor(0xE6FFFFFF);
+        small.setTextAlign(Paint.Align.CENTER);
     }
 
     /** Height of the strip under the picture. */
@@ -77,7 +92,7 @@ public final class FrameView extends View {
         return Ui.u(46);
     }
 
-    /** A frame this short (one of the half frames of a full page) has no room for a line of text. */
+    /** A frame this short (one of the half frames of a full page) has no room for words. */
     private static boolean roomForText(int body) {
         return body >= Ui.u(150);
     }
@@ -87,18 +102,32 @@ public final class FrameView extends View {
         return Math.max(Ui.u(28), Math.min(Ui.u(withText ? 72 : 100), Math.round(body * 0.72f)));
     }
 
+    /** How many lines the words from the Hub make under the icon: none, one, or who and what. */
+    private static int lines(String words) {
+        if (words == null || words.isEmpty()) return 0;
+        int cut = words.indexOf('\n');
+        return cut > 0 && cut < words.length() - 1 ? 2 : 1;
+    }
+
+    /** Where the icon begins, so that it and the words under it stand in the middle together. */
+    private static float artTop(int body, int s, int lines) {
+        if (lines == 0) return (body - s) / 2f;
+        float words = Ui.uf(WORDS_GAP + WHO_H + (lines == 2 ? WHAT_H : 0));
+        return Math.max(Ui.uf(8), (body - s - words) / 2f);
+    }
+
     /**
      * Where a frame draws its app's icon when it stands in a slot with these bounds, or the
      * middle of the slot's picture when the frame shows a picture of the app instead.
      *
      * @param picture the frame has a picture of the app
-     * @param hasText the frame shows a line from the Hub under the icon
+     * @param words what the frame shows from the Hub under the icon, or null
      */
-    public static void artIn(Rect slot, boolean picture, boolean hasText, Rect out) {
+    public static void artIn(Rect slot, boolean picture, String words, Rect out) {
         int body = slot.height() - footer();
-        boolean text = hasText && !picture && roomForText(body);
-        int s = artSize(body, text);
-        int top = text ? Ui.u(20) : (body - s) / 2;
+        int n = picture || !roomForText(body) ? 0 : lines(words);
+        int s = artSize(body, n > 0);
+        int top = Math.round(artTop(body, s, n));
         out.set(slot.left + (slot.width() - s) / 2, slot.top + top, slot.left + (slot.width() + s) / 2, slot.top + top + s);
     }
 
@@ -108,10 +137,18 @@ public final class FrameView extends View {
         invalidate();
     }
 
+    /** @param s the words from the Hub: who wrote, a new line, what they wrote; or one line; or null */
     public void setSnippet(String s) {
         if (!TextUtils.equals(s, snippet)) {
             snippet = s;
-            snippetLayout = null;
+            int cut = s == null ? -1 : s.indexOf('\n');
+            if (lines(s) == 2) {
+                who = s.substring(0, cut);
+                what = s.substring(cut + 1).replace('\n', ' ');
+            } else {
+                who = null;
+                what = s == null ? null : s.replace('\n', ' ').trim();
+            }
             invalidate();
         }
     }
@@ -141,6 +178,21 @@ public final class FrameView extends View {
         glow.jump(isFocused());
     }
 
+    /** The two halves of the tile for its size now: round above for the picture, round below for the strip. */
+    private void shape(int w, int h, int body) {
+        if (shapedW == w && shapedH == h) return;
+        shapedW = w;
+        shapedH = h;
+        float r = Ui.uf(Look.R_KEY);
+        above.rewind();
+        above.addRoundRect(new RectF(0, 0, w, body), new float[] {r, r, r, r, 0, 0, 0, 0}, Path.Direction.CW);
+        below.rewind();
+        below.addRoundRect(new RectF(0, body, w, h), new float[] {0, 0, 0, 0, r, r, r, r}, Path.Direction.CW);
+        float closeW = footer() + Ui.uf(6);
+        corner.rewind();
+        corner.addRoundRect(new RectF(w - closeW, body, w, h), new float[] {0, 0, 0, 0, r, r, 0, 0}, Path.Direction.CW);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth();
@@ -148,9 +200,10 @@ public final class FrameView extends View {
         int foot = footer();
         int body = h - foot;
         if (info == null) return;
+        shape(w, h, body);
+        float round = Ui.uf(Look.R_KEY);
         // No colour marks a frame: under a finger the tile gives a little, with the trackpad on
         // it, it grows over its neighbours.
-        final boolean active = false;
         float sink = (1f - 0.035f * press.get()) * (1f + 0.06f * glow.get());
         c.save();
         c.scale(sink, sink, w / 2f, h / 2f);
@@ -159,25 +212,32 @@ public final class FrameView extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFF000000);
         paint.setShadowLayer(Ui.uf(9), 0, Ui.uf(3), 0x70000000);
-        c.drawRect(0, 0, w, h, paint);
+        dst.set(0, 0, w, h);
+        c.drawRoundRect(dst, round, round, paint);
         paint.clearShadowLayer();
         if (info.thumb != null) {
             Bitmap b = info.thumb;
             // Fill the tile's width and keep the top of the app, as a minimised window would.
-            int from = Math.min(info.thumbTop, b.getHeight() - 1);
-            int srcH = Math.min(b.getHeight() - from, Math.round(b.getWidth() * (body / (float) w)));
-            src.set(0, from, b.getWidth(), from + srcH);
+            int top = Math.min(info.thumbTop, b.getHeight() - 1);
+            int srcH = Math.min(b.getHeight() - top, Math.round(b.getWidth() * (body / (float) w)));
+            if (shaded != b) {
+                shaded = b;
+                shade = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            }
+            from.set(0, top, b.getWidth(), top + srcH);
             dst.set(0, 0, w, body);
-            paint.setColor(0xFF000000);
-            c.drawRect(dst, paint);
+            fit.setRectToRect(from, dst, Matrix.ScaleToFit.FILL);
+            shade.setLocalMatrix(fit);
             paint.setColor(0xFFFFFFFF);
-            c.drawBitmap(b, src, dst, paint);
+            paint.setShader(shade);
+            c.drawPath(above, paint);
+            paint.setShader(null);
         } else {
             paint.setColor(info.app != null ? info.app.tint : 0xFF202020);
-            c.drawRect(0, 0, w, body, paint);
-            boolean hasText = snippet != null && snippet.length() > 0 && roomForText(body);
-            int s = artSize(body, hasText);
-            float top = hasText ? Ui.uf(20) : (body - s) / 2f;
+            c.drawPath(above, paint);
+            int n = roomForText(body) ? lines(snippet) : 0;
+            int s = artSize(body, n > 0);
+            float top = artTop(body, s, n);
             if (info.app != null && info.app.icon != null) {
                 Bitmap icon = info.app.icon;
                 src.set(0, 0, icon.getWidth(), icon.getHeight());
@@ -188,39 +248,34 @@ public final class FrameView extends View {
             if (info.resting) {
                 // Pinned and not open: the frame stands back until its app is opened.
                 paint.setColor(0x52000000);
-                c.drawRect(0, 0, w, body, paint);
+                c.drawPath(above, paint);
                 paint.setColor(0xFFFFFFFF);
             }
-            if (hasText) {
-                int pad = Ui.u(16);
-                if (snippetLayout == null || snippetLayout.getWidth() != w - 2 * pad) {
-                    snippetLayout = StaticLayout.Builder.obtain(snippet, 0, snippet.length(), small, w - 2 * pad)
-                            .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(2)
-                            .setEllipsize(TextUtils.TruncateAt.END).build();
+            if (n > 0) {
+                // Who wrote, then what: each on a line of its own that is cut short, never broken.
+                float room = w - 2 * Ui.uf(16);
+                float y = top + s + Ui.uf(WORDS_GAP);
+                if (n == 2) {
+                    small.setTypeface(Ui.semibold);
+                    small.setTextSize(Ui.uf(22));
+                    small.setColor(0xFFFFFFFF);
+                    c.drawText(TextUtils.ellipsize(who, small, room, TextUtils.TruncateAt.END).toString(), w / 2f,
+                            y + Ui.uf(21), small);
+                    y += Ui.uf(WHO_H);
                 }
-                c.save();
-                c.translate(pad, top + s + Ui.uf(10));
-                snippetLayout.draw(c);
-                c.restore();
+                small.setTypeface(Ui.regular);
+                small.setTextSize(Ui.uf(n == 2 ? 21 : 22));
+                small.setColor(0xE6FFFFFF);
+                c.drawText(TextUtils.ellipsize(what, small, room, TextUtils.TruncateAt.END).toString(), w / 2f,
+                        y + Ui.uf(20), small);
             }
         }
 
-        // The strip: icon and name on the left, close on the right.
-        if (active) {
-            paint.setColor(Ui.ACCENT);
-            c.drawRect(0, body, w, h, paint);
-        } else {
-            if (strip == null || stripTop != body) {
-                strip = new LinearGradient(0, body, 0, h, 0xFFFCFCFC, 0xFFE2E2E2, Shader.TileMode.CLAMP);
-                stripTop = body;
-            }
-            paint.setShader(strip);
-            c.drawRect(0, body, w, h, paint);
-            paint.setShader(null);
-            paint.setColor(0xFFBDBDBD);
-            c.drawRect(0, body, w, body + Math.max(1, Ui.u(1)), paint);
-        }
-        int ink = active ? 0xFFFFFFFF : 0xFF2B2B2B;
+        // The strip, in the colours of a panel: icon and name on the left, close on the right.
+        paint.setColor(look.surface);
+        c.drawPath(below, paint);
+        paint.setColor(look.line);
+        c.drawRect(0, body, w, body + Math.max(1, Ui.u(1)), paint);
         float x = Ui.uf(8);
         // The app's own small icon stands before its name, whatever the picture above shows.
         if (info.app != null && info.app.icon != null) {
@@ -234,17 +289,16 @@ public final class FrameView extends View {
         }
         float cs = Ui.uf(24);
         float closeW = foot + Ui.uf(6);
-        text.setColor(ink);
+        text.setColor(look.text);
         String label = TextUtils.ellipsize(info.label == null ? "" : info.label, text,
                 w - x - closeW, TextUtils.TruncateAt.END).toString();
         c.drawText(label, x, body + foot / 2f + Ui.uf(8), text);
         if (closeArmed) {
-            paint.setColor(Ui.DANGER);
-            c.drawRect(w - closeW, body, w, h, paint);
-            ink = 0xFFFFFFFF;
+            paint.setColor(look.danger);
+            c.drawPath(corner, paint);
         }
         // An app that is not open has nothing to close: its place shows the pin instead.
-        paint.setColor(active || closeArmed ? 0xFFFFFFFF : 0xFF5C5C5C);
+        paint.setColor(closeArmed ? (look.dark ? 0xFF1F0605 : 0xFFFFFFFF) : look.textDim);
         Glyph.draw(c, info.resting ? Glyph.TACK : Glyph.CLOSE, w - closeW / 2f - cs / 2, body + (foot - cs) / 2f, cs,
                 paint, 1.6f, scratch);
         if (info.pinned && !info.resting) {
@@ -259,13 +313,14 @@ public final class FrameView extends View {
         }
 
         if (badge > 0) {
+            // The count of what is new, in the accent as on the icons.
             float r = Ui.uf(18);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.DANGER);
+            paint.setColor(Look.ACCENT_FILL);
             c.drawCircle(w - r - Ui.uf(8), r + Ui.uf(8), r, paint);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTypeface(Ui.semibold);
-            text.setColor(0xFFFFFFFF);
+            text.setColor(Look.ON_ACCENT);
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(21));
             c.drawText(badge > 99 ? "99+" : String.valueOf(badge), w - r - Ui.uf(8), r + Ui.uf(15), text);
@@ -274,12 +329,13 @@ public final class FrameView extends View {
             text.setTextAlign(Paint.Align.LEFT);
         }
 
-        // A hairline all round; the frame with the focus gets the accent colour instead.
+        // A hairline all round.
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1f, Ui.uf(1.2f)));
         paint.setColor(0x8C000000);
         float in = paint.getStrokeWidth() / 2f;
-        c.drawRect(in, in, w - in, h - in, paint);
+        dst.set(in, in, w - in, h - in);
+        c.drawRoundRect(dst, round - in, round - in, paint);
         paint.setStyle(Paint.Style.FILL);
         c.restore();
     }

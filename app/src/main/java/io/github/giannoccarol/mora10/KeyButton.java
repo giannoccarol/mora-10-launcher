@@ -91,7 +91,7 @@ public final class KeyButton extends View {
                 int h = v.getHeight();
                 int side = Math.min(w, h);
                 if (round) o.setOval((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
-                else o.setRoundRect(0, 0, w, h, Math.min(Ui.uf(20), h / 2f));
+                else o.setRoundRect(0, 0, w, h, Math.min(Ui.uf(Look.R_KEY), h / 2f));
             }
         });
         setElevation(Ui.uf(round ? 7 : 4));
@@ -147,7 +147,7 @@ public final class KeyButton extends View {
             ink = Ui.blend(Ui.blend(look.text, look.tonalText, sel), look.onAccent, lit);
         }
         float side = Math.min(w, h);
-        float radius = round ? side / 2f : Math.min(Ui.uf(20), h / 2f);
+        float radius = round ? side / 2f : Math.min(Ui.uf(Look.R_KEY), h / 2f);
         c.save();
         float sink = 1f - 0.045f * p;
         c.scale(sink, sink, w / 2f, h / 2f);

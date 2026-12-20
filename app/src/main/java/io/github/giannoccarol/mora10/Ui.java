@@ -31,8 +31,8 @@ public final class Ui {
     public static final int TEXT = 0xFFF4F4F4;
     public static final int TEXT_DIM = 0xFFA6A6A6;
     public static final int TEXT_FAINT = 0xFF6E6E6E;
-    public static final int ACCENT = 0xFF0C9FE0;
-    public static final int ACCENT_DARK = 0xFF07699A;
+    public static final int ACCENT = Look.ACCENT_FILL;
+    public static final int ACCENT_DARK = 0xFF006E9A;
     public static final int DANGER = 0xFFD9382C;
     public static final int SCRIM = 0x66000000;
 

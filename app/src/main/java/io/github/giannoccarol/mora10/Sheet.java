@@ -125,7 +125,7 @@ public final class Sheet extends Dialog {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, 0, 0, Ui.u(12));
+        body.setPadding(0, 0, 0, Ui.u(6));
         target = body;
         scroll.addView(body, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -313,7 +313,7 @@ public final class Sheet extends Dialog {
         e.setTextColor(look.text);
         e.setTypeface(Ui.regular);
         e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.uf(30));
-        e.setBackground(look.keycap(look.key, 22));
+        e.setBackground(look.keycap(look.key, Look.R_KEY));
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
         Ui.pad(e, 24, 0, 24, 0);
         e.setOnEditorActionListener((v, action, event) -> {
@@ -552,14 +552,14 @@ public final class Sheet extends Dialog {
             float lit = Math.max(0f, Math.min(1f, glow.get()));
             boolean mark = checked && !toggle;
             paint.setStyle(Paint.Style.FILL);
-            rect.set(Ui.uf(12), Ui.uf(4), w - Ui.uf(12), h - Ui.uf(4));
+            rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
             if (mark) {
                 paint.setColor(look.tonal);
-                c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
             }
             if (lit > 0f) {
                 paint.setColor(Ui.withAlpha(look.accentFill, lit));
-                c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
             }
             int ink = Ui.blend(mark ? look.tonalText : look.text, look.onAccent, lit);
             float x = Ui.uf(30);
@@ -575,7 +575,7 @@ public final class Sheet extends Dialog {
                 rect.set(Ui.uf(24), top, Ui.uf(24) + chip, top + chip);
                 paint.setColor(Ui.blend(mark ? Ui.blend(look.tonal, look.tonalText, 0.14f) : look.key,
                         Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit));
-                c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 paint.setColor(ink);
                 float g = Ui.uf(28);
                 Glyph.draw(c, glyph, Ui.uf(24) + (chip - g) / 2f, top + (chip - g) / 2f, g, paint, 1.9f, scratch);

@@ -1371,7 +1371,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (!wasOnFrames) slot.offset(pager.getScrollX(), 0);
             boolean picture = target.thumb != null;
             String line = picture ? null : hubSnippetFor(target);
-            FrameView.artIn(slot, picture, line != null && line.length() > 0, to);
+            FrameView.artIn(slot, picture, line, to);
             root.fly(sprite, from, to, picture, wasOnFrames ? Motion.MOVE : Motion.ENTER);
         }
         // Long enough to see the frame arrive, short enough not to feel like waiting.

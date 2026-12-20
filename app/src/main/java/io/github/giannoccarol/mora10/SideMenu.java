@@ -87,7 +87,7 @@ public final class SideMenu extends FrameLayout {
         panel.setBackground(look.sheet());
         panel.setElevation(Ui.uf(20));
         panel.setClickable(true);
-        Ui.pad(panel, 0, 10, 0, 12);
+        Ui.pad(panel, 0, 10, 0, 6);
         if (title != null && title.length() > 0) {
             TextView t = Ui.line(c, 30, look.text, Ui.light);
             t.setText(title);
@@ -270,9 +270,9 @@ public final class SideMenu extends FrameLayout {
             float lit = Math.max(0f, Math.min(1f, glow.get()));
             paint.setStyle(Paint.Style.FILL);
             if (lit > 0f) {
-                rect.set(Ui.uf(10), Ui.uf(4), w - Ui.uf(10), h - Ui.uf(4));
+                rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
                 paint.setColor(Ui.withAlpha(look.accentFill, lit));
-                c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
             }
             float chip = Ui.uf(50);
             float left = Ui.uf(22);
@@ -280,7 +280,7 @@ public final class SideMenu extends FrameLayout {
             rect.set(left, top, left + chip, top + chip);
             paint.setColor(Ui.blend(action.danger ? look.dangerTonal : look.key,
                     Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit));
-            c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+            c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
             int ink = Ui.blend(action.danger ? look.danger : look.text, look.onAccent, lit);
             paint.setColor(ink);
             if (action.glyph != null) {

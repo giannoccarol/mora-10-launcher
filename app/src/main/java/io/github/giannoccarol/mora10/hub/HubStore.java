@@ -354,13 +354,16 @@ public final class HubStore {
         return work ? it.user == serial : !App.get().apps().workSerials().contains(it.user);
     }
 
-    /** The newest unread line of an app in one profile, shown on its Active Frame. */
+    /**
+     * The newest unread entry of an app in one profile, shown on its Active Frame: who wrote on the
+     * first line and what they wrote on the second, or the one of the two there is.
+     */
     public String snippetFor(String pkg, long serial, boolean work) {
         for (HubItem it : items) {
             if (it.unread && it.later == 0 && it.pkg.equals(pkg) && ofProfile(it, serial, work)) {
                 if (TextUtils.isEmpty(it.title)) return it.text;
                 if (TextUtils.isEmpty(it.text)) return it.title;
-                return it.title + ": " + it.text;
+                return it.title + "\n" + it.text;
             }
         }
         return null;
@@ -372,7 +375,7 @@ public final class HubStore {
             if (it.unread && it.later == 0 && it.pkg.equals(pkg)) {
                 if (TextUtils.isEmpty(it.title)) return it.text;
                 if (TextUtils.isEmpty(it.text)) return it.title;
-                return it.title + ": " + it.text;
+                return it.title + "\n" + it.text;
             }
         }
         return null;

@@ -107,8 +107,10 @@ all the apps and, when it is turned on and holds something, the page of widgets.
 
 ### Active Frames
 
-Open apps as large tiles, newest first, up to eight, each with its icon and name in the strip
-under it. Two in a row, four fill a page and the others are reached by scrolling; three in a row
+Open apps as large tiles with the corners of a key, newest first, up to eight, each with its icon
+and name in the strip under it, which takes the colours of the launcher's panels. Where Android
+gives no picture of the app the tile shows its icon and, under it, the newest unread message of
+that app: who wrote on one line, what they wrote on the next. Two in a row, four fill a page and the others are reached by scrolling; three in a row
 (a setting, and what a wide screen gets by itself), all of them stay on one page, the seventh and
 the eighth by halving the last places: eight frames are four whole ones and four half ones, as on
 BB10's wide square phone. Two rows fill a screen, as on BB10; a setting makes it three rows of
@@ -188,13 +190,15 @@ message the Hub keeps, appointments, the system's settings and the launcher's ow
 without a keyboard, hold a finger on the page indicator. Either way the marks of the indicator
 turn into the search bar, which stays at the bottom, above the on-screen keyboard when there is
 one. Nothing is drawn behind the search: the home stays in view, and what is found floats over it
-as cards, one for each kind of result, with the best match lowest, right above the bar.
+in one card, with the best match lowest, right above the bar, and on it the key that Enter
+presses. Each kind of result is named at the end of its topmost row.
 
 - **The best answer first.** A name that begins with what was typed comes before one that only
   holds it; one slip of the finger is forgiven ("calndar"). What you usually choose for those
   letters moves ahead: the search remembers it on the phone, and forgets it when told to.
 - **Before you type** it shows the apps you open most from the search and your last searches.
-- **Narrow it** with the keys under the cards (apps, people, messages, settings, web) or with Tab.
+- **Narrow it** with the key at the start of the bar (apps, people, messages, settings, web) or
+  with Tab.
 - **Reach a person.** A contact found brings the ways to reach them: a call, their chat in each
   app that keeps one in the contact (the lines the contacts app shows under the numbers), a text
   message, a mail. The one you choose is first the next time you type those letters, and Enter
@@ -269,7 +273,10 @@ can be dragged onto another to take its place.
 The way BB10 works, drawn for today. Everything that opens over the home (menus, the Hub,
 conversations, search, settings) shares one look that comes from the icon: panels float clear of
 the screen edges with wide corners, things to press are shaped like the keys of the berry, and one
-accent, the blue of its leaves, marks what is new or primary. Light or dark follows the system
+accent, a blue a little deeper than that of its leaves with white on it, marks what is new or
+primary, the counts on the home's icons and frames too. Corners come in three sizes (small
+things, keys, panels), with the circle and, for the search bar and the switches, the pill beside
+them. Light or dark follows the system
 theme, or can be fixed in the settings. Everything is written in the phone's own font, the one a
 theme or a font pack gives the rest of Android; the launcher's own, Source Sans 3, is a choice in
 the settings.
@@ -383,6 +390,12 @@ keyboard used as a touchpad opens apps and turns pages, and Active Frames can ha
 a screen. It comes with a new icon and new pictures for the store:
 [0.7.10](docs/release/release-0.7.10.md). Sent for review to the closed test on Google Play on
 20 December 2026, together with the new pictures of the listing.
+
+Version 0.7.11 puts the look in order: one accent, a deeper blue with white on it, also for the
+counts on the home; corners in three sizes; Active Frames with round corners, a strip in the
+panels' colours and the newest message on two lines; a search in one card with the key that
+Enter presses on the best match: [0.7.11](docs/release/release-0.7.11.md). Checked on the
+emulators, not on a phone; on GitHub, not on Google Play.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

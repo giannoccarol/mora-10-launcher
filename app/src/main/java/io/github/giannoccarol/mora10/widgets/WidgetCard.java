@@ -65,7 +65,7 @@ final class WidgetCard extends FrameLayout {
         this.host = host;
         this.content = content;
         // The launcher's own widgets stand on a panel; another app's widget brings its own ground.
-        setBackground(look.keycap(item.own() ? Ui.withAlpha(look.surface, 0.94f) : 0, 26));
+        setBackground(look.keycap(item.own() ? Ui.withAlpha(look.surface, 0.94f) : 0, Look.R_PANEL));
         setClipToOutline(true);
         setElevation(item.own() ? Ui.uf(6) : 0);
         addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

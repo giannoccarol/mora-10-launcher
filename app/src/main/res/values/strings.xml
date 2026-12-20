@@ -184,6 +184,7 @@
     <string name="sec_often">Often opened</string>
     <string name="sec_answer">Answer</string>
     <string name="search_more">%1$d more</string>
+    <string name="search_go">Go</string>
     <string name="scope_all">All</string>
     <string name="scope_people">People</string>
     <string name="scope_messages">Messages</string>

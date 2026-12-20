@@ -235,7 +235,7 @@ public final class SettingsActivity extends Activity {
         }
         group = new LinearLayout(this);
         group.setOrientation(LinearLayout.VERTICAL);
-        group.setBackground(look.keycap(look.surface, 24));
+        group.setBackground(look.keycap(look.surface, Look.R_PANEL));
         group.setClipToOutline(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -256,7 +256,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.selector(0x00000000, look.tonal));
+        row.setBackground(look.litRow());
         row.setMinimumHeight(Ui.u(84));
         Ui.pad(row, 24, 14, 20, 14);
         LinearLayout texts = new LinearLayout(this);
@@ -298,7 +298,7 @@ public final class SettingsActivity extends Activity {
         if (value != null && value.length() > 0) {
             TextView v = Ui.line(this, 23, look.tonalText, Ui.semibold);
             v.setText(value);
-            v.setBackground(look.keycap(look.tonal, 30));
+            v.setBackground(look.keycap(look.tonal, Look.R_SMALL));
             Ui.pad(v, 16, 6, 16, 7);
             v.setMaxWidth(Ui.u(270));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -579,7 +579,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(look.keycap(AZURE, 36));
+        card.setBackground(look.keycap(AZURE, Look.R_PANEL));
         card.setClipToOutline(true);
         Ui.pad(card, 8, 8, 24, 8);
         int side = Ui.u(wide ? 170 : 176);
@@ -598,7 +598,7 @@ public final class SettingsActivity extends Activity {
             LinearLayout chip = new LinearLayout(this);
             chip.setOrientation(LinearLayout.HORIZONTAL);
             chip.setGravity(Gravity.CENTER_VERTICAL);
-            chip.setBackground(look.keycap(0x8CFFFFFF, 20));
+            chip.setBackground(look.keycap(0x8CFFFFFF, Look.R_KEY));
             Ui.pad(chip, 12, 7, 16, 8);
             chip.addView(new Mark(this, Glyph.CHECK, ink), new LinearLayout.LayoutParams(Ui.u(24), Ui.u(24)));
             TextView t = Ui.line(this, 21, ink, Ui.semibold);
@@ -643,9 +643,9 @@ public final class SettingsActivity extends Activity {
 
     private StateListDrawable tileBackground() {
         StateListDrawable d = new StateListDrawable();
-        d.addState(new int[] {android.R.attr.state_pressed}, look.keycap(look.tonal, 30));
-        d.addState(new int[] {android.R.attr.state_focused}, look.keycap(look.tonal, 30));
-        d.addState(new int[] {}, look.keycap(look.surface, 30));
+        d.addState(new int[] {android.R.attr.state_pressed}, look.keycap(look.tonal, Look.R_PANEL));
+        d.addState(new int[] {android.R.attr.state_focused}, look.keycap(look.tonal, Look.R_PANEL));
+        d.addState(new int[] {}, look.keycap(look.surface, Look.R_PANEL));
         return d;
     }
 

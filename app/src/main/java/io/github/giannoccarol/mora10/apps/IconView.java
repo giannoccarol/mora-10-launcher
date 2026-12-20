@@ -19,6 +19,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
@@ -378,7 +379,8 @@ public final class IconView extends View {
             float r = Ui.uf(17) * pop;
             float cx = left + s - Ui.uf(6);
             float cy = top + Ui.uf(8);
-            paint.setColor(Ui.DANGER);
+            // In the accent, as every count is: the home has no red of its own.
+            paint.setColor(Look.ACCENT_FILL);
             c.drawCircle(cx, cy, r, paint);
             Paint.Align old = text.getTextAlign();
             float size = text.getTextSize();

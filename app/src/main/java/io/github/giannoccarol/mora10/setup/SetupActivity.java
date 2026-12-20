@@ -292,7 +292,7 @@ public final class SetupActivity extends Activity {
         top.addView(backKey, new FrameLayout.LayoutParams(Ui.u(60), Ui.u(60), Gravity.START | Gravity.CENTER_VERTICAL));
         skipKey = Ui.line(this, 24, look.textDim, Ui.semibold);
         skipKey.setGravity(Gravity.CENTER);
-        skipKey.setBackground(Ui.selector(0x00000000, look.tonal));
+        skipKey.setBackground(look.litKey());
         skipKey.setFocusable(true);
         // It shows the focus itself: none of Android's own grey rectangle over it.
         skipKey.setDefaultFocusHighlightEnabled(false);

@@ -247,9 +247,9 @@ final class AgendaView extends LinearLayout {
             int h = getHeight();
             float on = lit.get();
             if (on > 0f) {
-                rect.set(Ui.uf(10), Ui.uf(3), w - Ui.uf(10), h - Ui.uf(3));
+                rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(3), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(3));
                 paint.setColor(Ui.withAlpha(look.tonal, on));
-                c.drawRoundRect(rect, Ui.uf(18), Ui.uf(18), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
             }
             float x = Ui.uf(28);
             if (glyph != null) {

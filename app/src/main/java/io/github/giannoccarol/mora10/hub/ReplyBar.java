@@ -78,7 +78,7 @@ final class ReplyBar extends LinearLayout {
         input.setTextColor(look.text);
         input.setHintTextColor(look.textFaint);
         input.setHint(R.string.hub_reply_hint);
-        input.setBackground(look.keycap(look.key, 32));
+        input.setBackground(look.keycap(look.key, Look.R_KEY));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         input.setMaxLines(3);

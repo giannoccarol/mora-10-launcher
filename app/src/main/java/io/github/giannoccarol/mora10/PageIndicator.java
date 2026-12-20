@@ -284,7 +284,7 @@ public final class PageIndicator extends View {
             Glyph.draw(c, Glyph.MAIL_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
             if (unread > 0) {
                 paint.clearShadowLayer();
-                paint.setColor(Ui.withAlpha(Ui.DANGER, fade));
+                paint.setColor(Ui.withAlpha(Look.ACCENT_FILL, fade));
                 c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6) * (1f + 0.5f * lens), paint);
                 paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }

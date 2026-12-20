@@ -190,7 +190,7 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         letterPicture.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Ui.uf(22));
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Ui.uf(Look.R_KEY));
             }
         });
         letterPicture.setOnClickListener(v -> host.openInApp(item));

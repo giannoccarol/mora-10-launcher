@@ -32,7 +32,7 @@ public final class Wallpapers {
         float cx = w * 0.80f;
         float cy = h * 1.04f;
         float unit = Math.min(w, h);
-        p.setShader(new RadialGradient(cx, cy, unit * 0.9f, 0x3A0C9FE0, 0x000C9FE0, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(cx, cy, unit * 0.9f, 0x3A0092CC, 0x000092CC, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);

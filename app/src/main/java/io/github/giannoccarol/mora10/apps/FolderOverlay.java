@@ -20,6 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
@@ -43,7 +44,7 @@ public final class FolderOverlay extends FrameLayout {
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable sheet = Ui.rect(0xF5141822, 30);
+        android.graphics.drawable.GradientDrawable sheet = Ui.rect(0xF5141822, Look.R_PANEL);
         sheet.setStroke(Math.max(1, Ui.u(1.5f)), 0x1FFFFFFF);
         panel.setBackground(sheet);
         panel.setElevation(Ui.uf(20));

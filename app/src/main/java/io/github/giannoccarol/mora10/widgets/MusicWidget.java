@@ -188,7 +188,7 @@ final class MusicWidget extends MoraWidget {
         float side = Math.min(h - pad * 2, Ui.uf(150));
         rect.set(pad, (h - side) / 2f, pad + side, (h + side) / 2f);
         clip.rewind();
-        clip.addRoundRect(rect, Ui.uf(18), Ui.uf(18), Path.Direction.CW);
+        clip.addRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), Path.Direction.CW);
         if (art != null) {
             c.save();
             c.clipPath(clip);

@@ -72,7 +72,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         drawer.setBackground(look.sheet());
         drawer.setElevation(Ui.uf(20));
         drawer.setClickable(true);
-        Ui.pad(drawer, 0, 10, 0, 12);
+        Ui.pad(drawer, 0, 10, 0, 6);
         TextView title = Ui.line(c, 30, look.text, Ui.light);
         title.setText(R.string.hub_accounts);
         Ui.pad(title, 28, 16, 24, 10);
@@ -237,9 +237,9 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
             boolean active = isFocused() || isPressed();
             paint.setStyle(Paint.Style.FILL);
             if (active || current) {
-                rect.set(Ui.uf(10), Ui.uf(4), w - Ui.uf(10), h - Ui.uf(4));
+                rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
                 paint.setColor(active ? look.accentFill : look.tonal);
-                c.drawRoundRect(rect, Ui.uf(20), Ui.uf(20), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
             }
             int ink = active ? look.onAccent : current ? look.tonalText : look.text;
             float chip = Ui.uf(50);
@@ -253,7 +253,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
                 rect.set(left, top, left + chip, top + chip);
                 paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
                         : current ? look.surface : look.key);
-                c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 if (account.glyph != null) {
                     float g = Ui.uf(28);
                     paint.setColor(ink);
@@ -271,7 +271,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
                 float px = w - Ui.uf(26) - pillW;
                 rect.set(px, h / 2f - Ui.uf(17), px + pillW, h / 2f + Ui.uf(17));
                 paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f) : current ? look.surface : look.tonal);
-                c.drawRoundRect(rect, Ui.uf(17), Ui.uf(17), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 tp.setColor(active ? look.onAccent : look.tonalText);
                 c.drawText(count, px + Ui.uf(13), h / 2f + Ui.uf(7), tp);
             }

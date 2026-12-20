@@ -1008,7 +1008,7 @@ final class HubList extends ListView {
             float r = w - Ui.uf(SIDE);
 
             // This row's part of the day's block.
-            float corner = Ui.uf(24);
+            float corner = Ui.uf(Look.R_KEY);
             float topR = header != null ? corner : 0;
             float botR = last ? corner : 0;
             radii[0] = radii[1] = radii[2] = radii[3] = topR;
@@ -1185,7 +1185,7 @@ final class HubList extends ListView {
                 float cw = tp.measureText(count) + Ui.uf(22);
                 rect.set(right - cw, Ui.uf(58), right, Ui.uf(90));
                 paint.setColor(look.tonal);
-                c.drawRoundRect(rect, Ui.uf(16), Ui.uf(16), paint);
+                c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 tp.setColor(look.tonalText);
                 c.drawText(count, right - cw + Ui.uf(11), Ui.uf(81), tp);
                 bodyRight = right - cw - Ui.uf(12);

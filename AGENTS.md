@@ -65,6 +65,13 @@ margins) is worked out from the size of the view, never from a device name.
 ## Code
 
 - Java on the framework alone: no AndroidX, no Kotlin, no other library.
+- Corners come in three sizes, `Look.R_SMALL` (12), `Look.R_KEY` (20) and `Look.R_PANEL` (30),
+  never a number written where it is used: small things (the square behind a row's icon, a
+  count), what is pressed or written in (keys, lit rows, bubbles, fields, frames), what holds
+  other things (panels, groups, cards). Beside them only the circle and, for the search bar and
+  switches, the pill. The guide's cards and the pictures keep their own.
+- One accent, `Look.ACCENT_FILL` with `Look.ON_ACCENT` on it, also for the counts on the home's
+  icons and frames; red is `look.danger`, for what deletes.
 - Views are drawn by hand; colours come from `Look`, icons from `Glyph`, buttons are `KeyButton`.
   Icons are line icons on the keys of menus and panels, and filled ones (`Glyph.solid`) on the
   bottom row of the home and in the Hub. `python3 tools/glyph_preview.py out.png` draws them all.

@@ -18,11 +18,32 @@ import android.os.Looper;
  * The look of everything that opens over the home: menus, the Hub, conversations, search.
  *
  * It grows out of the launcher's icon. Panels float clear of the screen edges with wide corners;
- * things one can press are shaped like the keys of the berry; one accent, the blue of its leaves,
- * marks what is new or primary. Light or dark follows the system unless the user fixed one; dark
- * turns black where LineageOS's black theme ("Pure black") is on.
+ * things one can press are shaped like the keys of the berry; one accent, a blue a little deeper
+ * than that of its leaves, with white on it, marks what is new or primary: on the home too, where
+ * it is the colour of the counts on icons and frames. Light or dark follows the system unless the
+ * user fixed one; dark turns black where LineageOS's black theme ("Pure black") is on.
+ *
+ * Corners come in three sizes and no other: {@link #R_SMALL}, {@link #R_KEY}, {@link #R_PANEL}.
+ * Beside them there is the circle (the disc that writes, round keys, faces, counts on the home)
+ * and the pill, kept for the search bar, which grows out of a mark of the page indicator, and
+ * for switches. The cards of the first-launch guide keep corners of their own.
  */
 public final class Look {
+    /** Corners of small things: the square behind a row's icon, a count, a day picked. */
+    public static final float R_SMALL = 12;
+    /** Corners of what is pressed or written in: keys, lit rows, bubbles, fields, frames. */
+    public static final float R_KEY = 20;
+    /** Corners of what holds other things: panels, the open folder, groups, cards of widgets. */
+    public static final float R_PANEL = 30;
+    /**
+     * How far inside a panel or a group a lit row lies: with this its corner ({@link #R_KEY})
+     * follows the panel's ({@link #R_PANEL}), one inside the other.
+     */
+    public static final float LIT_INSET = R_PANEL - R_KEY;
+    /** The accent as a fill and the ink on it: the same in every theme, and on the home. */
+    public static final int ACCENT_FILL = 0xFF0092CC;
+    public static final int ON_ACCENT = 0xFFFFFFFF;
+
     public final boolean dark;
     /** Dark with LineageOS's black theme: black behind and on panels, neutral grey keys. */
     public final boolean black;
@@ -51,8 +72,8 @@ public final class Look {
     private Look(boolean dark, boolean black) {
         this.dark = dark;
         this.black = dark && black;
-        accentFill = 0xFF19B8F0;
-        onAccent = 0xFF04121A;
+        accentFill = ACCENT_FILL;
+        onAccent = ON_ACCENT;
         if (this.black) {
             // The same values as the shade of the bb2droid ROM with the black theme
             // (blackshade/ of its Android 11 device tree).
@@ -63,9 +84,9 @@ public final class Look {
             textDim = 0xFFA0A0A0;
             textFaint = 0xFF707070;
             line = 0x24FFFFFF;
-            accent = 0xFF2BC2F5;
-            tonal = 0xFF10384C;
-            tonalText = 0xFF7FDCFB;
+            accent = 0xFF27A3D4;
+            tonal = 0xFF082C3B;
+            tonalText = 0xFF73C3E3;
             danger = 0xFFFF6B5E;
             dangerTonal = 0xFF3B1C1E;
             scrim = 0xCC000000;
@@ -77,9 +98,9 @@ public final class Look {
             textDim = 0xFF9AA3B5;
             textFaint = 0xFF687083;
             line = 0x16FFFFFF;
-            accent = 0xFF2BC2F5;
-            tonal = 0xFF10384C;
-            tonalText = 0xFF7FDCFB;
+            accent = 0xFF27A3D4;
+            tonal = 0xFF062C3F;
+            tonalText = 0xFF73C3E3;
             danger = 0xFFFF6B5E;
             dangerTonal = 0xFF3B1C1E;
             scrim = 0xB8000000;
@@ -91,9 +112,9 @@ public final class Look {
             textDim = 0xFF566074;
             textFaint = 0xFF8A93A5;
             line = 0x17000000;
-            accent = 0xFF0A7DBB;
-            tonal = 0xFFD6F0FC;
-            tonalText = 0xFF075E8E;
+            accent = 0xFF007BAD;
+            tonal = 0xFFD1EBF6;
+            tonalText = 0xFF005070;
             danger = 0xFFC62F24;
             dangerTonal = 0xFFFBE2DF;
             scrim = 0x80000000;
@@ -154,8 +175,35 @@ public final class Look {
     public GradientDrawable sheet() {
         GradientDrawable d = new GradientDrawable();
         d.setColor(surface);
-        d.setCornerRadius(Ui.uf(30));
+        d.setCornerRadius(Ui.uf(R_PANEL));
         d.setStroke(Math.max(1, Ui.u(1.5f)), line);
+        return d;
+    }
+
+    /**
+     * The light behind a row of a group while it is pressed, has the focus or is chosen: the
+     * quiet accent, with the corners of a key, {@link #LIT_INSET} inside the group.
+     */
+    public android.graphics.drawable.Drawable litRow() {
+        return lit(Ui.u(LIT_INSET), Ui.u(4));
+    }
+
+    /** The same light for a key that is words alone: it takes the whole of the key. */
+    public android.graphics.drawable.Drawable litKey() {
+        return lit(0, 0);
+    }
+
+    private android.graphics.drawable.Drawable lit(int side, int above) {
+        android.graphics.drawable.StateListDrawable d = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.Drawable on =
+                new android.graphics.drawable.InsetDrawable(keycap(tonal, R_KEY), side, above, side, above);
+        d.addState(new int[] {android.R.attr.state_pressed}, on);
+        d.addState(new int[] {android.R.attr.state_focused}, on);
+        d.addState(new int[] {android.R.attr.state_selected}, on);
+        d.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0x00000000));
+        // Lit at once, and it fades away after the finger: the same as the keys (Motion).
+        d.setEnterFadeDuration(Motion.TAP);
+        d.setExitFadeDuration(Motion.MOVE);
         return d;
     }
 

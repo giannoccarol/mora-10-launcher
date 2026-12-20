@@ -60,6 +60,11 @@ Corretto: lo sfondo lampeggiava al gesto home.
   the screen, are one key at the start of the bar: it names the kind and opens the choice in
   the card. Tab still goes through the kinds, and Back puts the choice away before the search.
 
+## Made after the bundle went to Google Play
+
+These two are on GitHub (commit fcfecf6) under the same version name, but they are **not in the
+bundle 71100** that was sent to the closed test: they reach Google Play with the next version.
+
 - **Ready answers are bubbles to send.** Under a conversation the answers the app suggests and
   one's own quick replies were keys like any other, with "Mark as read" among them, and ran off
   the screen. They are now outlines of one's own bubble at the right, each with the mark of

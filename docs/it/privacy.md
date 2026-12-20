@@ -38,9 +38,11 @@ non vengono da Google Play" più sotto.
   informativa.
 - **I contatti, solo se lo consenti.** Per trovare le persone nella ricerca e usarle in azioni
   come "chiama" o "messaggio", e nell'Hub per mostrare chi ha scritto con la sua foto, trattare i
-  preferiti come mittenti prioritari ed elencare numeri e indirizzi nella loro scheda. I contatti
-  vengono letti quando servono; il launcher non ne conserva una copia, tranne la piccola foto
-  mostrata accanto a una voce dell'Hub, che viene eliminata insieme a quella voce.
+  preferiti come mittenti prioritari ed elencare numeri e indirizzi nella loro scheda. Con una
+  persona il launcher mostra anche le righe che altre app tengono in quel contatto (una chat in
+  un'app di messaggi, per esempio); scegliendone una si apre in quell'app. I contatti vengono
+  letti quando servono; il launcher non ne conserva una copia, tranne la piccola foto mostrata
+  accanto a una voce dell'Hub, che viene eliminata insieme a quella voce.
 - **Il calendario, solo se lo consenti.** Per mostrare gli appuntamenti dei prossimi giorni
   quando tiri giù la lista dell'Hub. Il calendario viene letto ogni volta che l'agenda si apre;
   non ne viene conservato nulla. Lì compare anche l'ora della prossima sveglia, che Android dà a

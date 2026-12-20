@@ -19,6 +19,7 @@ import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.Ui;
+import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.search.SearchEngine;
 
 import java.util.ArrayList;
@@ -82,6 +83,17 @@ final class PersonCard {
             final String address = emails.get(i);
             s.choice(Glyph.MAIL, null, c.getString(R.string.hub_card_mail), address, false,
                     () -> home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)), null));
+        }
+        // What other apps keep in the contact: a chat with them, a call in that app.
+        for (int i = 0; p != null && i < p.ways.size() && i < 8; i++) {
+            final People.Way w = p.ways.get(i);
+            final String pkg = w.opens.getPackageName();
+            AppInfo app = App.get().apps().forPackage(pkg);
+            s.choice(app == null ? (w.call ? Glyph.PHONE : Glyph.SMS) : null, app == null ? null : app.icon,
+                    app == null ? pkg : app.label, w.detail, false, () -> {
+                        home.noteExternalLaunch(pkg);
+                        home.startSafely(w.intent(), null);
+                    });
         }
         if (p == null && !People.allowed(c)) {
             s.choice(Glyph.PERSON, null, c.getString(R.string.hub_card_lookup), c.getString(R.string.hub_card_lookup_sum),

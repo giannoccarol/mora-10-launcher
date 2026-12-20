@@ -115,6 +115,12 @@ margins) is worked out from the size of the view, never from a device name.
   words are drawn on the page while it holds an app. To start it over on an emulator:
   `run-as io.github.giannoccarol.mora10 rm shared_prefs/frequent.xml`, then `am force-stop`
   (in this order: the home is started again at once and writes what it has in memory).
+- The ways to reach a person (`hub/People.Way`) are the lines other apps write in a contact:
+  a row of the contacts' data whose kind is not one of Android's own (`vnd.android.cursor.item/vnd.…`)
+  and that an activity opens on `ACTION_VIEW`. The search shows them as results of kind `REACH`
+  (`search/ContactSource`), which `SearchOverlay.fit` puts on the person's card when one person
+  is found. The demo apps keep such lines: `tools/store/scene.sh ways "Luca Moretti"` writes
+  them (once a contact), and `logcat -s demo.msg` says what an app was opened with.
 - Touches injected on a slow emulator: `input swipe` over less than half the width may reach
   the pager with no speed, and the page springs back, so swipe further or tap the page's mark.
   A drag needs `input motionevent DOWN/MOVE/UP` with a first move of about 30 px (more is taken

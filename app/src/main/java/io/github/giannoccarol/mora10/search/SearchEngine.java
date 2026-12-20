@@ -47,6 +47,8 @@ public final class SearchEngine {
     public static final int EVENT = 10;
     /** Something the phone or the launcher does at a word: the torch, a panel, a page of the settings. */
     public static final int COMMAND = 11;
+    /** A way to reach the person found first: a call, a message, a chat in an app. */
+    public static final int REACH = 12;
     /** Every kind: the scope of a search that was not narrowed. */
     public static final int ALL = -1;
 
@@ -86,6 +88,8 @@ public final class SearchEngine {
         public final ArrayList<Extra> more = new ArrayList<>();
         /** For the row that stands for the results left out of a card: the kind it shows all of. */
         public int moreOf = ALL;
+        /** For a result whose card is named after what it is about (a person), that name. */
+        public String section;
 
         public Result more(String glyph, String label, Intent intent) {
             Extra e = new Extra();
@@ -183,6 +187,14 @@ public final class SearchEngine {
         // What was asked for in so many words, and what was worked out, come before what was found.
         for (int first : new int[] {ANSWER, ACTION}) {
             if (kinds.remove((Integer) first)) kinds.add(0, first);
+        }
+        // The ways to reach a person stand right under the people, unless what is usually
+        // chosen has put them first.
+        int people = kinds.indexOf(CONTACT);
+        int reach = kinds.indexOf(REACH);
+        if (people >= 0 && reach > people + 1) {
+            kinds.remove(reach);
+            kinds.add(people + 1, REACH);
         }
         kinds.add(WEB);
         ArrayList<Result> out = new ArrayList<>();

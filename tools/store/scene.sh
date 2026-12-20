@@ -9,6 +9,7 @@
 #   scene.sh demo      status bar: Wi-Fi, full battery, the current time, no notifications
 #   scene.sh tap TEXT  tap the element whose text or description is TEXT
 #   scene.sh contacts  the four invented contacts (once per emulator)
+#   scene.sh ways NAME the lines the demo apps keep in a contact, as messaging apps do (once a contact)
 #   scene.sh agenda    a local calendar with three appointments, for the Hub's agenda
 #   scene.sh classic   square profile only, once: no navigation bar, no on-screen keyboard
 set -u
@@ -66,6 +67,18 @@ case "${1:-}" in
       "$A" shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'${c#*:}' --bind data2:i:2"
     done
     "$A" shell content query --uri content://com.android.contacts/contacts --projection display_name
+    ;;
+  ways)
+    # What a messaging app writes in a contact it knows: a line of its own kind for the chat,
+    # one for the call, each with the words the contacts app shows. Chat keeps both, Mail a chat.
+    name="${2:-Luca Moretti}"
+    id=$("$A" shell "content query --uri content://com.android.contacts/data --projection raw_contact_id --where \"mimetype='vnd.android.cursor.item/name' AND data1='$name'\"" | tr -d '\r' | grep -o "raw_contact_id=[0-9]*" | cut -d= -f2 | head -1)
+    [ -z "$id" ] && { echo "no contact named $name"; exit 1; }
+    number=$("$A" shell "content query --uri content://com.android.contacts/data --projection data1 --where \"mimetype='vnd.android.cursor.item/phone_v2' AND raw_contact_id=$id\"" | tr -d '\r' | sed -n 's/.*data1=//p' | head -1)
+    for line in "chat.profile:Message" "chat.voip.call:Voice call" "mail.profile:Message"; do
+      "$A" shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/vnd.demo.msg.${line%%:*} --bind data1:s:'$number' --bind data2:s:Demo --bind data3:s:'${line#*:} $number'"
+    done
+    "$A" shell "content query --uri content://com.android.contacts/data --projection mimetype:data3 --where \"raw_contact_id=$id\""
     ;;
   agenda)
     # A local calendar with three appointments (two later today, one tomorrow), for the Hub's agenda.

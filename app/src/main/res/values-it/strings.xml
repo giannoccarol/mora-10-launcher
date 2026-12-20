@@ -190,7 +190,7 @@
     <string name="help_app_ex">mappe</string>
     <string name="help_app">Qualsiasi app: per nome, per una sua parola o per le iniziali</string>
     <string name="help_contact_ex">anna</string>
-    <string name="help_contact">Un contatto. Tieni premuto il risultato per chiamare o scrivere</string>
+    <string name="help_contact">Un contatto, con i modi per raggiungerlo: chiamata, SMS, la sua chat nelle tue app</string>
     <string name="help_hub_ex">cena</string>
     <string name="help_hub">Parole in qualsiasi messaggio conservato dall\'Hub</string>
     <string name="help_setting_ex">wifi</string>

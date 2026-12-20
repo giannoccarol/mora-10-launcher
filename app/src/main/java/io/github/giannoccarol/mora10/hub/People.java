@@ -5,10 +5,16 @@
 package io.github.giannoccarol.mora10.hub;
 
 import android.Manifest;
+import android.content.ComponentName;
+import android.content.ContentUris;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.ContactsContract;
 import android.text.TextUtils;
 
@@ -16,6 +22,7 @@ import io.github.giannoccarol.mora10.App;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -23,6 +30,11 @@ import java.util.List;
  * a favourite, their numbers and addresses. An entry is tied to a contact by what its app said
  * about the sender (a contact, a number, an address) or, failing that, by a name that only one
  * contact has. Read only when the user allowed contacts; nothing is copied but the small picture.
+ *
+ * <p>A contact also holds the lines other apps wrote in it: a chat in a messaging app, a call in
+ * it. The contacts app shows them under the numbers; here they are a person's {@link Way}s. No
+ * app is known by name: a line counts when it is of a kind that an app made its own and an
+ * activity says it opens that kind.
  */
 public final class People {
     public static final class Person {
@@ -33,7 +45,39 @@ public final class People {
         public Uri photo;
         public final ArrayList<String> phones = new ArrayList<>();
         public final ArrayList<String> emails = new ArrayList<>();
+        /** The lines other apps keep in the contact, in the order they were written. */
+        public final ArrayList<Way> ways = new ArrayList<>();
     }
+
+    /** A line an app keeps in a contact, which that app opens: a chat with the person, a call. */
+    public static final class Way {
+        /** The line among the contacts' data, and its kind: what the app is opened with. */
+        public long id;
+        public String mime;
+        /** The activity that opens it. */
+        public ComponentName opens;
+        /** What the app wrote on the line ("Message +39 333 ..."), or null. */
+        public String detail;
+        /** A call rather than words, as far as the kind of line says. */
+        public boolean call;
+
+        /** Opens the line in its app, as the contacts app does. */
+        public Intent intent() {
+            return new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, id), mime)
+                    .setComponent(opens)
+                    // Without the second flag a line asked for again only brings the app's task forward.
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        }
+    }
+
+    /** The kinds of line Android itself defines are plain names; an app's own begin with "vnd.". */
+    private static final String ITEM = "vnd.android.cursor.item/";
+    /** How long what was learnt of the kinds of line is kept: apps come and go. */
+    private static final long KEEP = 60_000;
+    /** By kind of line: the activity that opens it, or null when none does. Guarded by itself. */
+    private final HashMap<String, ComponentName> openers = new HashMap<>();
+    private long openersAt;
 
     public interface Callback {
         /** The contact, or null when there is none (or contacts are not allowed). */
@@ -61,6 +105,41 @@ public final class People {
     /** Forgets what was found: contacts were just allowed, or changed. */
     void forget() {
         known.clear();
+        synchronized (openers) {
+            openers.clear();
+        }
+    }
+
+    /** The activity that opens a kind of line that is not Android's own, or null. Worker thread. */
+    private ComponentName opener(long id, String mime) {
+        long now = SystemClock.elapsedRealtime();
+        synchronized (openers) {
+            if (now - openersAt > KEEP) {
+                openers.clear();
+                openersAt = now;
+            }
+            if (openers.containsKey(mime)) return openers.get(mime);
+        }
+        ComponentName found = null;
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, id), mime);
+            ResolveInfo r = context.getPackageManager().resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+            ActivityInfo ai = r == null ? null : r.activityInfo;
+            // One app's own, that anyone may start: not the system's chooser, and not this launcher.
+            if (ai != null && ai.exported && !"android".equals(ai.packageName)
+                    && !context.getPackageName().equals(ai.packageName)
+                    && (ai.permission == null
+                    || context.checkSelfPermission(ai.permission) == PackageManager.PERMISSION_GRANTED)) {
+                found = new ComponentName(ai.packageName, ai.name);
+            }
+        } catch (RuntimeException e) {
+            // Nothing opens it.
+        }
+        synchronized (openers) {
+            openers.put(mime, found);
+        }
+        return found;
     }
 
     /** What is already known about a sender, without looking it up: the contact, or null. */
@@ -176,6 +255,29 @@ public final class People {
             while (c != null && c.moveToNext()) {
                 String a = c.getString(0);
                 if (a != null && !p.emails.contains(a)) p.emails.add(a);
+            }
+        }
+        // The lines other apps keep in the contact.
+        try (Cursor c = context.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
+                new String[] {ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1,
+                        ContactsContract.Data.DATA3},
+                ContactsContract.Data.CONTACT_ID + "=?", id, ContactsContract.Data._ID)) {
+            HashSet<String> seen = new HashSet<>();
+            while (c != null && c.moveToNext()) {
+                String mime = c.getString(1);
+                if (mime == null || (mime.startsWith(ITEM) && !mime.startsWith(ITEM + "vnd."))) continue;
+                ComponentName opens = opener(c.getLong(0), mime);
+                // Two copies of a contact that were joined carry the same line twice.
+                if (opens == null || !seen.add(mime + "\n" + c.getString(2))) continue;
+                Way w = new Way();
+                w.id = c.getLong(0);
+                w.mime = mime;
+                w.opens = opens;
+                String words = c.getString(3);
+                w.detail = TextUtils.isEmpty(words) ? null : words;
+                String kind = mime.toLowerCase(java.util.Locale.ROOT);
+                w.call = kind.contains("call") || kind.contains("voip") || kind.contains("video");
+                p.ways.add(w);
             }
         }
     }

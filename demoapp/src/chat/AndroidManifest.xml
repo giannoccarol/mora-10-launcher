@@ -12,6 +12,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- The lines it keeps in a contact, as a messaging app does: a chat and a call. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/vnd.demo.msg.chat.profile" />
+                <data android:mimeType="vnd.android.cursor.item/vnd.demo.msg.chat.voip.call" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

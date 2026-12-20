@@ -138,7 +138,8 @@ closes them, and closing one only empties its frame, which is still there to ope
   reply, through the reply action it attaches to its notifications.
 - **People.** With contacts allowed, entries carry the contact's picture and favourites count as
   priority senders. The name at the top of an entry opens the person's card: call, text, mail,
-  their conversations in every app. Compose starts from who: people who wrote lately, the
+  their chat and their call in the apps that keep one in the contact, their conversations in
+  every app. Compose starts from who: people who wrote lately, the
   conversations apps publish, contacts.
 - **Agenda.** Pulling the list down at its top brings the day's and tomorrow's appointments and
   the next alarm over it, as the calendar did on BB10.
@@ -178,6 +179,11 @@ as cards, one for each kind of result, with the best match lowest, right above t
   letters moves ahead: the search remembers it on the phone, and forgets it when told to.
 - **Before you type** it shows the apps you open most from the search and your last searches.
 - **Narrow it** with the keys under the cards (apps, people, messages, settings, web) or with Tab.
+- **Reach a person.** A contact found brings the ways to reach them: a call, their chat in each
+  app that keeps one in the contact (the lines the contacts app shows under the numbers), a text
+  message, a mail. The one you choose is first the next time you type those letters, and Enter
+  opens it. The launcher knows no messaging app by name: it takes the lines apps write in the
+  contacts and opens them as the contacts app does.
 - **More than open.** Hold a result, or press Menu, for what else it can do: call or text a
   contact, an app's info. Shift+Enter does the first of them.
 - **Answers worked out on the phone**, with no network: sums and percentages (`80 + 15%`),
@@ -336,6 +342,11 @@ test on Google Play the day after.
 Version 0.7.6 puts a page of the most used apps before the pages of all of them, as a reader of
 the Reddit thread asked: [0.7.6](docs/release/release-0.7.6.md). Checked on the emulators, not
 on a phone and not over weeks of use; sent to the closed test on Google Play the same day.
+
+Version 0.7.7 lists, under a contact found by the search, the ways to reach them, the chats in
+other apps among them, as a tester asked: [0.7.7](docs/release/release-0.7.7.md). Checked on the
+emulators with demo apps that keep lines in a contact as messaging apps do, not with a real one
+and not on a phone; not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

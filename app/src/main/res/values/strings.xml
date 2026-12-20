@@ -190,7 +190,7 @@
     <string name="help_app_ex">maps</string>
     <string name="help_app">Any app: by its name, a word of it or its initials</string>
     <string name="help_contact_ex">anna</string>
-    <string name="help_contact">A contact. Hold the result to call or text</string>
+    <string name="help_contact">A contact, with the ways to reach them: a call, a text, their chat in your apps</string>
     <string name="help_hub_ex">dinner</string>
     <string name="help_hub">Words in any message the Hub keeps</string>
     <string name="help_setting_ex">wifi</string>

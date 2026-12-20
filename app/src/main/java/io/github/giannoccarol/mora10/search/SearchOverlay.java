@@ -62,6 +62,8 @@ public final class SearchOverlay extends FrameLayout {
     private static final int MAX_OTHER = 3;
     /** The web search and the apps chosen to take one. */
     private static final int MAX_WEB = 5;
+    /** The ways to reach a person are few and all wanted: the card shows them all. */
+    private static final int MAX_REACH = 5;
 
     private final HomeActivity home;
     private final Look look;
@@ -460,12 +462,22 @@ public final class SearchOverlay extends FrameLayout {
         int inSection = 0;
         int left = 0;
         boolean full = false;
+        // The only person found and the ways to reach them are one card, whichever comes first
+        // (the person, until a way is what is usually chosen): no name is needed over the ways,
+        // and a row more fits. Found among others, a person's ways have a card under their name.
+        int people = 0;
+        for (SearchEngine.Result other : found) if (SearchEngine.kindOf(other) == SearchEngine.CONTACT) people++;
+        boolean joined = false;
+        boolean personShown = false;
         for (int i = 0; i < found.size(); i++) {
             SearchEngine.Result r = found.get(i);
             int kind = SearchEngine.kindOf(r);
             if (kind != section) {
+                joined = people == 1 && inSection > 0
+                        && ((kind == SearchEngine.REACH && section == SearchEngine.CONTACT)
+                        || (kind == SearchEngine.CONTACT && section == SearchEngine.REACH));
                 // A new card: it must fit with at least one row.
-                if (!everything && (full || room < Ui.u(CARD_EXTRA + ROW_H))) {
+                if (!joined && !everything && (full || room < Ui.u(CARD_EXTRA + ROW_H))) {
                     full = true;
                     continue;
                 }
@@ -473,13 +485,17 @@ public final class SearchOverlay extends FrameLayout {
                 inSection = 0;
                 left = 0;
                 for (SearchEngine.Result other : found) if (SearchEngine.kindOf(other) == kind) left++;
-                room -= Ui.u(CARD_EXTRA);
+                if (!joined) room -= Ui.u(CARD_EXTRA);
             }
-            int most = everything ? 40 : kind == SearchEngine.APP ? MAX_APPS : kind == SearchEngine.WEB ? MAX_WEB : MAX_OTHER;
-            if (inSection >= most || (!everything && room < Ui.u(ROW_H))) continue;
+            int most = everything ? 40 : kind == SearchEngine.APP ? MAX_APPS : kind == SearchEngine.WEB ? MAX_WEB
+                    : kind == SearchEngine.REACH ? MAX_REACH : MAX_OTHER;
+            // Ways that come before their person leave the person a row.
+            int keep = !everything && kind == SearchEngine.REACH && people == 1 && !personShown ? Ui.u(ROW_H) : 0;
+            if (inSection >= most || (!everything && room < Ui.u(ROW_H) + keep)) continue;
             // The last place of a card that cannot hold them all says how many more there are.
             boolean last = inSection == most - 1 || (!everything && room < Ui.u(ROW_H * 2));
-            if (!everything && last && left - inSection > 1 && kind != SearchEngine.ACTION && kind != SearchEngine.WEB) {
+            if (!everything && last && left - inSection > 1 && kind != SearchEngine.ACTION && kind != SearchEngine.WEB
+                    && kind != SearchEngine.REACH) {
                 SearchEngine.Result more = new SearchEngine.Result();
                 more.type = r.type;
                 more.moreOf = kind;
@@ -491,8 +507,11 @@ public final class SearchOverlay extends FrameLayout {
                 room -= Ui.u(ROW_H);
                 continue;
             }
-            headers.add(inSection == 0 ? sectionTitle(kind) : null);
+            headers.add(inSection != 0 || joined ? null
+                    : kind == SearchEngine.REACH && people == 1 ? sectionTitle(SearchEngine.CONTACT)
+                    : r.section != null ? r.section : sectionTitle(kind));
             rows.add(r);
+            if (kind == SearchEngine.CONTACT) personShown = true;
             inSection++;
             room -= Ui.u(ROW_H);
         }
@@ -725,7 +744,8 @@ public final class SearchOverlay extends FrameLayout {
                         : enterRunsThis ? look.surface : look.key);
                 c.drawRoundRect(rect, Ui.uf(17), Ui.uf(17), paint);
                 float g = Ui.uf(30);
-                paint.setColor(active ? look.onAccent : result.type == SearchEngine.ACTION ? look.accent : look.text);
+                paint.setColor(active ? look.onAccent : result.type == SearchEngine.ACTION
+                        || result.type == SearchEngine.REACH ? look.accent : look.text);
                 Glyph.draw(c, result.glyph, left + (s - g) / 2f, top + (s - g) / 2f, g, paint, 1.9f, scratch);
                 paint.setStyle(Paint.Style.FILL);
             }

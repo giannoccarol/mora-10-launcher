@@ -37,9 +37,11 @@ that are not from Google Play" below.
   that app provides; that app sends it, under its own privacy policy.
 - **Contacts, only if you allow it.** To find people in search and to use them in actions such
   as "call" or "text", and in the Hub to show who wrote with their picture, to treat your
-  favourites as priority senders and to list their numbers and addresses on their card. Contacts
-  are read when needed; the launcher keeps no copy of them, except the small picture shown beside
-  an entry of the Hub, which is deleted with that entry.
+  favourites as priority senders and to list their numbers and addresses on their card. With a
+  person the launcher also shows the lines other apps keep in that contact (a chat in a
+  messaging app, for example); choosing one opens it in that app. Contacts are read when needed;
+  the launcher keeps no copy of them, except the small picture shown beside an entry of the Hub,
+  which is deleted with that entry.
 - **Calendar, only if you allow it.** To show your appointments of the next days when you pull
   down the Hub's list. The calendar is read each time that agenda opens; nothing of it is kept.
   The time of the next alarm is shown there too, which Android gives to any app.

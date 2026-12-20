@@ -23,7 +23,8 @@ to_apps() { "$A" shell input keyevent KEYCODE_HOME; sleep 2
 hub_open() { "$A" shell input swipe 2 $((HH/2)) $((WW*65/100)) $((HH/2)) 400; sleep 2.5; }
 "$A" shell cmd uimode night no; sleep 1
 "$S/scene.sh" install; "$S/scene.sh" hub; "$A" shell input keyevent KEYCODE_HOME; sleep 3
-shot 01-home
+# The home opens on the page of the most used apps, empty on a new install: the first page of apps is the one to show.
+to_apps; shot 01-home
 for q in photos youtube maps chrome mail chat; do open_q $q; done
 "$A" shell input keyevent KEYCODE_HOME; sleep 3; untouch; shot 02-frames
 hub_open; shot 03-hub

@@ -356,6 +356,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
         hiddenByApp = power == null || power.isInteractive();
         if (drag.active()) drag.cancel();
+        root.dropPeek();
         super.onStop();
     }
 
@@ -456,6 +457,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public Pager pager() {
         return pager;
+    }
+
+    /** The pages and the dock, as the one thing that slides aside for the Hub. */
+    public View content() {
+        return content;
     }
 
     public Layout layout() {
@@ -1680,6 +1686,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
         hub.setTranslationX((p - 1f) * w);
         content.setTranslationX(p * w);
+        // What a held swipe up has brought in (HomeRoot) goes with the Hub.
+        root.hubMoved();
         tintStatusBar(p);
         indicator.setPosition(pagerPosition - p);
         root.invalidate();
@@ -1687,6 +1695,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void cancelHubAnimation() {
         if (hubAnimator != null) hubAnimator.cancel();
+    }
+
+    /** The strip of the peek has moved while the Hub has not: the strips of the bars follow it. */
+    public void onPeekMoved() {
+        tintStatusBar(hubProgress);
     }
 
     public void openHub(boolean fromKeys) {

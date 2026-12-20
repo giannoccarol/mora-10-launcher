@@ -160,6 +160,53 @@ margins) is worked out from the size of the view, never from a device name.
   no icon, frame, widget or key. To try a double tap: `cmd input tap x y; cmd input tap x y` in
   one shell on Android 16; on Android 11 `input` is too slow, so `monkey -f` with a script of two
   `Tap(x,y,40)` and a `UserWait(90)` between them.
+- The swipe up waits for the finger (`HomeRoot`, the part under "the swipe up that is held").
+  Once it has gone up by twice the touch slop the root takes the touch (`beginRise`), also from
+  over an icon, a frame or a widget, and the page gives under it (`lift`). Let go while it
+  still moves, it is the swipe of the settings, whose action now runs as the finger leaves.
+  Still for `REST_MS`, or turned to the right, it is the peek (`hold`): the strip of the edge
+  drag comes in alone (`shown`, `since`), its marks one after the other, and the pages and the
+  dock make room for exactly what the hold brought in (`place`). Turned to the right, the Hub
+  follows the finger through `setHubProgress`, which tells the root each time (`hubMoved`): the
+  strip is a function of both, `peekLead`. Whatever is added there has to end in `atRest`, also
+  when the Hub is caught half way by another touch, or the home stays small.
+- A page that scrolls holds a `PageScroll`, not a `ScrollView`: a ScrollView touched between its
+  things takes every drag up or down after a few pixels, also with nothing to scroll, and the
+  swipes of the home were never seen from an empty place of Active Frames or of the widgets.
+- A finger that stays down cannot be made with `input swipe`, and `input motionevent` takes
+  more than half a second for each event on the emulators: the finger is then still long enough
+  for a long press, and every pause is a hold. Use `monkey -f` with a script of pointers, each
+  after its wait (down is 0, move 2, up 1; the first number, the same in every line, is the
+  touch):
+
+  ```text
+  type= raw events
+  count= 11
+  speed= 1.0
+  start data >>
+  DispatchPointer(1000,1000,0,360,480,1,1,0,1,1,0,0)
+  UserWait(16)
+  DispatchPointer(1000,1016,2,360,420,1,1,0,1,1,0,0)
+  UserWait(16)
+  DispatchPointer(1000,1032,2,360,300,1,1,0,1,1,0,0)
+  UserWait(1500)
+  DispatchPointer(1000,2532,2,400,300,1,1,0,1,1,0,0)
+  UserWait(16)
+  DispatchPointer(1000,2548,2,580,300,1,1,0,1,1,0,0)
+  UserWait(1500)
+  DispatchPointer(1000,4048,1,580,300,1,1,0,1,1,0,0)
+  ```
+
+  `adb push` it and run `monkey -f /data/local/tmp/peek.txt 1` (these are places on the square
+  screen). With no wait longer than 16 it is a swipe and must open the search. The first long
+  wait makes it a hold: the strip, which needs unread messages (`tools/store/scene.sh hub`).
+  The Hub starts from where the finger turns, the first move to the right, so the second
+  brings it a quarter of the way in, and letting go there sends everything back; further, it
+  opens. Run it under `screenrecord` and cut the frames with ffmpeg (`-fps_mode passthrough`)
+  to see the order of what moves. On an emulator that is short of processor the waits grow,
+  and a swipe may be taken for a hold. Try it also with `settings put global
+  animator_duration_scale 0`: the strip and the home must then change place at once, and the
+  Hub still follow the finger.
 - "Lock the screen" (`ScreenLock`): with the platform's key the launcher holds `DEVICE_POWER`
   and asks the power manager; as an ordinary app it needs `LockService`, an accessibility
   service that asks for no events (`res/xml/lock_service.xml`) and that the user turns on. On
@@ -213,6 +260,9 @@ Nothing changes place, appears or leaves without moving, and it all moves the sa
   what has the trackpad's focus grows (`Motion.Level.lift`). The accent is for the keys and rows
   of panels. Every view that can take the focus calls `setDefaultFocusHighlightEnabled(false)`
   and shows the focus itself.
+- What follows a finger follows it from where it is: no state begins with a jump. When the
+  finger leaves, what it held goes on from there to its place (`HomeRoot.letGo`), and a touch
+  that comes back before it has arrived takes it from where it has got to.
 - What the hand feels goes through `Haptics`, and is kept for moments that mean something: a
   thing picked up or set down, a step among several values, a switch, a gesture reaching the
   point where letting go does it, a thing done or refused. A tap that only opens something is

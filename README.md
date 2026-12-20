@@ -89,7 +89,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   page each do what you pick (Settings, Home, Apps and gestures): any app, a number, the search,
   the Hub, the notifications, the quick settings, locking the screen and the other actions the
   keys can have. Out of the box a swipe up opens the search, a swipe down the notifications,
-  and a double tap does nothing.
+  and a double tap does nothing. A swipe up that is held instead of let go is the peek (see the
+  Hub).
 - **Locking the screen** from a gesture, a key or a corner. In a ROM the launcher does it by
   itself. As an ordinary app Android gives it one way only, an accessibility service, so the
   launcher has one that does nothing else: it asks for no events and cannot read the screen.
@@ -173,6 +174,13 @@ closes them, and closing one only empties its frame, which is still there to ope
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts, in the
   Hub's own colour, running ahead of its edge; let go to stay on the home, keep going and the
   strip slips back under the Hub as it opens.
+  The same strip comes with BB10's own gesture, from any page of the home: swipe up and keep the
+  finger down. The page steps back under the finger as far as it goes, and once the finger
+  rests the strip comes in at the left, its counts one after the other, while the home makes
+  room for it. Bend to the right without lifting and the Hub follows the finger in as a drawer;
+  back to the left it goes away again. Let go with it more than a quarter of the way in and it
+  opens, before that everything goes back where it was. A swipe up that is let go while the
+  finger still moves stays the swipe of the settings.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
   quickly; it is off the rest of the time.
 - **Nothing gets stuck.** The account list, an open conversation, the agenda and the side menus
@@ -458,6 +466,9 @@ Not done or not verified yet:
 - **Frames show screenshots, not live covers.** BB10 apps drew their own frame content; Android
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
+  The peek is a gesture of the home's own pages: over another app a launcher gets no touches,
+  short of drawing over the other apps or of an accessibility service that watches the screen,
+  and the launcher asks for neither.
 - Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
   "Remove from folder" in the menu). No app shortcuts in an icon's menu (the search finds them), no
   work-profile apps.
@@ -567,6 +578,7 @@ access from the first boot.
 ```text
 app/src/main/java/io/github/giannoccarol/mora10/
   HomeActivity, HomeRoot, Pager, Dock, PageIndicator, SideMenu   the home screen and its gestures
+  PageScroll                                                     what scrolls on a page of the home
   Look, KeyButton, Glyph, Sheet, Picture, EmptyState             what everything is drawn with
   Motion, Haptics                                                how it moves and what the hand feels
   apps/       app list, saved layout, grid pages, icons, folders, dragging

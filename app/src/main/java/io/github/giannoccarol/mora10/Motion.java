@@ -56,6 +56,28 @@ public final class Motion {
         return ValueAnimator.areAnimatorsEnabled();
     }
 
+    private static float scale = 1f;
+    private static long scaleAt;
+
+    /**
+     * How much longer or shorter the user has made the system's animations (1 as it comes, 0 for
+     * none). Android applies it to its own animators; what is drawn frame by frame against the
+     * clock (the page marks) has to ask, or it runs at its own speed whatever the phone is set to.
+     */
+    public static float scale() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (scaleAt == 0 || now - scaleAt > 1000) {
+            scaleAt = now;
+            try {
+                scale = android.provider.Settings.Global.getFloat(App.get().getContentResolver(),
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            } catch (RuntimeException e) {
+                scale = 1f;
+            }
+        }
+        return scale;
+    }
+
     /**
      * Makes an ordinary view give under the finger: it shrinks a little when pressed and springs
      * back when let go.

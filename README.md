@@ -89,8 +89,9 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   page each do what you pick (Settings, Home, Apps and gestures): any app, a number, the search,
   the Hub, the notifications, the quick settings, locking the screen and the other actions the
   keys can have. Out of the box a swipe up opens the search, a swipe down the notifications,
-  and a double tap does nothing. A swipe up that is held instead of let go is the peek (see the
-  Hub).
+  and a double tap does nothing. A swipe starts anywhere on a page, need not be straight, and is
+  felt as a light tick when it is taken. A swipe up that is held instead of let go is the peek
+  (see the Hub).
 - **Locking the screen** from a gesture, a key or a corner. In a ROM the launcher does it by
   itself. As an ordinary app Android gives it one way only, an accessibility service, so the
   launcher has one that does nothing else: it asks for no events and cannot read the screen.
@@ -256,9 +257,10 @@ started with the words.
 </p>
 
 A page of widgets stands at the far right, after the last page of apps. It is off at first: turn
-it on in Launcher settings → Home → Widgets, then put the first widget on it (the home's menu, or
-`add widget` in the search). Turned off again, it keeps its widgets. It scrolls; a widget takes
-half the width or all of it, and as many rows as you give it.
+it on in Launcher settings → Home → Widgets and it is there at once, empty, with a picture and a
+key that puts the first widget on it (the home's menu and `add widget` in the search do the
+same). Turned off again, it keeps its widgets. It scrolls; a widget takes half the width or all
+of it, and as many rows as you give it.
 
 It is arranged as on Android's own home. Hold a widget and it lifts and follows the finger: the
 others make room where it passes, and a place that takes it off the page comes down from the top.
@@ -427,6 +429,13 @@ at the top that takes them off, and a way back), and the keyboard of the Titan p
 a trackpad, which 0.7.10 had not managed: [0.7.12](docs/release/release-0.7.12.md). Checked on
 the emulators, not on a phone; sent for review to the closed test on Google Play on 20 December
 2026.
+
+Version 0.7.13 makes the swipe down start from anywhere on a page and at a slant (it was taken
+only from the upper half of the screen and nearly straight, and never on a list that scrolls),
+gives the swipes a tick that is felt, lets the search opened by a swipe come in over half a
+second and follow the system's animation scale, and shows the page of widgets as soon as it is
+turned on, empty, with the key that fills it: [0.7.13](docs/release/release-0.7.13.md). Checked on the
+emulators, not on a phone; on GitHub, not sent to Google Play.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

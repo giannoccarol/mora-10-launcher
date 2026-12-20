@@ -470,7 +470,8 @@ def done():
 # pictures, on a disc of their own colour instead of a card, so they sit on the light look, the
 # dark one and the wallpaper alike. Nothing that matters is drawn in ink outside the disc.
 
-SPOTS = {"hub": "#F79AC0", "frames": "#8FE3C0", "inbox": "#A9D4FF", "search": "#FFD95A", "frequent": "#C9BBFF"}
+SPOTS = {"hub": "#F79AC0", "frames": "#8FE3C0", "inbox": "#A9D4FF", "search": "#FFD95A", "frequent": "#C9BBFF",
+         "widgets": "#CDEB8B"}
 
 
 def disc(a, name, cx=120, cy=124, r=92):
@@ -625,7 +626,46 @@ def spot_frequent():
     return a
 
 
-SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search, spot_frequent]
+def spot_widgets():
+    """No widgets yet: a clock and a ring already on the page, a place still to fill, two more on their way."""
+    a = Art("widgets")
+    a.on("back")
+    disc(a, "widgets")
+    a.add(dots(40, 82, 3, 4, 9.5, 1.6), INK)
+    a.add(dots(178, 160, 3, 3, 9.5, 1.6), INK)
+
+    a.on("main")
+    # A wide card: a clock face and the two lines of the day.
+    a.shape(rrect(60, 54, 120, 54, 13), CREAM, SW, (5, 5))
+    a.add(circle(88, 81, 16), WHITE, INK, SW)
+    a.line("M88 81 V71 M88 81 L96 86", INK, 3)
+    a.line("M116 74 H164", INK, 3.4)
+    a.line("M116 89 H148", INK, 2.6)
+    # Half a row: a ring that is nearly full.
+    a.shape(rrect(60, 118, 56, 66, 13), WHITE, SW, (4, 4))
+    a.add(circle(88, 151, 15.5), None, SAND, 6.5)
+    a.add("M88 135.5 A15.5 15.5 0 1 1 74.6 158.8", None, DEEP, 6.5)
+    # The other half: a place still to fill.
+    a.shape(rrect(124, 118, 56, 66, 13), SAND, SW, (4, 4))
+    a.line("M152 141 V161 M142 151 H162", INK, SW)
+
+    a.on("float")
+    a.group_begin(12, 204, 70)
+    a.shape(rrect(186, 54, 36, 32, 9.5), YELLOW, SW, (2.5, 3))
+    a.line("M194 65 H214 M194 74 H207", INK, 2.6)
+    a.group_end()
+    a.group_begin(-13, 36, 168)
+    a.shape(rrect(20, 152, 32, 32, 9.5), PINK, SW, (2.5, 3))
+    a.add(poly([(31, 160.5), (31, 175.5), (43.5, 168)]), WHITE)
+    a.group_end()
+    a.line("M182 58 L172 64 M58 152 L66 144", WHITE, 3)
+    sparkle(a, 52, 48, 10, YELLOW)
+    sparkle(a, 204, 128, 7)
+    sparkle(a, 98, 218, 6)
+    return a
+
+
+SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search, spot_frequent, spot_widgets]
 
 
 ALL = [welcome, home, hub, more, done]

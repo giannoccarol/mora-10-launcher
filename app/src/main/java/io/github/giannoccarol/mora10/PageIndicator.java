@@ -87,6 +87,7 @@ public final class PageIndicator extends View {
     private boolean holdSent;
     /** 0 to 1: how far the marks have become the search field. */
     private float gather;
+    private boolean calm;
     /** Where the field grows from: the mark that was under the finger, and how high it stood. */
     private float pillX;
     private float pillRise;
@@ -106,7 +107,16 @@ public final class PageIndicator extends View {
      * @return where the field comes to rest on the screen
      */
     public Rect startSearch() {
+        return startSearch(false);
+    }
+
+    /**
+     * @param calm true for a search that a swipe or a key opens: the marks take their time to
+     *     gather, as an animation that is watched. Typing wants the field at once.
+     */
+    public Rect startSearch(boolean calm) {
         removeCallbacks(hold);
+        this.calm = calm;
         if (!searching) {
             pillX = startX() + Math.max(0f, Math.min(pages, position + 1f)) * step();
             pillRise = 0f;
@@ -220,13 +230,16 @@ public final class PageIndicator extends View {
     protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         float dt = frameAt == 0 ? 0.016f : Math.min(0.05f, (now - frameAt) / 1000f);
+        // The clock of these marks runs as the system's animations do: slower, faster, or not at all.
+        float scale = Motion.scale();
+        dt = scale <= 0.01f ? 10f : dt / scale;
         boolean moving = now - movedAt < AWAKE_MS;
         float wakeTarget = moving || touching ? 1f : 0f;
         float zoomTarget = touching ? 1f : 0f;
         wake = approach(wake, wakeTarget, dt, wakeTarget > wake ? 0.06f : 0.17f);
         zoom = approach(zoom, zoomTarget, dt, zoomTarget > zoom ? 0.05f : 0.11f);
         float gatherTarget = searching ? 1f : 0f;
-        gather = approach(gather, gatherTarget, dt, searching ? 0.07f : fieldHidden ? 0.085f : 0.10f);
+        gather = approach(gather, gatherTarget, dt, searching ? (calm ? 0.115f : 0.07f) : fieldHidden ? 0.085f : 0.10f);
 
         float step = step();
         float x0 = startX();

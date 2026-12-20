@@ -26,6 +26,7 @@ the listing; Italian is the translation.
 | [release-0.7.10.md](release-0.7.10.md) | What 0.7.9 made, for Google Play, with touchpad keyboards and frames in three rows; new graphics |
 | [release-0.7.11.md](release-0.7.11.md) | One blue with white on it, corners in three sizes, round frames, a search in one card |
 | [release-0.7.12.md](release-0.7.12.md) | The peek on a swipe up that is held; widgets arranged as on Android's home; Titan keyboards as a trackpad |
+| [release-0.7.13.md](release-0.7.13.md) | A swipe down that always starts, swipes that are felt, the page of widgets there as soon as it is turned on |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

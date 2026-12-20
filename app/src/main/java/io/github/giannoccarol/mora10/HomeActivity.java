@@ -566,8 +566,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return Prefs.widgetsPage(this);
     }
 
+    /** The page of widgets is there while it is turned on, empty too: it then says how to fill it. */
     private boolean widgetsWanted() {
-        return widgetsOn() && !widgetsPage.isEmpty();
+        return widgetsOn();
     }
 
     /** The page of widgets is in the pager: its last page. */
@@ -604,8 +605,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     /**
-     * The page of widgets is in the pager only while it holds something and is not turned off:
-     * it comes in at the far right with the first widget, and goes with the last.
+     * The page of widgets is in the pager while it is turned on in the settings, at the far
+     * right: it comes in as soon as it is turned on, empty at first, and goes when turned off.
      *
      * @param added a widget was just put on it: the pager turns to the page, to show it there
      */
@@ -1784,18 +1785,22 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             // the search field, and the search bar takes its place there. From the keyboard the
             // field has still to grow, so the bar waits a moment for it; typing goes on meanwhile,
             // into a bar that is not shown yet.
+            // Typed, the search has to be there at once. Opened by a swipe or a key it is
+            // watched as it comes: the marks gather, the field grows and the bar widens over
+            // about half a second, as long as the system takes to open a screen.
+            boolean typed = !initial.isEmpty();
             long wait = 0;
             if (field == null && hubProgress == 0f && indicator.getWidth() > 0 && indicator.isShown()) {
-                field = indicator.startSearch();
-                wait = 130;
+                field = indicator.startSearch(!typed);
+                wait = typed ? 130 : 200;
             }
             pinContent();
             search = new SearchOverlay(this);
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             search.setAlpha(0f);
-            search.animate().alpha(1f).setStartDelay(wait).setDuration(Motion.QUICK).start();
-            if (field != null) search.flyFrom(field, wait);
+            search.animate().alpha(1f).setStartDelay(wait).setDuration(typed ? Motion.QUICK : Motion.MOVE).start();
+            if (field != null) search.flyFrom(field, wait, typed ? Motion.ENTER : Motion.SETTLE + 40);
         }
         search.open(initial);
         // A search that was not started by typing asks for the on-screen keyboard. With a physical

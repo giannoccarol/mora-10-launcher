@@ -45,6 +45,8 @@ public final class Picture extends View {
             R.drawable.spot_search_float};
     public static final int[] SPOT_FREQUENT = {R.drawable.spot_frequent_back, R.drawable.spot_frequent_main,
             R.drawable.spot_frequent_float};
+    public static final int[] SPOT_WIDGETS = {R.drawable.spot_widgets_back, R.drawable.spot_widgets_main,
+            R.drawable.spot_widgets_float};
 
     /**
      * A thread of their own for drawing the pictures: on the launcher's shared one they would

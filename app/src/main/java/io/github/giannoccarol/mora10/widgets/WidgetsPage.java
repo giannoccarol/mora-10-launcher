@@ -19,6 +19,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.HomeActivity;
@@ -26,6 +27,7 @@ import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.PageScroll;
+import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -36,8 +38,9 @@ import java.util.HashMap;
  * The page of widgets, the last one, to the right of the apps: a column that scrolls, four cells
  * wide, where each widget takes half the width or all of it and as many rows as it was given. The
  * launcher's own widgets and those of other apps stand in the same frames, in the order the user
- * put them. The page is there only while it holds something and is turned on in the settings
- * (Prefs.WIDGETS_PAGE): turned off, it keeps its widgets.
+ * put them. The page is there while it is turned on in the settings (Prefs.WIDGETS_PAGE), empty
+ * too: it then shows a picture and the key that puts the first widget on it. Turned off, it
+ * keeps its widgets.
  *
  * A widget is arranged as on Android's own home. Held, it lifts and follows the finger: the
  * others make room where it passes, and a place to take it off the page comes down from the top.
@@ -75,6 +78,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
     private final LinearLayout keys;
     private final KeyButton removeTarget;
     private final LinearLayout undoBar;
+    private final EmptyState empty;
     private final int[] at = new int[2];
     private boolean shown;
 
@@ -127,6 +131,14 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setClipChildren(false);
 
+        // What the page shows while it holds nothing. It lies over the column and takes no
+        // touch but on its key: a hold beside it still brings the home's menu.
+        empty = new EmptyState(home, null);
+        empty.set(Picture.SPOT_WIDGETS, home.getString(R.string.widgets_empty), home.getString(R.string.widgets_empty_text));
+        empty.action(home.getString(R.string.widget_add), home::addWidget);
+        empty.setVisibility(GONE);
+        addView(empty, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
         // Over the cards, whatever they are lifted to.
         frame = new WidgetFrame(home, look, this);
         frame.setTranslationZ(Ui.uf(24));
@@ -170,6 +182,20 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
     /** Empty once its last widget can no longer be put back. */
     public boolean isEmpty() {
         return model.items.isEmpty() && removed == null;
+    }
+
+    /** The picture and the key of the empty page come and go with the first and the last widget. */
+    private void showEmpty() {
+        boolean on = cards.isEmpty();
+        if (on == (empty.getVisibility() == VISIBLE)) return;
+        empty.animate().cancel();
+        if (on) {
+            empty.setVisibility(VISIBLE);
+            empty.setAlpha(0f);
+            empty.animate().alpha(1f).setDuration(Motion.ENTER).start();
+        } else {
+            empty.setVisibility(GONE);
+        }
     }
 
     @Override
@@ -219,8 +245,9 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         return false;
     }
 
+    /** Where the trackpad lands on the page: its first widget, or the key of the empty page. */
     public View firstCard() {
-        return cards.isEmpty() ? null : cards.get(0);
+        return cards.isEmpty() ? empty.key() : cards.get(0);
     }
 
     private void build() {
@@ -236,6 +263,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
             flow.addView(card, cards.size());
             cards.add(card);
         }
+        showEmpty();
         setShown(shown);
     }
 
@@ -295,6 +323,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         if (card != null) {
             flow.addView(card, cards.size());
             cards.add(card);
+            showEmpty();
             wake(card, shown);
             if (Motion.on()) Motion.rise(card, 0);
             // It comes in sight in its outline, ready to be given another size, as a widget
@@ -652,6 +681,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         flow.removeView(card);
         settle(from);
         if (focused && !cards.isEmpty()) cards.get(Math.min(removedAt, cards.size() - 1)).requestFocus();
+        showEmpty();
         showUndo(true);
         App.MAIN.removeCallbacks(forget);
         App.MAIN.postDelayed(forget, UNDO_MS);
@@ -675,6 +705,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         model.items.add(to, card.item);
         model.save(home);
         flow.addView(card, to);
+        showEmpty();
         wake(card, shown);
         showUndo(false);
         settle(from);

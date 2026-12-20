@@ -309,7 +309,7 @@ public final class SearchOverlay extends FrameLayout {
      *
      * @param wait milliseconds before it sets off, while that field is still growing
      */
-    public void flyFrom(final Rect from, final long wait) {
+    public void flyFrom(final Rect from, final long wait, final int millis) {
         final LayoutParams lp = (LayoutParams) bar.getLayoutParams();
         final int restLeft = lp.leftMargin;
         final int restRight = lp.rightMargin;
@@ -324,7 +324,7 @@ public final class SearchOverlay extends FrameLayout {
                 final int startRight = Math.max(0, at[0] + getWidth() - from.right);
                 ValueAnimator widen = ValueAnimator.ofFloat(0f, 1f);
                 widen.setStartDelay(wait);
-                widen.setDuration(Motion.ENTER);
+                widen.setDuration(millis);
                 widen.setInterpolator(Motion.OUT);
                 widen.addUpdateListener(a -> {
                     float t = (float) a.getAnimatedValue();

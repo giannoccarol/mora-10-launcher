@@ -155,7 +155,14 @@ margins) is worked out from the size of the view, never from a device name.
 - A swipe up, a swipe down and a double tap on an empty place of a page each run an action of
   `settings/Shortcuts` (`Prefs.gesture`, kept as `gesture_up`, `gesture_down`, `gesture_double`;
   "none" is kept as the word). `HomeRoot.detect` takes a swipe only when the page in front has
-  nothing of its own to scroll that way and an action is set. `HomeRoot.watchTaps` only watches
+  nothing of its own to scroll that way and an action is set: from anywhere on a page (above the
+  dock), once the finger has gone twice the touch slop and 1.2 times further up or down than
+  sideways (the pager asks the same of a turn of the page, the other way round). A list that
+  scrolls (`PageScroll`) leaves a pull down alone while it stands at its top, or the list would
+  take it after one touch slop and the home would never see it. When trying a swipe from the
+  shell give it a duration (`input swipe x1 y1 x2 y2 900`): a quick one jumps past both
+  thresholds in one move and hides who would have taken it first. The swipe that is taken is
+  felt (`Haptics.threshold`), and so is the moment a swipe up becomes the peek. `HomeRoot.watchTaps` only watches
   the touches, from `dispatchTouchEvent`, and `HomeActivity.emptyAt` says whether a touch fell on
   no icon, frame, widget or key. To try a double tap: `cmd input tap x y; cmd input tap x y` in
   one shell on Android 16; on Android 11 `input` is too slow, so `monkey -f` with a script of two

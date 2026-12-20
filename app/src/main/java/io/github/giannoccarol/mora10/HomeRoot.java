@@ -251,21 +251,22 @@ public final class HomeRoot extends FrameLayout {
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
                     }
-                    // Up or down, where the page has nothing of its own to scroll that way. Down
-                    // starts in the upper part of the screen, as a pull of the status bar would,
-                    // and does at once what the settings say. Up starts on a page, not on the
-                    // keys of the dock, and waits for the finger: let go, it is the swipe of the
+                    // Up or down, where the page has nothing of its own to scroll that way, from
+                    // anywhere on a page (not on the keys of the dock). A thumb seldom goes
+                    // straight: what leans as far to the side as the pager asks of a turn of the
+                    // page is the pager's, the rest is up or down. Down does at once what the
+                    // settings say. Up waits for the finger: let go, it is the swipe of the
                     // settings; held, it is the peek.
-                    if (Math.abs(dy) > slop * 2f && Math.abs(dy) > Math.abs(dx) * 1.6f && !home.editMode()) {
+                    if (Math.abs(dy) > slop * 2f && Math.abs(dy) > Math.abs(dx) * 1.2f && !home.editMode()) {
                         boolean up = dy < 0;
-                        boolean placed = up ? downY < home.pagesBottom() : downY < getHeight() * 0.55f;
-                        if (placed && !home.currentPageCanScroll(up ? 1 : -1)) {
+                        if (downY < home.pagesBottom() && !home.currentPageCanScroll(up ? 1 : -1)) {
                             if (up) {
                                 beginRise(e);
                                 return true;
                             }
                             if (home.hasGesture(Prefs.GESTURE_DOWN)) {
                                 mode = CONSUMED;
+                                Haptics.threshold(this, true);
                                 home.onGesture(Prefs.GESTURE_DOWN);
                                 return true;
                             }
@@ -546,6 +547,8 @@ public final class HomeRoot extends FrameLayout {
      */
     private void hold() {
         holding = true;
+        // The finger has rested and the swipe has become the peek: a light tick says so.
+        Haptics.tick(this);
         removeCallbacks(rested);
         removeCallbacks(held);
         cornerX = restX;
@@ -616,7 +619,11 @@ public final class HomeRoot extends FrameLayout {
         // Never rested, never bent, and still above where it set out: the swipe of the settings.
         boolean swipe = lifted && !holding && downY - e.getY() >= slop * 2f;
         letGo();
-        if (swipe && home.hasGesture(Prefs.GESTURE_UP)) home.onGesture(Prefs.GESTURE_UP);
+        if (swipe && home.hasGesture(Prefs.GESTURE_UP)) {
+            // Felt as it is taken, like the swipe down.
+            Haptics.threshold(this, true);
+            home.onGesture(Prefs.GESTURE_UP);
+        }
     }
 
     /** Everything the held swipe moved goes back to its place, as one thing let go. */

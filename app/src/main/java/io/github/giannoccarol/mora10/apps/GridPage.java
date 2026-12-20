@@ -26,6 +26,8 @@ public final class GridPage extends ViewGroup {
     private int cols;
     private int rows;
     private List<Layout.Item> items = new ArrayList<>();
+    /** This is the page of the most used apps: its icons are told so. */
+    private boolean frequent;
 
     public GridPage(Context context, int cols, int rows) {
         super(context);
@@ -38,6 +40,11 @@ public final class GridPage extends ViewGroup {
 
     public int capacity() {
         return cols * rows;
+    }
+
+    public GridPage frequent() {
+        frequent = true;
+        return this;
     }
 
     public List<Layout.Item> items() {
@@ -61,6 +68,8 @@ public final class GridPage extends ViewGroup {
             Layout.Item it = list.get(i);
             IconView v = new IconView(getContext());
             v.item = it;
+            v.frequent = frequent;
+            if (frequent) v.setPinned(home.frequentPinned(it.key));
             if (it.isFolder()) v.bindFolder(it, model);
             else v.bindApp(model.get(it.key));
             v.setEdit(edit);

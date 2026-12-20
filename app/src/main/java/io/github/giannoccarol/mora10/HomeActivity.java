@@ -34,6 +34,7 @@ import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.apps.AppModel;
 import io.github.giannoccarol.mora10.apps.DragController;
 import io.github.giannoccarol.mora10.apps.FolderOverlay;
+import io.github.giannoccarol.mora10.apps.Frequent;
 import io.github.giannoccarol.mora10.apps.GridPage;
 import io.github.giannoccarol.mora10.apps.IconView;
 import io.github.giannoccarol.mora10.apps.Layout;
@@ -57,6 +58,7 @@ import io.github.giannoccarol.mora10.setup.SetupActivity;
 import io.github.giannoccarol.mora10.settings.Shortcuts;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -86,8 +88,21 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      */
     private WidgetsPage widgetsPage;
     private WidgetHost widgetHost;
-    /** Where the pages of apps begin in the pager: right after Active Frames. */
-    private static final int FIRST_GRID = 1;
+    /**
+     * The page the home opens on, right after Active Frames: the page of the most used apps when
+     * there is one, else the first page of all the apps.
+     */
+    private static final int HOME_PAGE = 1;
+    /**
+     * The page of the most used apps (apps.Frequent), in the pager while it is on in the
+     * settings: its icons, or while it holds none a picture that says what will come there.
+     */
+    private GridPage frequentGrid;
+    private FrameLayout frequentEmpty;
+    private EmptyState frequentEmptyState;
+    private final ArrayList<Layout.Item> frequentItems = new ArrayList<>();
+    /** Its entries, by app: one that stays on the page stays the same object, so its icon slides. */
+    private final HashMap<String, Layout.Item> frequentEntries = new HashMap<>();
     /** The typeface this screen was made with: see onStart(). */
     private android.graphics.Typeface madeWith;
     /** Whether this home was laid out without its status bar: see Bars.hidesStatus(). */
@@ -191,7 +206,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
         // the app list is still loading, so the page is chosen again once it has arrived.
         if (!grids.isEmpty()) {
-            pager.setCurrent(FIRST_GRID, false);
+            pager.setCurrent(HOME_PAGE, false);
             startOnApps = false;
         }
 
@@ -263,11 +278,28 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             cols = c;
             rows = r;
             boolean onWidgets = pager.currentView() == widgetsPage;
+            boolean had = frequentThere();
+            int at = pager.current();
             for (GridPage g : grids) pager.removeView(g);
             grids.clear();
+            // The page of the most used apps is made again too: it holds as many as any page.
+            if (frequentGrid != null) {
+                if (frequentShown()) pager.removeView(frequentGrid);
+                frequentGrid = null;
+                frequentItems.clear();
+            }
             layout.normalize(capacity());
             syncPages(false);
+            if (apps.isLoaded()) syncFrequent(true, false);
+            // The page that was in front is in front again, wherever the pages have gone meanwhile.
             if (onWidgets) pager.setCurrent(pager.indexOfChild(widgetsPage), false);
+            else if (at <= HOME_PAGE && (at < HOME_PAGE || had)) pager.setCurrent(at, false);
+            else pager.setCurrent(Math.min(at + (frequentThere() ? 1 : 0) - (had ? 1 : 0), lastGridPage()), false);
+        } else if (apps.isLoaded() && !editMode && !drag.active()) {
+            // What was opened since the home was last in front changes the page of the most
+            // used apps now, while nobody is looking at it; and the page may have been turned
+            // off or on in the settings.
+            syncFrequent(true, false);
         }
         applyLook();
         dock.refresh();
@@ -365,8 +397,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         if (hubOpen || hubProgress > 0) {
             settleHub(false, true);
-        } else if (pager.current() < FIRST_GRID || framesPage.count() == 0) {
-            pager.setCurrent(FIRST_GRID, true);
+        } else if (pager.current() < HOME_PAGE || framesPage.count() == 0) {
+            pager.setCurrent(HOME_PAGE, true);
         } else {
             pager.setCurrent(0, true);
         }
@@ -491,14 +523,32 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return widgetsPage.getParent() == pager;
     }
 
-    /** Pages in the pager: Active Frames, the pages of apps, and the page of widgets when it is there. */
+    /** The page of the most used apps is in the pager with its icons. */
+    private boolean frequentShown() {
+        return frequentGrid != null && frequentGrid.getParent() == pager;
+    }
+
+    /** The page of the most used apps is in the pager, the one after Active Frames: with icons or still empty. */
+    private boolean frequentThere() {
+        return frequentShown() || (frequentEmpty != null && frequentEmpty.getParent() == pager);
+    }
+
+    /** Where the pages of all the apps begin in the pager: after Active Frames and the page of the most used apps. */
+    private int firstGrid() {
+        return frequentThere() ? HOME_PAGE + 1 : HOME_PAGE;
+    }
+
+    /**
+     * Pages in the pager: Active Frames, the page of the most used apps when it is there, the
+     * pages of apps, and the page of widgets when it is there.
+     */
     private int pageCount() {
-        return FIRST_GRID + grids.size() + (widgetsShown() ? 1 : 0);
+        return firstGrid() + grids.size() + (widgetsShown() ? 1 : 0);
     }
 
     /** The pager's page that holds the last page of apps. */
     private int lastGridPage() {
-        return FIRST_GRID + grids.size() - 1;
+        return firstGrid() + grids.size() - 1;
     }
 
     /**
@@ -556,10 +606,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return i >= 0 && i < grids.size() ? grids.get(i) : null;
     }
 
-    /** Index of the current page among the pages of apps, or -1 on Active Frames and on the page of widgets. */
+    /**
+     * Index of the current page among the pages of all the apps, or -1 on Active Frames, on the
+     * page of the most used apps and on the page of widgets.
+     */
     public int currentGridIndex() {
-        int i = pager.current() - FIRST_GRID;
-        return i < grids.size() ? i : -1;
+        int i = pager.current() - firstGrid();
+        return i >= 0 && i < grids.size() ? i : -1;
     }
 
     // ---- apps and pages ------------------------------------------------------------------
@@ -572,10 +625,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void onAppsChanged() {
         if (drag.active()) drag.cancel();
         if (layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
+        if (Frequent.on(this)) Frequent.seed(this, apps, tasks.recent(8));
+        syncFrequent(!editMode, false);
         syncPages(false);
         if (startOnApps && !grids.isEmpty()) {
             startOnApps = false;
-            pager.setCurrent(FIRST_GRID, false);
+            pager.setCurrent(HOME_PAGE, false);
             // A cold start: the pages were kept out of sight until there were apps to show, and
             // come forward now.
             if (pager.getAlpha() < 1f) {
@@ -597,23 +652,177 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         layout.save(this);
     }
 
+    /** A page of icons: a touch on its empty part ends edit mode, a long one brings the home's menu. */
+    private GridPage newGrid() {
+        GridPage g = new GridPage(this, cols, rows);
+        g.setLongClickable(true);
+        g.setOnLongClickListener(v -> {
+            showHomeMenu();
+            return true;
+        });
+        g.setOnClickListener(v -> {
+            if (editMode) setEditMode(false);
+        });
+        return g;
+    }
+
+    // ---- the page of the most used apps --------------------------------------------------
+
+    public GridPage frequentGrid() {
+        return frequentShown() ? frequentGrid : null;
+    }
+
+    /** What the page shows, in order: the drag moves the entries about in it. */
+    public List<Layout.Item> frequentItems() {
+        return frequentItems;
+    }
+
+    public boolean frequentPinned(String key) {
+        return Frequent.pinned(this, key);
+    }
+
+    /**
+     * Brings the page of the most used apps in line with what it should hold. While it is on in
+     * the settings it is the page after Active Frames, and the other pages are one place further:
+     * its icons, or with none to show the picture that says what the page is for.
+     *
+     * @param again work out what it holds anew; false keeps what is on it (while it is arranged)
+     */
+    private void syncFrequent(boolean again, boolean animate) {
+        boolean on = Frequent.on(this) && apps.isLoaded();
+        if (!on) {
+            frequentItems.clear();
+        } else if (again || frequentItems.isEmpty()) {
+            frequentItems.clear();
+            for (String key : Frequent.page(this, apps, hiddenApps(), capacity())) {
+                Layout.Item it = frequentEntries.get(key);
+                if (it == null) {
+                    it = new Layout.Item();
+                    it.key = key;
+                    frequentEntries.put(key, it);
+                }
+                frequentItems.add(it);
+            }
+        } else {
+            // Kept as it is, less what is gone or hidden meanwhile.
+            Set<String> hidden = hiddenApps();
+            for (int i = frequentItems.size() - 1; i >= 0; i--) {
+                String key = frequentItems.get(i).key;
+                if (apps.get(key) == null || hidden.contains(key)) frequentItems.remove(i);
+            }
+        }
+        View have = frequentShown() ? frequentGrid : frequentThere() ? frequentEmpty : null;
+        View want = null;
+        if (on && frequentItems.isEmpty()) {
+            if (frequentEmpty == null) makeFrequentEmpty();
+            want = frequentEmpty;
+        } else if (on) {
+            if (frequentGrid == null) frequentGrid = newGrid().frequent();
+            want = frequentGrid;
+        }
+        if (want != have) {
+            int at = pager.current();
+            boolean onWidgets = pager.currentView() == widgetsPage;
+            if (have != null) pager.removeView(have);
+            if (want != null) pager.addView(want, HOME_PAGE);
+            // The page that was in front stays in front, one place further or nearer; the page
+            // of the most used apps that only changes what it shows stays where it is.
+            if (have == null && at >= HOME_PAGE) pager.setCurrent(at + 1, false);
+            else if (want == null && at > HOME_PAGE) pager.setCurrent(at - 1, false);
+            if (onWidgets) pager.setCurrent(pager.indexOfChild(widgetsPage), false);
+            indicator.setFrequent(want != null);
+            indicator.setPages(pageCount());
+            onPagerScroll(pager.current());
+            if (want != null && want == frequentEmpty && pager.current() == HOME_PAGE && !root.isInTouchMode()) {
+                // The icon that had the focus is gone with the last app: the key takes it.
+                focusCurrentPage();
+            }
+        }
+        bindFrequent(animate);
+    }
+
+    /** The page of the most used apps while it has none: a picture, what will come, a key to choose some now. */
+    private void makeFrequentEmpty() {
+        frequentEmptyState = new EmptyState(this, null);
+        frequentEmptyState.set(Picture.SPOT_FREQUENT, getString(R.string.frequent_empty),
+                getString(R.string.frequent_empty_text));
+        frequentEmptyState.action(getString(R.string.frequent_empty_action), this::chooseFrequent);
+        frequentEmpty = new FrameLayout(this) {
+            @Override
+            public View focusSearch(View focused, int direction) {
+                // The trackpad leaves the page by its sides as it leaves a page of icons.
+                if (direction == FOCUS_LEFT) return focusFromPageEdge(this, 0, -1, focused);
+                if (direction == FOCUS_RIGHT) return focusFromPageEdge(this, 0, 1, focused);
+                return super.focusSearch(focused, direction);
+            }
+        };
+        frequentEmpty.addView(frequentEmptyState, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        frequentEmpty.setLongClickable(true);
+        frequentEmpty.setOnLongClickListener(v -> {
+            showHomeMenu();
+            return true;
+        });
+    }
+
+    /** Asks which apps are pinned to the page of the most used apps. */
+    private void chooseFrequent() {
+        Frequent.choosePinned(this, apps, capacity(), () -> syncFrequent(true, true));
+    }
+
+    /** Shows the entries of the page of the most used apps as they are now. */
+    public void bindFrequent(boolean animate) {
+        if (frequentShown()) frequentGrid.bind(frequentItems, apps, editMode, animate, drag.item());
+    }
+
+    /** An icon of the page was put down in another place: it is pinned there, and the page is kept so. */
+    public void frequentArranged(Layout.Item moved) {
+        ArrayList<String> order = new ArrayList<>();
+        for (Layout.Item it : frequentItems) order.add(it.key);
+        Frequent.arranged(this, order, moved.key);
+    }
+
+    /** Pins an app to the page of the most used apps where it is, or lets it go. */
+    private void pinFrequent(String key, boolean on) {
+        Layout.Item entry = frequentEntries.get(key);
+        int at = entry == null ? -1 : frequentItems.indexOf(entry);
+        if (on) {
+            // One that is not on the page comes after the ones that are, or takes the last place.
+            if (!Frequent.pin(this, key, at >= 0 ? at : Math.min(frequentItems.size(), capacity() - 1), capacity())) {
+                Haptics.refuse(root);
+                toast(R.string.frequent_full);
+                return;
+            }
+        } else {
+            Frequent.unpin(this, key);
+        }
+        Haptics.toggle(root, on);
+        IconView v = at >= 0 && frequentShown() ? frequentGrid.viewFor(entry) : null;
+        // Where it stands only its mark changes: one let go stays until its use says otherwise.
+        // Pinned from another page, it is brought in.
+        if (v != null) v.setPinned(on);
+        else syncFrequent(true, true);
+    }
+
+    /** Takes an app off the page of the most used apps: it does not come back by being used. */
+    private void removeFromFrequent(String key) {
+        Frequent.remove(this, key);
+        Layout.Item it = frequentEntries.get(key);
+        frequentItems.remove(it);
+        // With edit mode on the others close the gap and nothing new comes in; else the next one does.
+        syncFrequent(!editMode, true);
+        if (!frequentShown() && editMode) setEditMode(false);
+    }
+
     /** Makes the pager match the layout: one grid per page, each showing its entries. */
     public void syncPages(boolean animate) {
         if (layout.pages.isEmpty()) layout.pages.add(new ArrayList<>());
         boolean onWidgets = pager.currentView() == widgetsPage;
         while (grids.size() < layout.pages.size()) {
-            GridPage g = new GridPage(this, cols, rows);
-            g.setLongClickable(true);
-            g.setOnLongClickListener(v -> {
-                showHomeMenu();
-                return true;
-            });
-            g.setOnClickListener(v -> {
-                if (editMode) setEditMode(false);
-            });
+            GridPage g = newGrid();
             grids.add(g);
             // After the other pages of apps, and before the page of widgets, which stays the last.
-            pager.addView(g, grids.size());
+            pager.addView(g, firstGrid() + grids.size() - 1);
         }
         while (grids.size() > layout.pages.size()) {
             GridPage g = grids.remove(grids.size() - 1);
@@ -625,6 +834,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         for (int i = 0; i < grids.size(); i++) {
             grids.get(i).bind(layout.pages.get(i), apps, editMode, animate, drag.item());
         }
+        bindFrequent(animate);
+        indicator.setFrequent(frequentThere());
         indicator.setWidgets(widgetsShown());
         indicator.setPages(pageCount());
     }
@@ -665,7 +876,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     private void onHubChanged() {
         indicator.setUnread(hubStore.unreadTotal());
-        for (GridPage g : grids) {
+        for (GridPage g : iconPages()) {
             for (int i = 0; i < g.getChildCount(); i++) {
                 IconView v = (IconView) g.getChildAt(i);
                 v.setBadge(badgeFor(v.item));
@@ -676,9 +887,25 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     // ---- icons ---------------------------------------------------------------------------
 
+    /** Every page of icons that is in the pager: the page of the most used apps, then the pages of all of them. */
+    private List<GridPage> iconPages() {
+        if (!frequentShown()) return grids;
+        ArrayList<GridPage> all = new ArrayList<>(grids.size() + 1);
+        all.add(frequentGrid);
+        all.addAll(grids);
+        return all;
+    }
+
     public void onIconClick(IconView v) {
         if (v.item != null && v.item.isFolder()) {
             openFolder(v.item, false);
+            return;
+        }
+        if (editMode && v.frequent && v.item != null) {
+            // While the page of the most used apps is arranged, a touch pins an app or lets it
+            // go; one picked up with the trackpad is put down.
+            if (v.isPicked()) v.setPicked(false);
+            else pinFrequent(v.item.key, !Frequent.pinned(this, v.item.key));
             return;
         }
         if (editMode) {
@@ -704,7 +931,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void onIconDelete(IconView v) {
         if (v.app == null) return;
-        if (v.app.shortcut != null) removeShortcut(v.app);
+        if (v.frequent) removeFromFrequent(v.app.key);
+        else if (v.app.shortcut != null) removeShortcut(v.app);
         else uninstall(v.app);
     }
 
@@ -727,7 +955,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void setEditMode(boolean on) {
         if (editMode == on) return;
         editMode = on;
-        for (GridPage g : grids) {
+        for (GridPage g : iconPages()) {
             for (int i = 0; i < g.getChildCount(); i++) ((IconView) g.getChildAt(i)).setEdit(on);
         }
         if (folder != null) folder.bind(folder.folder(), apps, on, false);
@@ -764,6 +992,19 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 toast(R.string.app_not_found);
             }
         }));
+        if (Frequent.on(this)) {
+            // On its page an app is pinned where it is, let go, or taken off; from any other
+            // place it is pinned to that page.
+            final boolean pinned = Frequent.pinned(this, app.key);
+            a.add(new SideMenu.Action(Glyph.TACK, getString(v.frequent
+                    ? (pinned ? R.string.frame_unpin : R.string.frequent_pin_here)
+                    : (pinned ? R.string.frequent_unpin : R.string.frequent_pin)),
+                    () -> pinFrequent(app.key, !pinned)));
+            if (v.frequent) {
+                a.add(new SideMenu.Action(Glyph.MINUS, getString(R.string.frequent_remove),
+                        () -> removeFromFrequent(app.key)));
+            }
+        }
         if (v.parentFolder == null && it != null) {
             a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), () -> pickUp(it)));
         } else if (v.parentFolder != null) {
@@ -809,7 +1050,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     private IconView viewFor(Layout.Item it) {
-        for (GridPage g : grids) {
+        for (GridPage g : iconPages()) {
             IconView v = g.viewFor(it);
             if (v != null) return v;
         }
@@ -820,6 +1061,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         ArrayList<SideMenu.Action> a = new ArrayList<>();
         a.add(new SideMenu.Action(Glyph.SEARCH, getString(R.string.dock_search), () -> openSearch("")));
         a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_edit_home), () -> setEditMode(true)));
+        if (frequentThere() && pager.current() == HOME_PAGE) {
+            a.add(new SideMenu.Action(Glyph.TACK, getString(R.string.set_frequent_pinned), this::chooseFrequent));
+        }
         if (widgetsOn()) a.add(new SideMenu.Action(Glyph.PLUS, getString(R.string.widget_add), this::addWidget));
         a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.set_wallpaper),
                 () -> startSafely(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), null), null)));
@@ -830,7 +1074,44 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         SideMenu.show(root, getString(R.string.app_name), a);
     }
 
+    /** The same on the page of the most used apps: the icon changes place within the page, and is pinned there. */
+    private boolean moveFrequentWithKeys(IconView v, int keyCode) {
+        int index = frequentItems.indexOf(v.item);
+        if (index < 0) return false;
+        int last = frequentItems.size() - 1;
+        int to;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                to = index - 1;
+                break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                to = index + 1;
+                break;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                to = index - cols < 0 ? index : index - cols;
+                break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                to = index + cols;
+                break;
+            default:
+                return false;
+        }
+        to = Math.max(0, Math.min(last, to));
+        if (to == index) return true;
+        Layout.Item it = frequentItems.remove(index);
+        frequentItems.add(to, it);
+        frequentArranged(it);
+        bindFrequent(true);
+        IconView moved = frequentGrid.viewFor(it);
+        if (moved != null) {
+            moved.requestFocus();
+            moved.setPicked(true);
+        }
+        return true;
+    }
+
     private boolean moveWithKeys(IconView v, int keyCode) {
+        if (v.frequent) return moveFrequentWithKeys(v, keyCode);
         Layout.Item it = v.item;
         int page = layout.pageOf(it);
         if (page < 0) return false;
@@ -869,7 +1150,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         layout.normalize(capacity());
         syncPages(true);
         int now = layout.pageOf(it);
-        if (now >= 0 && pager.current() != now + FIRST_GRID) pager.setCurrent(now + FIRST_GRID, true);
+        if (now >= 0 && pager.current() != now + firstGrid()) pager.setCurrent(now + firstGrid(), true);
         IconView moved = viewFor(it);
         if (moved != null) {
             moved.requestFocus();
@@ -881,7 +1162,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** Called while an icon is held at the screen edge. */
     public void flipPageForDrag(int dir, Layout.Item item) {
         int target = pager.current() + dir;
-        if (target < FIRST_GRID) return;
+        // Not onto Active Frames, and not onto the page of the most used apps: it takes no entry of the layout.
+        if (target < firstGrid()) return;
         if (target > lastGridPage()) {
             int page = layout.pageOf(item);
             if (item == null || page < 0 || layout.pages.get(page).size() <= 1) return;
@@ -962,14 +1244,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             return;
         }
         if (!Prefs.bool(this, Prefs.LAUNCH_VIA_FRAMES, true)) {
-            if (startApp(app, source)) noteExternalLaunch(app.owner);
+            if (startApp(app, source)) launched(app);
             return;
         }
         if (launchingFrame != null) return;
         if (search != null) closeSearch(false);
         if (editMode) setEditMode(false);
         if (hubProgress > 0) settleHub(false, false);
-        noteExternalLaunch(app.owner);
+        launched(app);
 
         ArrayList<FrameInfo> order = new ArrayList<>(framesPage.frames());
         FrameInfo frame = null;
@@ -1094,6 +1376,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void noteExternalLaunch(String owner) {
         lastLaunched = owner;
         tasks.noteLaunch(owner);
+        AppInfo a = apps.forOwner(owner);
+        if (a != null) Frequent.used(this, a.key);
+    }
+
+    /**
+     * An app or a shortcut was opened by its icon: its frame is the one a return lands on, and
+     * it counts for the page of the most used apps. A shortcut counts as itself, not as its app.
+     */
+    private void launched(AppInfo app) {
+        lastLaunched = app.owner;
+        tasks.noteLaunch(app.owner);
+        Frequent.used(this, app.key);
     }
 
     /** The same for something opened from the Hub, which knows the profile by its serial number. */
@@ -1196,6 +1490,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         String owner = f.owner != null ? f.owner : f.pkg;
         lastLaunched = owner;
         tasks.noteLaunch(owner);
+        // Going back to an app that is open is using it.
+        if (f.app != null) Frequent.used(this, f.app.key);
         if (f.taskId >= 0) {
             if (Priv.canStartFromRecents(this) && Priv.startFromRecents(f.taskId, opts)) return;
             try {
@@ -1285,7 +1581,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void focusAfterFramesEmpty() {
         if (pager.current() == 0 && grids.size() > 0) {
-            pager.setCurrent(FIRST_GRID, true);
+            pager.setCurrent(HOME_PAGE, true);
             focusCurrentPage();
         }
     }
@@ -1591,56 +1887,49 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         View page = pager.currentView();
         View target = null;
         if (page == framesPage) target = framesPage.firstFrame();
+        else if (page == frequentEmpty) target = frequentEmptyState.key();
         else if (page == widgetsPage) target = widgetsPage.firstCard();
         else if (page instanceof GridPage) target = ((GridPage) page).viewAt(0);
         if (target == null) target = dock.button(Dock.LEFT);
         target.requestFocus();
     }
 
-    /** Trackpad moved past the left or right edge of a page of apps. */
-    public View focusFromPageEdge(GridPage page, int row, int dir, View focused) {
-        int idx = grids.indexOf(page);
-        if (dir < 0) {
-            if (idx <= 0) {
-                View f = framesPage.firstFrame();
-                if (f == null) {
-                    openHub(true);
-                    return focused;
-                }
-                pager.setCurrent(0, true);
-                return f;
+    /**
+     * Trackpad moved past the left or right edge of a page: a page of icons, the page of the
+     * most used apps while it is empty, the page of widgets. The page next to it takes the
+     * focus, when it has something to take it.
+     */
+    public View focusFromPageEdge(View page, int row, int dir, View focused) {
+        int at = pager.indexOfChild(page) + dir;
+        if (at < 0 || at >= pager.getChildCount()) return focused;
+        View next = pager.getChildAt(at);
+        View v;
+        if (next == framesPage) {
+            v = framesPage.firstFrame();
+            if (v == null) {
+                // Nothing is open: past the first page of icons there is the Hub.
+                openHub(true);
+                return focused;
             }
-            pager.setCurrent(idx + FIRST_GRID - 1, true);
-            View v = grids.get(idx - 1).entryFocus(row, -1);
-            return v != null ? v : focused;
+        } else if (next instanceof GridPage) {
+            v = ((GridPage) next).entryFocus(row, dir);
+        } else if (next == frequentEmpty) {
+            v = frequentEmptyState.key();
+        } else {
+            v = next == widgetsPage ? widgetsPage.firstCard() : null;
         }
-        if (idx + 1 >= grids.size()) {
-            // Past the last page of apps there is the page of widgets, when it is there.
-            View card = widgetsShown() ? widgetsPage.firstCard() : null;
-            if (card == null) return focused;
-            pager.setCurrent(pager.indexOfChild(widgetsPage), true);
-            return card;
-        }
-        pager.setCurrent(idx + 1 + FIRST_GRID, true);
-        View v = grids.get(idx + 1).entryFocus(row, 1);
-        return v != null ? v : focused;
+        if (v == null) return focused;
+        pager.setCurrent(at, true);
+        return v;
     }
 
     /** Trackpad moved past the left edge of the page of widgets: back to the last page of apps. */
     public View focusFromWidgetsEdge(View focused) {
-        if (grids.isEmpty()) return focused;
-        View v = grids.get(grids.size() - 1).entryFocus(0, -1);
-        if (v == null) return focused;
-        pager.setCurrent(lastGridPage(), true);
-        return v;
+        return focusFromPageEdge(widgetsPage, 0, -1, focused);
     }
 
     public View focusFromFramesEdge(View focused) {
-        if (grids.isEmpty()) return focused;
-        View v = grids.get(0).entryFocus(0, 1);
-        if (v == null) return focused;
-        pager.setCurrent(FIRST_GRID, true);
-        return v;
+        return focusFromPageEdge(framesPage, 0, 1, focused);
     }
 
     public View focusDock(int col, int ofCols, View focused) {

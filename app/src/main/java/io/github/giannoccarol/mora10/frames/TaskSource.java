@@ -225,6 +225,13 @@ public final class TaskSource {
         return frames;
     }
 
+    /** The apps opened from the launcher lately, by {@link AppInfo#owner}: the last one first. */
+    public synchronized List<String> recent(int max) {
+        ArrayList<String> owners = new ArrayList<>(local.keySet());
+        Collections.sort(owners, (a, b) -> Long.compare(local.get(b), local.get(a)));
+        return owners.size() > max ? new ArrayList<>(owners.subList(0, max)) : owners;
+    }
+
     /**
      * Remembers that an app was opened from the launcher.
      *

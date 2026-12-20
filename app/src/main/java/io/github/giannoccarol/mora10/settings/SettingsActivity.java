@@ -44,6 +44,8 @@ import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.apps.AppModel;
+import io.github.giannoccarol.mora10.apps.Frequent;
 import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubService;
@@ -744,6 +746,22 @@ public final class SettingsActivity extends Activity {
                 this::chooseGrid);
         toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
+
+        header(R.string.set_grp_frequent);
+        toggle(R.string.set_frequent, R.string.set_frequent_sum, Prefs.FREQUENT_PAGE, true);
+        final AppModel model = App.get().apps();
+        final int holds = Prefs.cols(c) * Prefs.rows(c);
+        row(getString(R.string.set_frequent_pinned), getString(R.string.set_frequent_pinned_sum),
+                String.valueOf(Frequent.pins(c).size()), () -> Frequent.choosePinned(c, model, holds, this::build));
+        int off = Frequent.removed(c).size();
+        if (off > 0) {
+            row(getString(R.string.set_frequent_removed), getString(R.string.set_frequent_removed_sum),
+                    String.valueOf(off), () -> Frequent.chooseRemoved(c, model, this::build));
+        }
+        row(getString(R.string.set_frequent_forget), getString(R.string.set_frequent_forget_sum), null,
+                () -> Sheet.confirm(c, getString(R.string.set_frequent_forget),
+                        getString(R.string.set_frequent_forget_text), getString(R.string.set_frequent_forget_do),
+                        true, () -> Frequent.forget(c)));
 
         header(R.string.set_grp_corners);
         row(getString(R.string.set_dock_left), null, Shortcuts.describe(c, Dock.action(c, Dock.LEFT)),

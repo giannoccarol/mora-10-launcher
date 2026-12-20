@@ -36,6 +36,8 @@ public final class IconView extends View {
     public AppInfo app;
     /** Set when this icon is shown inside the folder overlay. */
     public Layout.Item parentFolder;
+    /** Set when this icon is on the page of the most used apps: its entry is not one of the layout. */
+    public boolean frequent;
 
     private final HomeActivity home;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -53,6 +55,7 @@ public final class IconView extends View {
     private boolean picked;
     private boolean dropTarget;
     private boolean hole;
+    private boolean pinned;
 
     private float downX;
     private float downY;
@@ -74,6 +77,7 @@ public final class IconView extends View {
     /** The badge and the bin of edit mode pop in and out. */
     private final Motion.Level badgeIn = Motion.Level.pop(this);
     private final Motion.Level binIn = Motion.Level.pop(this);
+    private final Motion.Level pinIn = Motion.Level.pop(this);
     private int badgeShown;
 
     private final Runnable longPress = new Runnable() {
@@ -155,6 +159,7 @@ public final class IconView extends View {
         aim.jump(dropTarget);
         badgeIn.jump(badge > 0 && !edit);
         binIn.jump(edit && deletable());
+        pinIn.jump(edit && pinned);
     }
 
     /** The icon swells and settles: something was dropped on it or into it. */
@@ -171,7 +176,17 @@ public final class IconView extends View {
                 mark.set(false);
             }
             binIn.set(on && deletable());
+            pinIn.set(on && pinned);
             badgeIn.set(badge > 0 && !on);
+            invalidate();
+        }
+    }
+
+    /** On the page of the most used apps: this one is pinned there, which shows while the page is arranged. */
+    public void setPinned(boolean on) {
+        if (pinned != on) {
+            pinned = on;
+            pinIn.set(edit && on);
             invalidate();
         }
     }
@@ -200,8 +215,9 @@ public final class IconView extends View {
         invalidate();
     }
 
+    /** Whether the mark of edit mode is on it: the bin, or on the page of the most used apps the sign that takes it off. */
     public boolean deletable() {
-        return app != null && !app.system;
+        return app != null && (frequent || !app.system);
     }
 
     /**
@@ -373,7 +389,19 @@ public final class IconView extends View {
             paint.setColor(0xF0181818);
             c.drawCircle(cx, cy, r, paint);
             paint.setColor(Ui.TEXT);
-            Glyph.draw(c, Glyph.TRASH, cx - r * 0.62f, cy - r * 0.62f, r * 1.24f, paint, 2.2f, scratch);
+            // On the page of the most used apps nothing is uninstalled: the app is taken off the page.
+            Glyph.draw(c, frequent ? Glyph.MINUS : Glyph.TRASH, cx - r * 0.62f, cy - r * 0.62f, r * 1.24f, paint,
+                    frequent ? 2.6f : 2.2f, scratch);
+        }
+        float pin = pinIn.get();
+        if (pin > 0.01f) {
+            float r = Ui.uf(16) * pin;
+            float cx = left + s - Ui.uf(6);
+            float cy = top + Ui.uf(8);
+            paint.setColor(Ui.TEXT);
+            c.drawCircle(cx, cy, r, paint);
+            paint.setColor(0xFF181818);
+            Glyph.draw(c, Glyph.TACK, cx - r * 0.66f, cy - r * 0.66f, r * 1.32f, paint, 2.2f, scratch);
         }
     }
 

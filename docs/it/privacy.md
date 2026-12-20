@@ -48,7 +48,14 @@ non vengono da Google Play" più sotto.
 - **Il telefono, solo se lo consenti.** Per avviare una chiamata che hai chiesto con un'azione
   "chiama", quando "Chiama direttamente" è attivo. Altrimenti si apre il tastierino con il numero.
 - **L'accesso ai dati di utilizzo, solo se lo concedi.** Per mostrare negli Active Frames le app
-  aperte fuori dal launcher. Viene letto sul telefono e non viene salvato.
+  aperte fuori dal launcher e, una sola volta, per far partire la pagina delle app più usate
+  dalle app che il telefono dice di aver usato di più nell'ultimo mese. Viene letto sul telefono;
+  di quel mese resta solo quali app venivano prima, nella memoria privata del launcher.
+- **Le app che apri di più.** Per riempire la pagina delle app più usate, il launcher conta
+  quante volte apri ogni app dalla home, dalla ricerca, dagli Active Frames e dall'Hub, e ricorda
+  le app che hai fissato sulla pagina o che ne hai tolto. Resta nella memoria privata del
+  launcher. "Dimentica gli avvii" nelle impostazioni azzera i conteggi, e con la pagina spenta
+  non viene contato nulla.
 - **Ciò che scegli nella ricerca.** Per mettere per primo quello che apri di solito, la ricerca
   ricorda quali risultati hai scelto, per quali lettere, e le ultime ricerche. Resta nella memoria
   privata del launcher; puoi svuotarla o disattivarla dalle impostazioni.

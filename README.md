@@ -48,9 +48,18 @@ app, and does more when a ROM ships it as a system app.
 
 ### Home
 
-From left to right: the Hub, the Active Frames, the pages of apps and, when it is turned on and
-holds something, the page of widgets.
+From left to right: the Hub, the Active Frames, the page of the apps you use most, the pages of
+all the apps and, when it is turned on and holds something, the page of widgets.
 
+- **The apps you use most**, on the page the home opens on. It fills by itself: an app gains a
+  point each time you open it, and a point is worth half as much two hundred openings later, so
+  the page follows what you use these days. It does not shuffle: an app goes before another only
+  when it is clearly ahead. Hold an icon to arrange the page: drag an icon and it is pinned where
+  you put it, touch one to pin it or let it go, and the minus at its corner takes it off for
+  good. Any app can be pinned there from its menu or from the list in the settings. A new page
+  starts from what the phone already knows of its use, or empty, with a key to choose the apps.
+  It can be turned off (Settings, Home), and the home is then the pages of all the apps, as on
+  BlackBerry 10.
 - **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
   Columns and rows are settings.
 - **Folders**: drop one icon on another. The name is edited in place.
@@ -323,6 +332,10 @@ on a swipe down, and mends two things in the Hub and one in the search that a te
 led to: [0.7.5](docs/release/release-0.7.5.md). Checked on the emulators with demo apps that
 take words as real ones do, not with ChatGPT or Gemini and not on a phone; sent to the closed
 test on Google Play the day after.
+
+Version 0.7.6 puts a page of the most used apps before the pages of all of them, as a reader of
+the Reddit thread asked: [0.7.6](docs/release/release-0.7.6.md). Checked on the emulators, not
+on a phone and not over weeks of use; not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -77,6 +77,16 @@ def dots(x, y, cols, rows, gap, r, skip=None):
     return " ".join(out)
 
 
+def star5(cx, cy, r, inner=0.46):
+    """A five-point star, one point up."""
+    pts = []
+    for i in range(10):
+        ang = math.radians(-90 + i * 36)
+        rad = r if i % 2 == 0 else r * inner
+        pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    return poly(pts)
+
+
 def star(cx, cy, r):
     """A four-point sparkle with hollow sides."""
     k = r * 0.22
@@ -495,7 +505,7 @@ def done():
 # pictures, on a disc of their own colour instead of a card, so they sit on the light look, the
 # dark one and the wallpaper alike. Nothing that matters is drawn in ink outside the disc.
 
-SPOTS = {"hub": "#F79AC0", "frames": "#8FE3C0", "inbox": "#A9D4FF", "search": "#FFD95A"}
+SPOTS = {"hub": "#F79AC0", "frames": "#8FE3C0", "inbox": "#A9D4FF", "search": "#FFD95A", "frequent": "#C9BBFF"}
 
 
 def disc(a, name, cx=120, cy=124, r=92):
@@ -608,7 +618,49 @@ def spot_search():
     return a
 
 
-SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search]
+def spot_frequent():
+    """No most used apps yet: a page of empty places with its star, three apps on their way to it."""
+    a = Art("frequent")
+    a.on("back")
+    disc(a, "frequent")
+    a.add(dots(42, 80, 3, 4, 9.5, 1.6), INK)
+    a.add(dots(176, 156, 3, 3, 9.5, 1.6), INK)
+
+    a.on("main")
+    # The page: nine places, none taken yet, and the marks of the pages under them.
+    a.shape(rrect(66, 52, 108, 140, 14), CREAM, SW, (5, 5))
+    for j in range(3):
+        for i in range(3):
+            a.add(rrect(78 + i * 30, 66 + j * 30, 24, 24, 7), SAND)
+    a.add(circle(103, 174, 2.8), INK)
+    a.add(star5(120, 174, 7), INK)
+    a.add(circle(137, 174, 2.8), INK)
+    # Its star, over the places the first apps will take.
+    a.shape(star5(120, 109, 31), YELLOW, SW, (3, 4))
+    a.line("M108 104 C110 98 114 94 119 92", WHITE, 3.2)
+
+    a.on("float")
+    a.group_begin(13, 198, 62)
+    a.shape(rrect(182, 46, 32, 32, 9.5), INDIGO, SW, (2.5, 3))
+    for i in range(3):
+        a.add(circle(190.5 + i * 7.5, 62, 2.3), WHITE)
+    a.group_end()
+    a.group_begin(-14, 36, 166)
+    a.shape(rrect(22, 152, 28, 28, 8.5), ORANGE, SW, (2.5, 3))
+    a.add(poly([(31.5, 159.5), (31.5, 172.5), (42.5, 166)]), WHITE)
+    a.group_end()
+    a.group_begin(9, 204, 126)
+    a.shape(rrect(191, 113, 26, 26, 8), MINT, SW, (2.5, 3))
+    a.add(circle(204, 126, 5.6), None, WHITE, 3)
+    a.group_end()
+    a.line("M178 70 L168 76 M56 150 L64 142 M186 122 L178 120", WHITE, 3)
+    sparkle(a, 54, 50, 10, YELLOW)
+    sparkle(a, 200, 190, 7)
+    sparkle(a, 92, 216, 6)
+    return a
+
+
+SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search, spot_frequent]
 
 
 ALL = [welcome, home, hub, more, done]

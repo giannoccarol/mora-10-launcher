@@ -46,7 +46,14 @@ that are not from Google Play" below.
 - **Phone, only if you allow it.** To start a call you asked for with a "call" action, when
   "Call directly" is on. Otherwise the dialler opens with the number filled in.
 - **Usage access, only if you grant it.** To show in Active Frames the apps you opened from
-  outside the launcher. It is read on the phone and not stored.
+  outside the launcher, and, once, to start the page of the most used apps from the apps the
+  phone says you used most in the last month. It is read on the phone; of that month only which
+  apps came first is kept, in the launcher's private storage.
+- **The apps you open most.** To fill the page of the most used apps, the launcher counts how
+  often you open each app from the home, the search, Active Frames and the Hub, and remembers
+  the apps you pinned to the page or took off it. It is kept in the launcher's private storage.
+  "Forget what was opened" in the settings empties the counts, and with the page turned off
+  nothing is counted.
 - **What you choose in the search.** To put first what you usually open, the search remembers
   which results you chose, for which letters, and your last few searches. It is kept in the
   launcher's private storage; you can empty it or turn it off in the settings.

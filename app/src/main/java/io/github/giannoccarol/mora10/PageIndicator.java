@@ -17,9 +17,9 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 /**
- * Shows where the user is: a mark for the Hub, one for Active Frames, then the pages of apps and,
- * last, a mark for the page of widgets when there is one. The current page of apps is a disc with
- * its number; the others are dots.
+ * Shows where the user is: a mark for the Hub, one for Active Frames, one for the page of the most
+ * used apps when there is one, then the pages of apps and, last, a mark for the page of widgets
+ * when there is one. The current page of apps is a disc with its number; the others are dots.
  *
  * <p>The marks are alive: they swell while pages move, and a finger laid on them works as a lens.
  * What is under the finger grows and rises above it, its neighbours make room, and sliding along
@@ -64,6 +64,8 @@ public final class PageIndicator extends View {
     private int pages = 1;
     /** The last page is the page of widgets, with a mark of its own. */
     private boolean widgets;
+    /** The page after Active Frames is the page of the most used apps, with a mark of its own. */
+    private boolean frequent;
     private float position;
     private int unread;
     private Listener listener;
@@ -169,6 +171,12 @@ public final class PageIndicator extends View {
         invalidate();
     }
 
+    public void setFrequent(boolean on) {
+        if (frequent == on) return;
+        frequent = on;
+        invalidate();
+    }
+
     /** @param pageCount number of pager pages, Active Frames included */
     public void setPages(int pageCount) {
         if (pages != pageCount) {
@@ -226,8 +234,8 @@ public final class PageIndicator extends View {
         float spread = zoom * Math.min(0.62f * step, Math.max(0f, x0 - Ui.uf(10)));
         int nearest = Math.max(0, Math.min(pages, Math.round(finger)));
         paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
-        // Slots: 0 = Hub, 1 = Active Frames, 2.. = app pages, then the widgets. The one under the
-        // finger goes last, over its neighbours.
+        // Slots: 0 = Hub, 1 = Active Frames, then the most used apps when they have a page, the
+        // app pages, then the widgets. The one under the finger goes last, over its neighbours.
         for (int slot = 0; slot <= pages; slot++) {
             if (zoom > 0f && slot == nearest) continue;
             drawSlot(c, slot, x0, step, spread);
@@ -283,6 +291,9 @@ public final class PageIndicator extends View {
         } else if (slot == 1) {
             float s = (Ui.uf(24) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
             Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+        } else if (frequent && slot == 2) {
+            float s = (Ui.uf(22) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
+            Glyph.draw(c, Glyph.STAR_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
         } else if (widgets && slot == pages) {
             float s = (Ui.uf(20) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
             Glyph.draw(c, Glyph.WIDGETS, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
@@ -299,7 +310,8 @@ public final class PageIndicator extends View {
                 paint.setTypeface(Ui.semibold);
                 paint.setTextSize(size);
                 paint.setTextAlign(Paint.Align.CENTER);
-                c.drawText(String.valueOf(slot - 1), cx, cy + size * 0.357f, paint);
+                // The pages of all the apps are numbered from 1, wherever they begin.
+                c.drawText(String.valueOf(slot - (frequent ? 2 : 1)), cx, cy + size * 0.357f, paint);
                 paint.setTextAlign(Paint.Align.LEFT);
                 paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }

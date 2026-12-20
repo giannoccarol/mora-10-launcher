@@ -107,6 +107,18 @@ margins) is worked out from the size of the view, never from a device name.
   text, Mail by a search of its own and as shared text) and log what they got: `logcat -s
   demo.msg`. An activity started this way needs `FLAG_ACTIVITY_CLEAR_TOP`, or a second request
   only brings the app's task to the front.
+- The page of the most used apps (`apps/Frequent`, and the part of `HomeActivity` under that
+  name) is the pager's page 1 while it is on: a `GridPage` of entries that are not in the
+  `Layout`, or, with none, an `EmptyState` with the picture `spot_frequent`. The pages of all
+  the apps begin at `firstGrid()`, not at a fixed index, and `iconPages()` is every page of
+  icons. `DragController` moves an icon of that page within it only (`evaluateFrequent`). No
+  words are drawn on the page while it holds an app. To start it over on an emulator:
+  `run-as io.github.giannoccarol.mora10 rm shared_prefs/frequent.xml`, then `am force-stop`
+  (in this order: the home is started again at once and writes what it has in memory).
+- Touches injected on a slow emulator: `input swipe` over less than half the width may reach
+  the pager with no speed, and the page springs back, so swipe further or tap the page's mark.
+  A drag needs `input motionevent DOWN/MOVE/UP` with a first move of about 30 px (more is taken
+  by the pager as a page turn) and a pause on the place the icon should take.
 - When the search closes, its field must tell the keyboard it is done (`SearchOverlay.release`):
   after a touch no other view takes the focus, and the keyboard would go on taking the keys typed
   on the home. Try any change to how the search closes with: type, touch outside, type again.

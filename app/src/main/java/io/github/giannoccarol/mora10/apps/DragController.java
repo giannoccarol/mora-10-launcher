@@ -27,6 +27,10 @@ import java.util.List;
  * screen edge, drop on another icon to make a folder, drag out of an open folder.
  *
  * The layout is changed while the icon is in the air, so the other icons make room as on BB10.
+ *
+ * On the page of the most used apps an icon only changes place within the page: it is not an
+ * entry of the layout, makes no folder and goes to no other page. Where it is put down it is
+ * pinned ({@link Frequent}).
  */
 public final class DragController {
     private static final long REORDER_DWELL = 380;
@@ -39,6 +43,9 @@ public final class DragController {
     private Layout.Item item;
     private Layout.Item fromFolder;
     private String folderAppKey;
+    /** The icon in the air is one of the page of the most used apps, and whether it has changed place. */
+    private boolean frequent;
+    private boolean rearranged;
     private Bitmap ghost;
     private boolean active;
     private float x;
@@ -89,6 +96,8 @@ public final class DragController {
     public void start(IconView v, float rootX, float rootY) {
         if (active) return;
         if (landing != null) landing.end();
+        frequent = v.frequent;
+        rearranged = false;
         if (v.parentFolder != null) {
             if (v.app == null) return;
             fromFolder = v.parentFolder;
@@ -143,6 +152,10 @@ public final class DragController {
         int capacity = home.capacity();
         long now = SystemClock.uptimeMillis();
 
+        if (frequent) {
+            evaluateFrequent(now);
+            return;
+        }
         if (fromFolder != null) {
             if (home.folderContains(x, y)) return;
             // Dragged outside the folder panel: the app lands on the page behind it.
@@ -243,6 +256,47 @@ public final class DragController {
         }
     }
 
+    /** The icon is carried over the page of the most used apps: the others make room where it stops. */
+    private void evaluateFrequent(long now) {
+        GridPage page = home.frequentGrid();
+        List<Layout.Item> items = home.frequentItems();
+        if (page == null || home.pager().currentView() != page || !home.pager().settled()) return;
+        int mine = items.indexOf(item);
+        if (mine < 0) {
+            cancel();
+            return;
+        }
+        int[] a = new int[2];
+        int[] b = new int[2];
+        page.getLocationOnScreen(a);
+        home.root().getLocationOnScreen(b);
+        float px = x - (a[0] - b[0]);
+        float py = y - (a[1] - b[1]);
+        if (py < 0 || py > page.getHeight()) {
+            hoverItem = null;
+            return;
+        }
+        int cell = Math.min(page.cellAt(px, py), items.size() - 1);
+        if (cell == mine) {
+            hoverItem = null;
+            return;
+        }
+        Layout.Item over = items.get(cell);
+        if (over != hoverItem) {
+            hoverItem = over;
+            hoverSince = now;
+            return;
+        }
+        if (now - hoverSince > REORDER_DWELL) {
+            hoverItem = null;
+            items.remove(mine);
+            items.add(cell, item);
+            rearranged = true;
+            Haptics.tick(home.root());
+            home.bindFrequent(true);
+        }
+    }
+
     private void clearTarget() {
         if (dropTarget == null) return;
         GridPage page = home.currentGrid();
@@ -288,6 +342,11 @@ public final class DragController {
         fromFolder = null;
         // Its cell stays empty until it has landed.
         item = into == null ? landed : null;
+        if (frequent) {
+            // Put down somewhere else, it is pinned there; put down where it was, nothing changes.
+            if (rearranged && landed != null) home.frequentArranged(landed);
+            frequent = false;
+        }
         home.layout().normalize(home.capacity());
         home.saveLayout();
         home.syncPages(true);

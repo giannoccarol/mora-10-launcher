@@ -19,6 +19,7 @@ the listing; Italian is the translation.
 | [release-0.7.3.md](release-0.7.3.md) | The status bar can be hidden on the home |
 | [release-0.7.4.md](release-0.7.4.md) | Shortcuts from browsers on the home, a cleaner peek |
 | [release-0.7.5.md](release-0.7.5.md) | A search handed to apps, the search on a swipe down, the Hub's piles |
+| [release-0.7.6.md](release-0.7.6.md) | A first page of the most used apps |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

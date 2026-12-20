@@ -60,6 +60,15 @@ public final class Prefs {
     public static boolean widgetsPage(Context c) {
         return get(c).getBoolean(WIDGETS_PAGE, WIDGETS_PAGE_DEFAULT);
     }
+    /**
+     * true (default): the first page of apps holds the ones opened most and the ones pinned
+     * there (apps.Frequent); false: the home is the pages of all the apps, as on BB10.
+     */
+    public static final String FREQUENT_PAGE = "frequent_page";
+
+    public static boolean frequentPage(Context c) {
+        return get(c).getBoolean(FREQUENT_PAGE, true);
+    }
     public static final String WALL_DIM = "wallpaper_dim";
     /** false (default): the home shows the status bar; true: it hides it, for the room it takes. */
     public static final String HIDE_STATUS_BAR = "hide_status_bar";

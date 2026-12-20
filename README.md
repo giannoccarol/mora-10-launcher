@@ -409,6 +409,13 @@ Enter presses on the best match: [0.7.11](docs/release/release-0.7.11.md). Check
 emulators, not on a phone; sent for review to the closed test on Google Play on 20 December
 2026, with the pictures of the listing taken again.
 
+Version 0.7.12 brings BB10's peek to every page of the home: a swipe up that is held shows the
+strip of unread counts at the left while the home steps back, and bending to the right draws the
+Hub in under the finger. It is also the first version to carry to Google Play the ready answers
+as bubbles and the full Hub that can be pushed away again, made after the bundle of 0.7.11 had
+gone: [0.7.12](docs/release/release-0.7.12.md). Checked on the emulators, not on a phone; on
+GitHub, not sent to Google Play.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see

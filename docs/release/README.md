@@ -25,6 +25,7 @@ the listing; Italian is the translation.
 | [release-0.7.9.md](release-0.7.9.md) | Gestures of your choice, a double tap that locks the screen, the Hub's keys over its list |
 | [release-0.7.10.md](release-0.7.10.md) | What 0.7.9 made, for Google Play, with touchpad keyboards and frames in three rows; new graphics |
 | [release-0.7.11.md](release-0.7.11.md) | One blue with white on it, corners in three sizes, round frames, a search in one card |
+| [release-0.7.12.md](release-0.7.12.md) | The peek on a swipe up that is held, from every page of the home |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

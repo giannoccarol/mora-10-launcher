@@ -4,8 +4,30 @@ Version code 71400, version name 0.7.14. Two things asked for while using 0.7.12
 
 ## Status
 
-Built on 20 December 2026 and on GitHub. **Not sent to Google Play**: 0.7.13 went for review the
-same evening.
+Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
+a release of the closed test (it takes the place of 71300, which had been approved and was
+available to the testers since 22:28). The bundle is that of commit 1b61f49. The only message of
+the Console was the usual one about the missing deobfuscation file. The store listing was not
+touched.
+
+The notes sent to Google Play (they speak of 0.7.13 too):
+
+```
+<en-US>
+New: the peek strip is see-through, only the accounts' icons and counts on the wallpaper. The berry stands beside the Hub's title.
+Hub: a swipe left always leaves it, as on BB10. Rows are dragged only if you turn that on (Settings, Hub).
+Swipe down starts anywhere on a page and need not be straight. Swipes give a light tick.
+The search opened by a swipe comes in more gently.
+The page of widgets shows as soon as you turn it on.
+</en-US>
+<it-IT>
+Novità: la fascia del peek è trasparente, solo icone e numeri degli account sullo sfondo. La mora sta accanto al titolo dell'Hub.
+Hub: a sinistra si esce sempre, come su BB10. Le righe si trascinano solo se lo accendi (Impostazioni, Hub).
+Lo scorrimento in giù parte da tutta la pagina, anche di traverso. I gesti danno un tocco aptico.
+La ricerca aperta con un gesto arriva più dolcemente.
+La pagina dei widget compare appena la accendi.
+</it-IT>
+```
 
 ## What changed from 0.7.13
 

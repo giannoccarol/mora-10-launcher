@@ -7,7 +7,8 @@ phone, and one that was looked into and cannot be changed.
 
 Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
 a release of the closed test (it takes the place of 71200, which had been approved and was
-available to the testers since 20:53). The bundle is that of commit 15b5b7f. The only message of
+available to the testers since 20:53), **and approved**: available to the testers from 22:28 of
+that day. The bundle is that of commit 15b5b7f. The only message of
 the Console was the usual one about the missing deobfuscation file. The store listing was not
 touched.
 

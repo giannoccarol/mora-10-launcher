@@ -346,7 +346,7 @@ on a phone and not over weeks of use; sent to the closed test on Google Play the
 Version 0.7.7 lists, under a contact found by the search, the ways to reach them, the chats in
 other apps among them, as a tester asked: [0.7.7](docs/release/release-0.7.7.md). Checked on the
 emulators with demo apps that keep lines in a contact as messaging apps do, not with a real one
-and not on a phone; not published yet.
+and not on a phone; sent to the closed test on Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

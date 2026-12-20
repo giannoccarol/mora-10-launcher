@@ -13,6 +13,9 @@ approved and available to the testers). The only message of the Console was the 
 the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
 `main` pins 0.7.5.
 
+Approved and available to the testers the same day (20 December, 14:45 in the Console); 0.7.7
+was sent in its place a little later.
+
 ## What changed from 0.7.5
 
 - **The page of the most used apps.** The page after Active Frames, the one the home opens on,

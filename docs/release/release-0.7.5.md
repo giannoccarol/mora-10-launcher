@@ -10,11 +10,12 @@ launcher does), and the search bar on a swipe down.
 Built and checked on the emulators on 19 December 2026; pushed to GitHub, uploaded to "Closed
 testing - Alpha" and sent for review on 20 December (it takes the place of 70400, which by then
 was approved and available to the testers). The only message of the Console was the usual one
-about the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**;
-bb2droid's `main` still pins 0.7.2.
+about the missing deobfuscation file. It was not in a ROM and not on a phone then, and
+bb2droid's `main` pinned 0.7.2.
 
 Approved and available to the testers the same day (20 December, 01:39 in the Console); 0.7.6
-was sent in its place later that day.
+was sent in its place later that day. Since 20 December it is also the launcher of the ROM
+bb2droid 0.3.3-testkeys (pinned at `6a7c7f7`), which ran on the Classic.
 
 ## What changed from 0.7.4
 

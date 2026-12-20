@@ -352,7 +352,7 @@ and not on a phone; sent to the closed test on Google Play the same day.
 
 Version 0.7.8 mends the pages of apps that stayed with three rows of icons on a tall phone after
 it had been held on its side: [0.7.8](docs/release/release-0.7.8.md). Checked on the emulators,
-not on the phone it was seen on; not published yet.
+not on the phone it was seen on; sent to the closed test on Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

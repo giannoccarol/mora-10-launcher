@@ -5,8 +5,11 @@ phone: the pages of apps held three rows of icons and nothing under them.
 
 ## Status
 
-Built and checked on the emulators on 20 December 2026. **Not pushed to GitHub, not sent to
-Google Play, not in a ROM and not installed on a phone yet**; bb2droid's `main` pins 0.7.5.
+Built and checked on the emulators on 20 December 2026, pushed to GitHub, uploaded to "Closed
+testing - Alpha" and sent for review the same day (it takes the place of 70700, which by then was
+approved and available to the testers). The only message of the Console was the usual one about
+the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
+`main` pins 0.7.5.
 
 ## What was wrong
 

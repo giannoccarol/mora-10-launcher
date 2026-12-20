@@ -12,6 +12,9 @@ approved and available to the testers). The only message of the Console was the 
 the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
 `main` pins 0.7.5.
 
+Approved and available to the testers the same day (20 December, 15:17 in the Console); 0.7.8
+was sent in its place later that day.
+
 ## What changed from 0.7.6
 
 - **A person found brings the ways to reach them.** Under the contact the search lists a call,

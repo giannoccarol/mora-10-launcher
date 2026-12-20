@@ -415,8 +415,8 @@ Version 0.7.11 puts the look in order: one accent, a deeper blue with white on i
 counts on the home; corners in three sizes; Active Frames with round corners, a strip in the
 panels' colours and the newest message on two lines; a search in one card with the key that
 Enter presses on the best match: [0.7.11](docs/release/release-0.7.11.md). Checked on the
-emulators, not on a phone; sent for review to the closed test on Google Play on 20 December
-2026, with the pictures of the listing taken again.
+emulators, not on a phone; approved and available to the testers of the closed test on Google
+Play on 20 December 2026, with the pictures of the listing taken again.
 
 Version 0.7.12 brings BB10's peek to every page of the home: a swipe up that is held shows the
 strip of unread counts at the left while the home steps back, and bending to the right draws the
@@ -425,7 +425,8 @@ as bubbles and the full Hub that can be pushed away again, made after the bundle
 gone. Widgets are arranged as on Android's own home (hold and drag, handles for the size, a place
 at the top that takes them off, and a way back), and the keyboard of the Titan phones is read as
 a trackpad, which 0.7.10 had not managed: [0.7.12](docs/release/release-0.7.12.md). Checked on
-the emulators, not on a phone; on GitHub, not sent to Google Play.
+the emulators, not on a phone; sent for review to the closed test on Google Play on 20 December
+2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -8,7 +8,8 @@ among them.
 
 Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
 a release of the closed test (it takes the place of 71000, which had been approved and was
-available to the testers since 18:52). The only message of the Console was the usual one about
+available to the testers since 18:52), **and approved**: available to the testers from 19:31 of
+that day. The only message of the Console was the usual one about
 the missing deobfuscation file; the accessibility declaration made for 0.7.10 stands.
 
 With it went the pictures of the store listing, taken again with this look: the feature graphic

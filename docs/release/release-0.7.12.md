@@ -7,8 +7,30 @@ keyboard of the Titan phones moves the focus as a trackpad does.
 
 ## Status
 
-Built on 20 December 2026 and on GitHub. **Not sent to Google Play**, and no notes for the store
-have been written for it.
+Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
+a release of the closed test (it takes the place of 71100, which had been approved and was
+available to the testers since 19:31). The bundle is that of commit 3d40fff. The only message of
+the Console was the usual one about the missing deobfuscation file. The store listing was not
+touched: its pictures are those sent with 0.7.11.
+
+The notes sent to Google Play:
+
+```
+<en-US>
+New: BB10's peek. Swipe up and keep the finger down to see what is unread, then bend right to draw the Hub in.
+Widgets are arranged as on Android: hold and drag, pull the handles to resize, drop on Remove at the top, with Undo.
+Titan keyboards: a slide on the keys moves the highlight, a tap opens it.
+Hub: ready answers are bubbles to send.
+New look since 0.7.10: one blue accent, softer corners, a search in one card.
+</en-US>
+<it-IT>
+Novità: il peek di BB10. Scorri in su e tieni il dito giù per vedere i non letti, poi piega a destra per tirare dentro l'Hub.
+I widget si sistemano come su Android: tieni premuto e trascina, tira le maniglie per la misura, lascia su Togli in alto, con Annulla.
+Tastiere Titan: scorrere sui tasti sposta l'evidenziazione, un tocco apre.
+Hub: le risposte pronte sono bolle da inviare.
+Aspetto nuovo dalla 0.7.10: un solo azzurro, angoli più morbidi, ricerca in una scheda.
+</it-IT>
+```
 
 It is also the first version to carry to Google Play, when it is sent, the two changes listed in
 [release-0.7.11.md](release-0.7.11.md) under "Made after the bundle went to Google Play": the

@@ -421,7 +421,9 @@ final class HubList extends ListView {
      * otherwise leave no place under the thumb to push the Hub away from.
      */
     boolean rowSwipeAt(float x, float y) {
-        if (picking || tidy || !Prefs.bool(getContext(), Prefs.HUB_ROW_SWIPE, true)) return false;
+        if (picking || tidy || !Prefs.bool(getContext(), Prefs.HUB_ROW_SWIPE, Prefs.HUB_ROW_SWIPE_DEFAULT)) {
+            return false;
+        }
         if (x > getWidth() - Ui.u(52)) return false;
         if (y > getHeight() - getPaddingBottom()) return false;
         return rowAt(x, y) != null;

@@ -35,8 +35,14 @@ public final class Prefs {
     public static final String HUB_KEEP_DAYS = "hub_keep_days";
     public static final String HUB_SILENT = "hub_show_silent";
     public static final String HUB_MARK_READ = "hub_mark_read_on_open";
-    /** true (default): a row dragged to the left shows its actions. */
+    /**
+     * true: a row dragged to the left shows its actions, and the Hub then goes away only from
+     * its edges. Off unless turned on, as on BB10: a drag to the left anywhere on the list sends
+     * the Hub away, one to the right opens the accounts, and a row is dealt with from its menu
+     * or while tidying. With both on the same gesture a full list left no clear place to leave by.
+     */
     public static final String HUB_ROW_SWIPE = "hub_row_swipe";
+    public static final boolean HUB_ROW_SWIPE_DEFAULT = false;
     /** What a row dragged all the way does: 0 (default) delete, 1 later, 2 flag, 3 nothing. */
     public static final String HUB_SWIPE_ACTION = "hub_swipe_action";
     /** What a pinch on the list narrows it to: 0 (default) unread, 1 flagged, 2 priority. */

@@ -551,7 +551,7 @@
     <string name="set_hub_start_all">Tutto</string>
     <string name="set_grp_hub_gestures">Gesti</string>
     <string name="set_hub_row_swipe">Trascina una riga per le azioni</string>
-    <string name="set_hub_row_swipe_sum">A sinistra: Più tardi, Contrassegna, Elimina. L\'Hub si chiude dal bordo destro o con Indietro</string>
+    <string name="set_hub_row_swipe_sum">Spento, trascinare a sinistra manda via l\'Hub da qualunque punto, come su BB10. Acceso, mostra Più tardi, Contrassegna ed Elimina della riga, e l\'Hub si chiude dai bordi o con Indietro</string>
     <string name="set_hub_full_swipe">Una riga trascinata fino in fondo</string>
     <string name="set_hub_full_delete">Viene eliminata</string>
     <string name="set_hub_full_later">Viene rimandata</string>

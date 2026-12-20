@@ -59,7 +59,8 @@ final class HubSettings {
         a.toggle(R.string.set_hub_stacks, R.string.set_hub_stacks_sum, Prefs.HUB_STACKS, true);
 
         a.header(R.string.set_grp_hub_gestures);
-        a.toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE, true);
+        a.toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE,
+                Prefs.HUB_ROW_SWIPE_DEFAULT);
         a.pickOne(R.string.set_hub_full_swipe, Prefs.HUB_SWIPE_ACTION, Glyph.FORWARD,
                 new int[] {R.string.set_hub_full_delete, R.string.set_hub_full_later, R.string.set_hub_full_flag,
                         R.string.set_hub_full_none});

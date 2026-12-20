@@ -551,7 +551,7 @@
     <string name="set_hub_start_all">Everything</string>
     <string name="set_grp_hub_gestures">Gestures</string>
     <string name="set_hub_row_swipe">Drag a row for its actions</string>
-    <string name="set_hub_row_swipe_sum">To the left: Later, Flag, Delete. The Hub then goes away from the right edge, or with Back</string>
+    <string name="set_hub_row_swipe_sum">Off, a drag to the left sends the Hub away from anywhere, as on BB10. On, it shows a row\'s Later, Flag and Delete, and the Hub goes away from its edges or with Back</string>
     <string name="set_hub_full_swipe">A row dragged all the way</string>
     <string name="set_hub_full_delete">Is deleted</string>
     <string name="set_hub_full_later">Is put off</string>

@@ -1,7 +1,7 @@
 # Release 0.7.13: a swipe down that always starts, swipes that are felt, the page of widgets at once
 
-Version code 71300, version name 0.7.13. Four things found by using 0.7.11 and 0.7.12 on a
-phone.
+Version code 71300, version name 0.7.13. Five things found by using 0.7.11 and 0.7.12 on a
+phone, and one that was looked into and cannot be changed.
 
 ## Status
 
@@ -33,12 +33,33 @@ same evening.
   marks gather, the field grows, the bar widens), and the page marks follow the system's
   animator scale as the rest of the launcher does. A search started by typing is as quick as
   before, since the letters wait for it.
+- **In the Hub a drag to the left always leaves, as on BB10.** Since 0.4.0 a row dragged to the
+  left showed its actions, and the Hub went away only from the header, the right edge and the
+  strip of its keys: with a full list nobody could tell where the drag deleted and where it
+  left. Dragging a row is now off unless turned on (Settings, Hub, Gestures). A drag to the left
+  anywhere on the list sends the Hub away, one to the right opens the accounts, and a row is
+  dealt with from its menu (a hold) or with Tidy up, which puts a key on every row. Who had
+  never touched the setting gets the new way; who turned it on keeps it.
 - **The page of widgets is there as soon as it is turned on.** It used to be in the home only
   while it held a widget: turned on in the settings, nothing came, and the first widget had to
   be added from the home's menu before the page showed. Now the page comes with the setting,
   empty, with a picture, a line and the key that adds the first widget; the widget is put there
   at once. Taking the last widget off leaves the empty page, not a page that goes away. Turned
   off, the page goes and keeps its widgets, as before.
+
+## Looked into, not changed: the moment before the home answers
+
+Coming back to the home with the gesture or with the Home key, a touch is not taken at once.
+On the tall Android 16 emulator the launcher is started again 15 ms after the key and has the
+window focus after 130 ms, yet a touch 210 ms after the key never reaches it: it still goes to
+the window of the app that is closing, for as long as Android's own closing animation runs
+(about 0.3 s there). With the system's transition animation scale at 0 the same touch is taken.
+Android's own launcher takes it at 210 ms, because the system lets the built-in launcher run
+that animation itself. A launcher installed as an app cannot: asking for no animation
+(`overridePendingTransition`, `overrideActivityTransition`) changes nothing for a task brought
+to the front. Built into a ROM the launcher runs the animation itself (`RemoteAnim`). On a phone
+the wait is as long as that phone's closing animation; halving "Transition animation scale" in
+the developer options halves it.
 
 ## What was tried
 
@@ -60,6 +81,8 @@ On emulators, with touches sent from the shell.
 - The search opened by a swipe with the system's animator scale at 5: half a second after the
   swipe the search is still coming in over the home (at 1 it is whole by then). How long it
   takes at 1 was not measured: on the emulator a recording mixes it with the keyboard coming up.
+- The Hub with the setting as it comes: a slow drag to the left that starts on a row sends the
+  Hub away, a drag to the right opens the accounts, a hold on a row brings Flag, Later, Delete.
 - A 720x720 screen with Android 11 at 240 dpi: the empty page with its picture, words and key
   above the dock; the swipe down from the bottom row.
 - Debug, preview and release builds, the Android 11 compile check, `search-check`.

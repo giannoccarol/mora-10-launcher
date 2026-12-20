@@ -143,9 +143,12 @@ closes them, and closing one only empties its frame, which is still there to ope
   messages, calls, and one account for each messaging, mail or social app that has written to the
   Hub (one for each mailbox, when a mail app says which). Each app has rules of its own: how its
   entries show, muted, priority, its place in the list.
-- **Sorting through it.** A row dragged to the left shows Later, Flag, Delete and the app's own
-  first action; dragged all the way it is deleted (or what the settings say), and a delete can be
-  undone. Rows can be picked and dealt with together. A pinch narrows the list to the unread, as
+- **Sorting through it.** Hold a row for its menu (Flag, Later, Delete, and the app's own first
+  action), or touch Tidy up at the top right for a key on every row that removes it; a delete can
+  be undone. Rows can be picked and dealt with together. As on BB10 a drag to the left sends the
+  Hub away from anywhere on the list and one to the right opens the accounts. A row can instead
+  be dragged to the left for its actions (Settings, Hub, Gestures; off at first): the Hub then
+  goes away only from its edges, which is why it is not the way it comes. A pinch narrows the list to the unread, as
   on BB10. Flagged entries are kept; an entry put off comes back unread at its time. Three or more
   plain notifications of an app on one day share a row.
 - **Reply without leaving.** Opening an entry shows the conversation so far, with pictures, links
@@ -433,8 +436,9 @@ the emulators, not on a phone; sent for review to the closed test on Google Play
 Version 0.7.13 makes the swipe down start from anywhere on a page and at a slant (it was taken
 only from the upper half of the screen and nearly straight, and never on a list that scrolls),
 gives the swipes a tick that is felt, lets the search opened by a swipe come in over half a
-second and follow the system's animation scale, and shows the page of widgets as soon as it is
-turned on, empty, with the key that fills it: [0.7.13](docs/release/release-0.7.13.md). Checked on the
+second and follow the system's animation scale, makes a drag to the left in the Hub always leave
+it (rows are no longer dragged unless that is turned on), and shows the page of widgets as soon
+as it is turned on, empty, with the key that fills it: [0.7.13](docs/release/release-0.7.13.md). Checked on the
 emulators, not on a phone; on GitHub, not sent to Google Play.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
@@ -484,6 +488,10 @@ Not done or not verified yet:
 - **A work profile** was tried with one made on the emulator, not with one a company manages.
   The shortcuts and the widgets of work apps are not listed. Android's private space and cloned
   apps were not tried: if the system lists them as a profile they show like work apps.
+- **The moment before the home answers.** Installed as an app, the launcher gets no touch
+  while Android's own animation closes the app you leave (about a third of a second): the touch
+  still goes to that app. Android lets only its built-in launcher run that animation; built into
+  a ROM this one runs it too. "Transition animation scale" in the developer options shortens it.
 - **Widgets were tried on the emulators only**: the launcher's own, and a few of other apps
   (Gallery, the Google search bar, the Clock's digital one; arranging them, with the Settings
   battery one and the Calendar's month). A widget with a list that scrolls inside the page that

@@ -7,9 +7,9 @@ lock the screen.
 
 ## Status
 
-Built and checked on the emulators on 20 December 2026 and pushed to GitHub. **Not uploaded to
-Google Play**: more is to come before the next upload, and this version brings an accessibility
-service, which the Play Console wants declared (see "For Google Play"). Not in a ROM and not
+Built and checked on the emulators on 20 December 2026 and pushed to GitHub. **Never released on
+Google Play as 0.7.9**: its bundle (70900) was uploaded as a draft and then replaced by
+[0.7.10](release-0.7.10.md), which carries all of this and two more things. Not in a ROM and not
 installed on a phone yet; bb2droid's `main` pins 0.7.5.
 
 ## What changed from 0.7.8

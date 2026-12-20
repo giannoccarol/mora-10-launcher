@@ -23,6 +23,7 @@ the listing; Italian is the translation.
 | [release-0.7.7.md](release-0.7.7.md) | The ways to reach a person, in the search |
 | [release-0.7.8.md](release-0.7.8.md) | Pages that stay whole when the screen changes |
 | [release-0.7.9.md](release-0.7.9.md) | Gestures of your choice, a double tap that locks the screen, the Hub's keys over its list |
+| [release-0.7.10.md](release-0.7.10.md) | What 0.7.9 made, for Google Play, with touchpad keyboards and frames in three rows; new graphics |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

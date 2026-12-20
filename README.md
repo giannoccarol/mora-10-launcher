@@ -376,7 +376,13 @@ Version 0.7.9 gives a swipe up, a swipe down and a double tap on the home an act
 choice, locking the screen among them, stops the wallpaper flashing lighter when the system's
 home gesture is made on the home, and lays the Hub's keys over its list with writing in a disc:
 [0.7.9](docs/release/release-0.7.9.md). Checked on the emulators, not on a phone; on GitHub,
-not sent to Google Play yet.
+never sent to Google Play as such.
+
+Version 0.7.10 is 0.7.9 for Google Play, with two things asked by a tester on a Titan: its
+keyboard used as a touchpad opens apps and turns pages, and Active Frames can have three rows on
+a screen. It comes with a new icon and new pictures for the store:
+[0.7.10](docs/release/release-0.7.10.md). In the Play Console as drafts, waiting for the
+developer's declarations; not sent for review yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

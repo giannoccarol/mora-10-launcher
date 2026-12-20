@@ -1,1 +1,2 @@
-<resources><string name="label">Chat</string></resources>
+<resources><string name="label">Chat</string>
+    <string name="clicker">Clicks and scrolls the screen when asked over adb, for trying the launcher.</string></resources>

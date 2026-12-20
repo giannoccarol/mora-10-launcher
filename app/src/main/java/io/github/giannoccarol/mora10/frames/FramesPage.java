@@ -42,6 +42,8 @@ public final class FramesPage extends FrameLayout {
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setFillViewport(true);
         scroll.setFocusable(false);
+        // Still seen by accessibility services, which scroll the frames as a finger does.
+        scroll.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         grid = new Grid(context);
         scroll.addView(grid, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -64,8 +66,8 @@ public final class FramesPage extends FrameLayout {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        // Tile height follows the page height (two rows per page): lay the grid out again when the
-        // page is resized, for instance while a soft keyboard comes and goes.
+        // Tile height follows the page height (two or three rows per page): lay the grid out
+        // again when the page is resized, for instance while a soft keyboard comes and goes.
         viewport = h;
         post(grid::requestLayout);
     }
@@ -203,6 +205,8 @@ public final class FramesPage extends FrameLayout {
      * scrolling, as on its phones. Three in a row: everything stays on one page of two rows, as on
      * its wide square one; a seventh and an eighth frame are made room for by halving the height
      * of the last places, so that eight frames are four whole ones and four half ones.
+     * With three rows chosen (Prefs.FRAME_ROWS) the page holds a third row of smaller frames: six
+     * with two in a row, nine with three, and with three in a row the halving starts after nine.
      */
     private final class Grid extends ViewGroup {
         Grid(Context context) {
@@ -212,6 +216,10 @@ public final class FramesPage extends FrameLayout {
 
         private int cols() {
             return Prefs.frameCols(getContext());
+        }
+
+        private int rows() {
+            return Prefs.frameRows(getContext());
         }
 
         private int gap() {
@@ -238,9 +246,10 @@ public final class FramesPage extends FrameLayout {
 
         private int tileH() {
             int page = viewport > 0 ? viewport : Ui.u(580);
-            // Two rows fill the page. With two in a row the tiles stay close to the shape of the
-            // square device's; with three they are upright, as on the wide one.
-            int h = Math.max(Ui.u(120), (page - 2 * top() - gap()) / 2);
+            // Two rows fill the page, or three when chosen. With two in a row the tiles stay close
+            // to the shape of the square device's; with three they are upright, as on the wide one.
+            int r = rows();
+            int h = Math.max(Ui.u(r == 3 ? 96 : 120), (page - 2 * top() - (r - 1) * gap()) / r);
             int max = Math.round(tileW(getWidthOrScreen()) * (cols() == 3 ? 1.35f : 0.83f));
             return Math.min(h, max);
         }
@@ -258,7 +267,7 @@ public final class FramesPage extends FrameLayout {
             int place = index;
             int half = 0;
             if (n == 3) {
-                int places = n * 2;
+                int places = n * rows();
                 // So many of the last places hold two frames, one above the other.
                 int split = Math.max(0, Math.min(count, places * 2) - places);
                 int whole = places - split;
@@ -288,7 +297,7 @@ public final class FramesPage extends FrameLayout {
             int w = MeasureSpec.getSize(widthMeasureSpec);
             int n = cols();
             int count = getChildCount();
-            int rows = n == 3 ? Math.min(2, (count + n - 1) / n) : (count + 1) / 2;
+            int rows = n == 3 ? Math.min(rows(), (count + n - 1) / n) : (count + 1) / 2;
             int th = tileH();
             Rect rc = new Rect();
             for (int i = 0; i < count; i++) {

@@ -176,6 +176,18 @@ margins) is worked out from the size of the view, never from a device name.
   (`HubPanel.onRequestFocusInDescendants`). To see where the focus is on an emulator:
   `dumpsys activity top`, the view whose second group of flags has an `F`.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
+- What opens on a tap must also open on a click that does not come from the glass: TalkBack, and
+  the keyboards that work as a touchpad (the "scroll assistant" and "slide and click" of the
+  Titan phones) click and scroll through accessibility. So a view drawn by hand that handles its
+  own touches is still `setClickable(true)` and does its work in `performClick()` (`IconView`,
+  `FrameView`), and the `Pager` turns its pages on the accessibility scroll actions. The Chat
+  demo app has an accessibility service that clicks and scrolls that way, to try it on an
+  emulator:
+  `settings put secure enabled_accessibility_services demo.msg.chat/demo.msg.Clicker`, then
+  `settings put secure accessibility_enabled 1`, then
+  `am broadcast -p demo.msg.chat -a demo.msg.CLICK -e text Clock` (or `-e scroll forward`),
+  and `logcat -s demo.msg` says whether the launcher took it. Switch it off again with
+  `settings delete secure enabled_accessibility_services`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.
 

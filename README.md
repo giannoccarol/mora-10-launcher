@@ -111,7 +111,8 @@ Open apps as large tiles, newest first, up to eight, each with its icon and name
 under it. Two in a row, four fill a page and the others are reached by scrolling; three in a row
 (a setting, and what a wide screen gets by itself), all of them stay on one page, the seventh and
 the eighth by halving the last places: eight frames are four whole ones and four half ones, as on
-BB10's wide square phone. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+BB10's wide square phone. Two rows fill a screen, as on BB10; a setting makes it three rows of
+smaller frames, six on a screen with two in a row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off).
 
@@ -282,7 +283,11 @@ picked up or set down, a step, a switch, the point where letting go sends a pane
 
 ## Keyboard and trackpad
 
-Everything can be reached with the D-pad focus; Enter (the trackpad click) opens.
+Everything can be reached with the D-pad focus; Enter (the trackpad click) opens. The icons and
+the pages also answer Android's accessibility actions, as TalkBack uses them: that is the way the
+keyboards that work as a touchpad are expected to click and scroll (the scroll assistant of the
+Unihertz Titan phones with "slide and click"). Tried with an accessibility service on an
+emulator, not yet on a Titan.
 
 | Where | Keys |
 |---|---|

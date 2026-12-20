@@ -20,5 +20,14 @@
                 <data android:mimeType="vnd.android.cursor.item/vnd.demo.msg.chat.voip.call" />
             </intent-filter>
         </activity>
+        <!-- Clicks and scrolls as the touchpad keyboards of some phones do, for trying the launcher
+             without one (see demo.msg.Clicker). Off until switched on with settings put secure. -->
+        <service android:name=".Clicker" android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/clicker" />
+        </service>
     </application>
 </manifest>

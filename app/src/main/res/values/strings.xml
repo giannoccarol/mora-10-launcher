@@ -489,6 +489,11 @@
     <string name="set_frames_cols_auto_sum">Three on a wide screen, two otherwise</string>
     <string name="set_frames_cols_2_sum">Four to a page, the others by scrolling</string>
     <string name="set_frames_cols_3_sum">All on one page, the oldest half as tall</string>
+    <string name="set_frames_cols_2_rows3_sum">Six to a page, the others by scrolling</string>
+    <string name="set_frames_cols_3_rows3_sum">All on one page</string>
+    <string name="set_frames_rows">Rows on a screen</string>
+    <string name="set_frames_rows_2_sum">Two, as on BB10</string>
+    <string name="set_frames_rows_3_sum">Three: smaller frames, more of them without scrolling</string>
     <string name="set_launch_frames">Open apps through Active Frames</string>
     <string name="set_launch_frames_sum">The app takes a frame, then grows to fill the screen</string>
     <string name="set_frames_mode">Mode</string>

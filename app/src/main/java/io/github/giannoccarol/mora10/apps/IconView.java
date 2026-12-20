@@ -97,6 +97,10 @@ public final class IconView extends View {
         labels = Prefs.bool(context, Prefs.ICON_LABELS, true);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setFocusable(true);
+        // Clickable, so that what clicks for the user finds it as it finds a button: TalkBack, and
+        // the keyboards that work as a touchpad and click what they point at (the "slide and
+        // click" of the Titan phones). A click opens the icon as a tap does (performClick).
+        setClickable(true);
         // It shows the focus itself: none of Android's own grey rectangle over it.
         setDefaultFocusHighlightEnabled(false);
         text.setTypeface(Ui.regular);
@@ -231,8 +235,8 @@ public final class IconView extends View {
         // At least a quarter of the cell stays empty between two icons that carry a name.
         int roomW = Math.round(w * (labels ? 0.75f : 0.86f));
         int size = Math.min(wanted, roomW);
-        int twoLines = h - Ui.u(12) - (labels ? Ui.u(8) + 2 * Ui.u(26) : 0);
-        int oneLine = h - Ui.u(12) - (labels ? Ui.u(8) + Ui.u(26) : 0);
+        int twoLines = h - Ui.u(12) - (labels ? labelGap() + 2 * Ui.u(26) : 0);
+        int oneLine = h - Ui.u(12) - (labels ? labelGap() + Ui.u(26) : 0);
         // An enlarged icon may take the room of the name's second line; the name is then cut to one.
         singleLine = labels && percent > 100 && size > twoLines;
         return Math.max(Ui.u(36), Math.min(size, singleLine ? oneLine : twoLines));
@@ -249,8 +253,13 @@ public final class IconView extends View {
     private int iconTop() {
         // Room is kept for two lines of name, so icons line up whatever the names are.
         int art = artSize();
-        int content = art + (labels ? Ui.u(8) + (singleLine ? 1 : 2) * Ui.u(26) : 0);
+        int content = art + (labels ? labelGap() + (singleLine ? 1 : 2) * Ui.u(26) : 0);
         return Math.max(Ui.u(6), (getHeight() - content) / 2);
+    }
+
+    /** The space between the artwork and the top of its name. */
+    private static int labelGap() {
+        return Ui.u(12);
     }
 
     /** Splits the name over two lines at a space or a slash; what does not fit is cut with an ellipsis. */
@@ -359,7 +368,7 @@ public final class IconView extends View {
             shownWidth = w;
         }
         if (labels) {
-            float base = top + s + Ui.uf(8) + Ui.uf(20);
+            float base = top + s + labelGap() + Ui.uf(20);
             c.drawText(line1, w / 2f, base, text);
             if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
         }

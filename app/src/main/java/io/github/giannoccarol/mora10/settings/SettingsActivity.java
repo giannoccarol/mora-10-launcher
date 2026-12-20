@@ -986,15 +986,17 @@ public final class SettingsActivity extends Activity {
         header(0);
         toggle(R.string.set_launch_frames, R.string.set_launch_frames_sum, Prefs.LAUNCH_VIA_FRAMES, true);
         final int chosen = Prefs.get(c).getInt(Prefs.FRAME_COLS, 0);
-        row(getString(R.string.set_frames_cols), getString(Prefs.frameCols(c) == 3 ? R.string.set_frames_cols_3_sum
-                : R.string.set_frames_cols_2_sum),
+        // What two or three in a row give depends on the rows on a screen.
+        final boolean threeRows = Prefs.frameRows(c) == 3;
+        final int twoSum = threeRows ? R.string.set_frames_cols_2_rows3_sum : R.string.set_frames_cols_2_sum;
+        final int threeSum = threeRows ? R.string.set_frames_cols_3_rows3_sum : R.string.set_frames_cols_3_sum;
+        row(getString(R.string.set_frames_cols), getString(Prefs.frameCols(c) == 3 ? threeSum : twoSum),
                 chosen == 2 || chosen == 3 ? String.valueOf(chosen) : getString(R.string.set_auto, Prefs.frameCols(c)),
                 () -> {
                     Sheet s = new Sheet(c, getString(R.string.set_frames_cols));
                     final int[] values = {0, 2, 3};
                     final String[] names = {getString(R.string.set_auto_short), "2", "3"};
-                    final int[] sums = {R.string.set_frames_cols_auto_sum, R.string.set_frames_cols_2_sum,
-                            R.string.set_frames_cols_3_sum};
+                    final int[] sums = {R.string.set_frames_cols_auto_sum, twoSum, threeSum};
                     for (int i = 0; i < values.length; i++) {
                         final int v = values[i];
                         s.choice(Glyph.FRAMES, null, names[i], getString(sums[i]), v == (chosen == 2 || chosen == 3
@@ -1002,6 +1004,21 @@ public final class SettingsActivity extends Activity {
                                     Prefs.put(c, Prefs.FRAME_COLS, v);
                                     build();
                                 });
+                    }
+                    s.show();
+                });
+        final int rows = Prefs.frameRows(c);
+        row(getString(R.string.set_frames_rows), getString(rows == 3 ? R.string.set_frames_rows_3_sum
+                : R.string.set_frames_rows_2_sum), String.valueOf(rows), () -> {
+                    Sheet s = new Sheet(c, getString(R.string.set_frames_rows));
+                    final int[] values = {2, 3};
+                    final int[] sums = {R.string.set_frames_rows_2_sum, R.string.set_frames_rows_3_sum};
+                    for (int i = 0; i < values.length; i++) {
+                        final int v = values[i];
+                        s.choice(Glyph.FRAMES, null, String.valueOf(v), getString(sums[i]), v == rows, () -> {
+                            Prefs.put(c, Prefs.FRAME_ROWS, v);
+                            build();
+                        });
                     }
                     s.show();
                 });

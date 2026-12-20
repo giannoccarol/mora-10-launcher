@@ -6,11 +6,15 @@ package io.github.giannoccarol.mora10;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.animation.Interpolator;
 import android.widget.Scroller;
 
@@ -49,6 +53,9 @@ public final class Pager extends ViewGroup {
         slop = vc.getScaledPagingTouchSlop();
         minFling = vc.getScaledMinimumFlingVelocity() * 4;
         setFocusable(false);
+        // Not focusable, so Android would leave it out of what accessibility services see, and
+        // with it the pages they can turn.
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     public void setListener(Listener l) {
@@ -86,6 +93,58 @@ public final class Pager extends ViewGroup {
             postInvalidateOnAnimation();
         }
         if (changed && listener != null) listener.onPageSelected(page);
+    }
+
+    // Pages turned by what scrolls for the user, as a finger turns them: TalkBack, and keyboards
+    // that work as a touchpad (the "scroll assistant" of the Titan phones). It is told it is a
+    // horizontal list of pages, which ones there are and which one is on screen.
+
+    @Override
+    public CharSequence getAccessibilityClassName() {
+        return android.widget.HorizontalScrollView.class.getName();
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        int n = getChildCount();
+        info.setScrollable(n > 1);
+        if (current > 0) {
+            info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD);
+            info.addAction(AccessibilityAction.ACTION_SCROLL_LEFT);
+        }
+        if (current < n - 1) {
+            info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD);
+            info.addAction(AccessibilityAction.ACTION_SCROLL_RIGHT);
+        }
+    }
+
+    @Override
+    public void onInitializeAccessibilityEvent(AccessibilityEvent event) {
+        super.onInitializeAccessibilityEvent(event);
+        event.setScrollable(getChildCount() > 1);
+        event.setItemCount(getChildCount());
+        event.setFromIndex(current);
+        event.setToIndex(current);
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, Bundle arguments) {
+        int step = 0;
+        if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                || action == AccessibilityAction.ACTION_SCROLL_RIGHT.getId()) {
+            step = 1;
+        } else if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                || action == AccessibilityAction.ACTION_SCROLL_LEFT.getId()) {
+            step = -1;
+        }
+        if (step != 0) {
+            int target = current + step;
+            if (target < 0 || target >= getChildCount() || !settled()) return false;
+            setCurrent(target, true);
+            return true;
+        }
+        return super.performAccessibilityAction(action, arguments);
     }
 
     // Only the page on screen takes part in focus: the trackpad never lands on a page that is

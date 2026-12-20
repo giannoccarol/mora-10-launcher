@@ -19,6 +19,13 @@ public final class Prefs {
     /** Frames in a row: 2, 3, or 0 (default) for three on a wide screen and two otherwise. */
     public static final String FRAME_COLS = "frame_cols";
 
+    /** Rows of frames on one screen: 2 (default), as on BB10, or 3, smaller frames and more of them. */
+    public static final String FRAME_ROWS = "frame_rows";
+
+    public static int frameRows(Context c) {
+        return get(c).getInt(FRAME_ROWS, 2) == 3 ? 3 : 2;
+    }
+
     /** Frames in a row, as chosen or as the screen allows. */
     public static int frameCols(Context c) {
         int chosen = get(c).getInt(FRAME_COLS, 0);

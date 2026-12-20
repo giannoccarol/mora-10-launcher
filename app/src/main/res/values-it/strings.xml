@@ -489,6 +489,11 @@
     <string name="set_frames_cols_auto_sum">Tre su uno schermo largo, altrimenti due</string>
     <string name="set_frames_cols_2_sum">Quattro per pagina, gli altri scorrendo</string>
     <string name="set_frames_cols_3_sum">Tutti in una pagina, i più vecchi a mezza altezza</string>
+    <string name="set_frames_cols_2_rows3_sum">Sei per pagina, gli altri scorrendo</string>
+    <string name="set_frames_cols_3_rows3_sum">Tutti in una pagina</string>
+    <string name="set_frames_rows">Righe per schermata</string>
+    <string name="set_frames_rows_2_sum">Due, come su BB10</string>
+    <string name="set_frames_rows_3_sum">Tre: riquadri più piccoli, di più senza scorrere</string>
     <string name="set_launch_frames">Apri le app passando dagli Active Frames</string>
     <string name="set_launch_frames_sum">L\'app prende un riquadro, poi si ingrandisce a tutto schermo</string>
     <string name="set_frames_mode">Modalità</string>

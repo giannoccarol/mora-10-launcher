@@ -416,11 +416,14 @@ final class HubList extends ListView {
 
     /**
      * Whether a drag to the left that starts here belongs to a row. The strip along the right
-     * edge is left to the gesture that sends the Hub away.
+     * edge is left to the gesture that sends the Hub away, and so is the foot of the list, where
+     * the Hub's keys lie over it: the rows pass under the keys there, and a full list would
+     * otherwise leave no place under the thumb to push the Hub away from.
      */
     boolean rowSwipeAt(float x, float y) {
         if (picking || tidy || !Prefs.bool(getContext(), Prefs.HUB_ROW_SWIPE, true)) return false;
         if (x > getWidth() - Ui.u(52)) return false;
+        if (y > getHeight() - getPaddingBottom()) return false;
         return rowAt(x, y) != null;
     }
 

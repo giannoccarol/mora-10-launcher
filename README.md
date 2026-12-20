@@ -149,7 +149,9 @@ closes them, and closing one only empties its frame, which is still there to ope
 - **Reply without leaving.** Opening an entry shows the conversation so far, with pictures, links
   that can be touched and a key that copies a code when a message carries one; the notification's
   own actions; and a field to answer, with the answers the app and Android suggest and your own
-  quick replies above it. What is typed and not sent is kept as a draft. The app itself sends the
+  quick replies above it, drawn as bubbles of yours not sent yet: a touch sends one as it is, a
+  held one puts it in the field to be added to. Marking the entry as read, where the app offers
+  it, is a key in the header. What is typed and not sent is kept as a draft. The app itself sends the
   reply, through the reply action it attaches to its notifications.
 - **People.** With contacts allowed, entries carry the contact's picture and favourites count as
   priority senders. The name at the top of an entry opens the person's card: call, text, mail,
@@ -175,7 +177,8 @@ closes them, and closing one only empties its frame, which is still there to ope
   quickly; it is off the rest of the time.
 - **Nothing gets stuck.** The account list, an open conversation, the agenda and the side menus
   are pushed away with a swipe, as well as with Back. With actions on rows, the Hub itself goes
-  away from the right edge or with Back; the gesture on rows can be turned off.
+  away from the right edge, from the foot of the list where its keys lie, or with Back; the
+  gesture on rows can be turned off.
 
 ### Search
 

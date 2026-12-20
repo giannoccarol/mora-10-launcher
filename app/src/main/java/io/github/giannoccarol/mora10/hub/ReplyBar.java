@@ -5,15 +5,22 @@
 package io.github.giannoccarol.mora10.hub;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.TextPaint;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -21,6 +28,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
+import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -28,9 +36,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Answering an entry: a row of ready words (a code to copy, the answers the app and Android
- * suggest, the user's own quick replies), a long soft field and a round key to send. What is
- * typed and not sent is kept as a draft and found again the next time.
+ * Answering an entry: ready words (the answers the app and Android suggest, the user's own quick
+ * replies), a long soft field and a round key to send. The ready words are drawn as bubbles of
+ * one's own that have not been sent yet, at the right where one's messages go, each with the mark
+ * of sending: a touch sends them as they are, a held one puts them in the field to be added to. A
+ * code found in the last message has a key before them, to copy it. What is typed and not sent
+ * is kept as a draft and found again the next time.
  */
 final class ReplyBar extends LinearLayout {
     interface Host {
@@ -44,9 +55,10 @@ final class ReplyBar extends LinearLayout {
     private final Look look;
     private final HubStore store;
     private final Host host;
-    private final HorizontalScrollView chipScroll;
-    private final LinearLayout chips;
+    private final Flow words;
     private final LinearLayout row;
+    /** When ready words were last sent, so that a second touch on the same place does not send them twice. */
+    private long sentAt;
     private final EditText input;
     private final Runnable saveDraft = this::keepDraft;
     private HubItem item;
@@ -59,14 +71,9 @@ final class ReplyBar extends LinearLayout {
         this.host = host;
         setOrientation(VERTICAL);
 
-        chips = new LinearLayout(c);
-        chips.setOrientation(HORIZONTAL);
-        Ui.pad(chips, 14, 4, 14, 4);
-        chipScroll = new HorizontalScrollView(c);
-        chipScroll.setHorizontalScrollBarEnabled(false);
-        chipScroll.setOverScrollMode(OVER_SCROLL_NEVER);
-        chipScroll.addView(chips);
-        addView(chipScroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        words = new Flow(c);
+        Ui.pad(words, 14, 4, 14, 4);
+        addView(words, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         row = new LinearLayout(c);
         row.setOrientation(HORIZONTAL);
@@ -139,8 +146,8 @@ final class ReplyBar extends LinearLayout {
     }
 
     boolean focusFirstChip() {
-        if (chips.getChildCount() == 0) return false;
-        chips.getChildAt(0).requestFocus();
+        if (words.getChildCount() == 0) return false;
+        words.getChildAt(0).requestFocus();
         return true;
     }
 
@@ -163,7 +170,7 @@ final class ReplyBar extends LinearLayout {
             binding = false;
         }
         buildChips(canReply, newest);
-        setVisibility(canReply || chips.getChildCount() > 0 ? VISIBLE : GONE);
+        setVisibility(canReply || words.getChildCount() > 0 ? VISIBLE : GONE);
     }
 
     /** Writes down what is in the field, for when the conversation is left with words unsent. */
@@ -173,12 +180,17 @@ final class ReplyBar extends LinearLayout {
     }
 
     private void buildChips(boolean canReply, String newest) {
-        boolean focused = chips.hasFocus();
-        chips.removeAllViews();
+        boolean focused = words.hasFocus();
+        words.removeAllViews();
         final Context c = getContext();
         final String code = Codes.find(newest);
         if (code != null) {
-            chip(c.getString(R.string.hub_copy_code, code), true, () -> copy(c, code, true));
+            // Not words to send: a key, as the other keys are.
+            String label = c.getString(R.string.hub_copy_code, code);
+            KeyButton b = new KeyButton(c, look, null).label(label).primary();
+            b.setContentDescription(label);
+            b.setOnClickListener(v -> copy(c, code, true));
+            words.addView(b, new ViewGroup.LayoutParams(Math.round(Ui.uf(23) * 0.56f * label.length()) + Ui.u(52), Ui.u(54)));
         }
         if (canReply && item != null) {
             ArrayList<String> said = new ArrayList<>();
@@ -192,33 +204,44 @@ final class ReplyBar extends LinearLayout {
                 if (!said.contains(q)) said.add(q);
             }
             for (final String s : said) {
-                chip(s, false, () -> {
-                    // The words go in the field, to be sent as they are or added to.
+                Ghost g = new Ghost(c, s);
+                g.setOnClickListener(v -> sendWords(s));
+                g.setOnLongClickListener(v -> {
+                    // Held, the words go in the field instead, to be added to before they are sent.
+                    Haptics.hold(v);
                     input.setText(s);
                     input.setSelection(s.length());
                     input.requestFocus();
+                    return true;
                 });
+                words.addView(g, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.u(54)));
             }
         }
-        chipScroll.setVisibility(chips.getChildCount() > 0 ? VISIBLE : GONE);
-        if (focused && chips.getChildCount() > 0) chips.getChildAt(0).requestFocus();
-    }
-
-    private void chip(String label, boolean main, Runnable run) {
-        Context c = getContext();
-        String shown = label.length() > 34 ? label.substring(0, 33) + "…" : label;
-        KeyButton b = new KeyButton(c, look, null).label(shown);
-        if (main) b.primary();
-        b.setContentDescription(label);
-        b.setOnClickListener(v -> run.run());
-        int width = Math.round(Ui.uf(23) * 0.56f * shown.length()) + Ui.u(52);
-        LayoutParams lp = new LayoutParams(width, Ui.u(54));
-        lp.setMargins(0, 0, Ui.u(8), 0);
-        chips.addView(b, lp);
+        words.setVisibility(words.getChildCount() > 0 ? VISIBLE : GONE);
+        if (focused && words.getChildCount() > 0) words.getChildAt(0).requestFocus();
     }
 
     static void copy(Context c, String text, boolean secret) {
         io.github.giannoccarol.mora10.Clip.copy(c, text, secret);
+    }
+
+    /** Sends ready words as they are; what is being written in the field stays there. */
+    private void sendWords(String text) {
+        if (item == null) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - sentAt < 900) return;
+        if (store.replyNeedsPermission(item)) {
+            host.askToSend();
+            return;
+        }
+        if (store.reply(item, text)) {
+            sentAt = now;
+            Haptics.done(words);
+            host.sent();
+        } else {
+            Haptics.refuse(words);
+            Toast.makeText(getContext(), R.string.hub_reply_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void send() {
@@ -239,6 +262,174 @@ final class ReplyBar extends LinearLayout {
         } else {
             Haptics.refuse(input);
             Toast.makeText(getContext(), R.string.hub_reply_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Ready words as a bubble of one's own not sent yet: an outline in the accent with the small
+     * corner where a sent bubble has it, and the mark of sending at its end. Under the finger or
+     * the trackpad it fills, as a key does.
+     */
+    private final class Ghost extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Path shape = new Path();
+        private final Path scratch = new Path();
+        private final RectF rect = new RectF();
+        private final Motion.Level press = Motion.Level.press(this);
+        private final Motion.Level glow = Motion.Level.glow(this);
+        private final String shown;
+
+        Ghost(Context c, String text) {
+            super(c);
+            shown = text.length() > 34 ? text.substring(0, 33) + "…" : text;
+            setContentDescription(text);
+            setClickable(true);
+            setFocusable(true);
+            // It shows the focus itself: none of Android's own grey rectangle over it.
+            setDefaultFocusHighlightEnabled(false);
+            tp.setTypeface(Ui.semibold);
+            tp.setTextSize(Ui.uf(23));
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int w = Math.round(tp.measureText(shown)) + Ui.u(22 + 10 + 24 + 16);
+            setMeasuredDimension(w, getDefaultSize(Ui.u(54), heightSpec));
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            float in = Ui.uf(1);
+            float r = Math.min(Ui.uf(Look.R_KEY), h / 2f);
+            float small = Ui.uf(8);
+            rect.set(in, in, w - in, h - in);
+            shape.rewind();
+            shape.addRoundRect(rect, new float[] {r, r, r, r, small, small, r, r}, Path.Direction.CW);
+        }
+
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            press.set(isPressed());
+            glow.set(isPressed() || isFocused());
+            invalidate();
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) && !event.isCanceled()) {
+                performClick();
+                return true;
+            }
+            return super.onKeyUp(keyCode, event);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth();
+            int h = getHeight();
+            float lit = Math.max(0f, Math.min(1f, glow.get()));
+            float sink = 1f - 0.045f * press.get();
+            c.save();
+            c.scale(sink, sink, w / 2f, h / 2f);
+            if (lit > 0f) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(look.accentFill, lit));
+                c.drawPath(shape, paint);
+            }
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Ui.uf(2));
+            paint.setColor(Ui.blend(look.accent, look.accentFill, lit));
+            c.drawPath(shape, paint);
+            int ink = Ui.blend(look.accent, look.onAccent, lit);
+            tp.setColor(ink);
+            c.drawText(shown, Ui.uf(22), h / 2f + Ui.uf(8), tp);
+            float g = Ui.uf(24);
+            paint.setColor(ink);
+            Glyph.draw(c, Glyph.SEND, w - Ui.uf(16) - g, (h - g) / 2f, g, paint, 1.9f, scratch);
+            paint.setStyle(Paint.Style.FILL);
+            c.restore();
+        }
+    }
+
+    /**
+     * Lays its children out in lines that end at the right, where one's own messages go. No more
+     * than two lines: what would make a third is left out.
+     */
+    private static final class Flow extends ViewGroup {
+        private static final int LINES = 2;
+        private final int gap = Ui.u(8);
+        /** The line each child is on, as found when measuring. */
+        private int[] lineOf = new int[0];
+
+        Flow(Context c) {
+            super(c);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int room = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+            int n = getChildCount();
+            if (lineOf.length != n) lineOf = new int[n];
+            int line = 0;
+            int x = 0;
+            int lineH = 0;
+            int height = 0;
+            for (int i = 0; i < n; i++) {
+                View v = getChildAt(i);
+                measureChild(v, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), heightSpec);
+                int w = Math.min(room, v.getMeasuredWidth());
+                if (x > 0 && x + gap + w > room) {
+                    line++;
+                    height += lineH + gap;
+                    x = 0;
+                    lineH = 0;
+                }
+                lineOf[i] = line;
+                if (line >= LINES) continue;
+                x += (x > 0 ? gap : 0) + w;
+                lineH = Math.max(lineH, v.getMeasuredHeight());
+            }
+            height += lineH;
+            // A line begun past the last one allowed added its gap and nothing else.
+            if (line >= LINES) height -= gap;
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), n == 0 ? 0 : height + getPaddingTop() + getPaddingBottom());
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int room = r - l - getPaddingLeft() - getPaddingRight();
+            int n = getChildCount();
+            int y = getPaddingTop();
+            int i = 0;
+            while (i < n) {
+                int line = lineOf[i];
+                int end = i;
+                int width = 0;
+                int lineH = 0;
+                while (end < n && lineOf[end] == line) {
+                    View v = getChildAt(end);
+                    width += (end > i ? gap : 0) + Math.min(room, v.getMeasuredWidth());
+                    lineH = Math.max(lineH, v.getMeasuredHeight());
+                    end++;
+                }
+                int x = getPaddingLeft() + room - width;
+                for (int k = i; k < end; k++) {
+                    View v = getChildAt(k);
+                    int w = Math.min(room, v.getMeasuredWidth());
+                    if (line >= LINES) {
+                        // Left out: no place, and the trackpad does not stop on it.
+                        v.layout(0, 0, 0, 0);
+                        v.setFocusable(false);
+                    } else {
+                        v.layout(x, y, x + w, y + v.getMeasuredHeight());
+                        x += w + gap;
+                    }
+                }
+                if (line < LINES) y += lineH + gap;
+                i = end;
+            }
         }
     }
 }

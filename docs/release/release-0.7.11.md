@@ -60,6 +60,17 @@ Corretto: lo sfondo lampeggiava al gesto home.
   the screen, are one key at the start of the bar: it names the kind and opens the choice in
   the card. Tab still goes through the kinds, and Back puts the choice away before the search.
 
+- **Ready answers are bubbles to send.** Under a conversation the answers the app suggests and
+  one's own quick replies were keys like any other, with "Mark as read" among them, and ran off
+  the screen. They are now outlines of one's own bubble at the right, each with the mark of
+  sending, on two lines at most: a touch sends one as it is (it went in the field before), a
+  held one puts it in the field to be added to. Marking as read is a key in the header, there
+  while the app's notification is; the app's other actions stay keys above the answers.
+- **A full Hub can be pushed away again.** Since its keys lie over the list (0.7.9) a list long
+  enough to pass under them left no place for the swipe to the left that sends the Hub away:
+  every touch fell on a row, which showed its actions. The foot of the list, where the keys
+  are, belongs to that swipe again, as the strip along the right edge does.
+
 ## What was tried
 
 - The store's scene on the Android 16 emulators, tall (1080x1920) and square (720x720): home,
@@ -71,5 +82,10 @@ Corretto: lo sfondo lampeggiava al gesto home.
 - `tools/hub-check.sh` on the square Android 16 profile: the Hub holds what is expected, plus a
   notification of Android's own on that emulator ("Set a screen lock").
 - The sources compile against the Android 11 SDK, as the ROM builds them.
+- The conversation on a tall Android 13 emulator and on the square Android 11 one: an answer
+  touched reaches the demo app and comes back as one's own bubble, a held one goes in the
+  field; the key that marks as read is there while the notification is. With eleven rows in
+  the Hub, a swipe to the left from the foot of the list sends the Hub away and one on a row
+  shows its actions.
 - Not on a phone: neither the Classic nor a tall one. The emulators have no graphics card and
   no vibrator.

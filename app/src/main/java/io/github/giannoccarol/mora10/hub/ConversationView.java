@@ -81,6 +81,7 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
     private final TextView letterBody;
     private final LinearLayout actions;
     private final HorizontalScrollView actionScroll;
+    private final KeyButton readKey;
     private final ReplyBar replyBar;
     private final TextView noReply;
     private final SwipeAway swipe;
@@ -143,6 +144,12 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         header.addView(names, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         face.setOnClickListener(v -> host.personCard(item));
         names.setOnClickListener(v -> host.personCard(item));
+        // What the app lets be done to mark the entry as read: a key here, among what can be done
+        // with the conversation, and not a key of words over the answers, where it looked like one.
+        readKey = new KeyButton(c, look, Glyph.TIDY).round().bare();
+        readKey.setContentDescription(c.getString(R.string.hub_mark_read));
+        readKey.setVisibility(GONE);
+        header.addView(readKey, new LayoutParams(Ui.u(60), Ui.u(60)));
         KeyButton more = new KeyButton(c, look, Glyph.MORE).round().bare();
         more.setContentDescription(c.getString(R.string.more));
         more.setOnClickListener(v -> host.conversationMenu(item));
@@ -387,10 +394,22 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         actions.removeAllViews();
         final Context c = getContext();
         StatusBarNotification sbn = store.lastFor(item);
+        final Notification.Action read = sbn == null ? null : Replies.findMarkRead(sbn.getNotification());
+        // Only while the notification is there: once the app has taken it away the key has nothing to do.
+        readKey.setVisibility(read != null && item.active ? VISIBLE : GONE);
+        readKey.setOnClickListener(read == null ? null : v -> {
+            if (Replies.fire(c, read.actionIntent)) {
+                io.github.giannoccarol.mora10.Haptics.done(v);
+            } else {
+                Toast.makeText(c, R.string.hub_action_failed, Toast.LENGTH_SHORT).show();
+            }
+        });
         if (sbn != null && sbn.getNotification().actions != null) {
             for (final Notification.Action a : sbn.getNotification().actions) {
                 if (a == null || a.actionIntent == null || a.title == null) continue;
                 if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
+                // Marking as read has its key in the header.
+                if (a == read) continue;
                 KeyButton b = new KeyButton(c, look, null).label(a.title.toString());
                 b.setOnClickListener(v -> {
                     if (!Replies.fire(c, a.actionIntent)) {

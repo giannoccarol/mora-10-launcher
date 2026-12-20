@@ -13,6 +13,9 @@ was approved and available to the testers). The only message of the Console was 
 about the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**;
 bb2droid's `main` still pins 0.7.2.
 
+Approved and available to the testers the same day (20 December, 01:39 in the Console); 0.7.6
+was sent in its place later that day.
+
 ## What changed from 0.7.4
 
 - **A search handed to apps.** Settings, Home, Search, "Search in apps" lists the apps on the

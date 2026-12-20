@@ -335,7 +335,7 @@ test on Google Play the day after.
 
 Version 0.7.6 puts a page of the most used apps before the pages of all of them, as a reader of
 the Reddit thread asked: [0.7.6](docs/release/release-0.7.6.md). Checked on the emulators, not
-on a phone and not over weeks of use; not published yet.
+on a phone and not over weeks of use; sent to the closed test on Google Play the same day.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

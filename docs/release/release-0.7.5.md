@@ -7,8 +7,11 @@ launcher does), and the search bar on a swipe down.
 
 ## Status
 
-Built and checked on the emulators on 19 December 2026. **Not pushed to GitHub, not sent to
-Google Play, not in a ROM and not installed on a phone yet**; bb2droid's `main` still pins 0.7.2.
+Built and checked on the emulators on 19 December 2026; pushed to GitHub, uploaded to "Closed
+testing - Alpha" and sent for review on 20 December (it takes the place of 70400, which by then
+was approved and available to the testers). The only message of the Console was the usual one
+about the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**;
+bb2droid's `main` still pins 0.7.2.
 
 ## What changed from 0.7.4
 

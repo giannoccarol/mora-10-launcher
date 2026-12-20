@@ -321,7 +321,8 @@ not on a phone; sent to the closed test on Google Play the same day.
 Version 0.7.5 hands a search to the apps you choose (an assistant, for one), can open the search
 on a swipe down, and mends two things in the Hub and one in the search that a tester's report
 led to: [0.7.5](docs/release/release-0.7.5.md). Checked on the emulators with demo apps that
-take words as real ones do, not with ChatGPT or Gemini and not on a phone; not published yet.
+take words as real ones do, not with ChatGPT or Gemini and not on a phone; sent to the closed
+test on Google Play the day after.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

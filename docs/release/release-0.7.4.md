@@ -12,6 +12,9 @@ approved and available to the testers). The only message of the Console was the 
 the missing deobfuscation file. **Not in a ROM and not installed on a phone yet**; bb2droid's
 `main` still pins 0.7.2.
 
+Approved and available to the testers later the same day (19 December, 18:08 in the Console);
+0.7.5 was sent in its place the day after.
+
 ## What changed from 0.7.3
 
 - **Shortcuts from other apps on the home.** "Add to Home screen" in a browser, a web app made

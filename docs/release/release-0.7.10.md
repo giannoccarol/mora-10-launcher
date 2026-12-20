@@ -17,10 +17,11 @@ The only message of the Console was the usual one about the missing deobfuscatio
   panel with its two keys, Android's accessibility settings and its own consent, then the double
   tap that locks). The developer put the video on his Google Drive, open to whoever has the
   link, and that link is in the declaration.
-- **The store listing is still a draft**: the new icon, feature graphics and screenshots are
-  uploaded in both languages, but saving them asks whether the images were created or changed
-  with AI (declared ones carry a label on Google Play), and that is the developer's to say. The
-  listing on Google Play shows the old graphics until then.
+- **The store listing went with it.** The new icon, the feature graphics and the eight phone
+  screenshots in each language were sent for review the same evening. Saving them asks whether
+  the images were created or changed with AI: the developer said to label them, so all nineteen
+  carry the AI label on Google Play. Sending them restarted the review of the release, begun a
+  few minutes before, so that release and listing are in one review.
 
 A bundle of 0.7.9 (70900) was uploaded as a draft first, so that code is used: this is why the
 release is 71000.

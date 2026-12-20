@@ -382,7 +382,7 @@ Version 0.7.10 is 0.7.9 for Google Play, with two things asked by a tester on a 
 keyboard used as a touchpad opens apps and turns pages, and Active Frames can have three rows on
 a screen. It comes with a new icon and new pictures for the store:
 [0.7.10](docs/release/release-0.7.10.md). Sent for review to the closed test on Google Play on
-20 December 2026; the new pictures of the listing are uploaded but not sent yet.
+20 December 2026, together with the new pictures of the listing.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

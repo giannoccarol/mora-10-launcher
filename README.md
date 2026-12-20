@@ -188,15 +188,13 @@ message the Hub keeps, appointments, the system's settings and the launcher's ow
 without a keyboard, hold a finger on the page indicator. Either way the marks of the indicator
 turn into the search bar, which stays at the bottom, above the on-screen keyboard when there is
 one. Nothing is drawn behind the search: the home stays in view, and what is found floats over it
-in one card, with the best match lowest, right above the bar, and on it the key that Enter
-presses. Each kind of result is named at the end of its topmost row.
+as cards, one for each kind of result, with the best match lowest, right above the bar.
 
 - **The best answer first.** A name that begins with what was typed comes before one that only
   holds it; one slip of the finger is forgiven ("calndar"). What you usually choose for those
   letters moves ahead: the search remembers it on the phone, and forgets it when told to.
 - **Before you type** it shows the apps you open most from the search and your last searches.
-- **Narrow it** with the key at the start of the bar (apps, people, messages, settings, web) or
-  with Tab.
+- **Narrow it** with the keys under the cards (apps, people, messages, settings, web) or with Tab.
 - **Reach a person.** A contact found brings the ways to reach them: a call, their chat in each
   app that keeps one in the contact (the lines the contacts app shows under the numbers), a text
   message, a mail. The one you choose is first the next time you type those letters, and Enter

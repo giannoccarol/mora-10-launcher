@@ -430,8 +430,8 @@ as bubbles and the full Hub that can be pushed away again, made after the bundle
 gone. Widgets are arranged as on Android's own home (hold and drag, handles for the size, a place
 at the top that takes them off, and a way back), and the keyboard of the Titan phones is read as
 a trackpad, which 0.7.10 had not managed: [0.7.12](docs/release/release-0.7.12.md). Checked on
-the emulators, not on a phone; sent for review to the closed test on Google Play on 20 December
-2026.
+the emulators, not on a phone; approved and available to the testers of the closed test on Google
+Play on 20 December 2026.
 
 Version 0.7.13 makes the swipe down start from anywhere on a page and at a slant (it was taken
 only from the upper half of the screen and nearly straight, and never on a list that scrolls),
@@ -439,7 +439,7 @@ gives the swipes a tick that is felt, lets the search opened by a swipe come in 
 second and follow the system's animation scale, makes a drag to the left in the Hub always leave
 it (rows are no longer dragged unless that is turned on), and shows the page of widgets as soon
 as it is turned on, empty, with the key that fills it: [0.7.13](docs/release/release-0.7.13.md). Checked on the
-emulators, not on a phone; on GitHub, not sent to Google Play.
+emulators, not on a phone; sent for review to the closed test on Google Play on 20 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

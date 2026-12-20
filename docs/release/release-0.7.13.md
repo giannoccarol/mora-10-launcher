@@ -5,8 +5,31 @@ phone, and one that was looked into and cannot be changed.
 
 ## Status
 
-Built on 20 December 2026 and on GitHub. **Not sent to Google Play**: 0.7.12 went for review the
-same evening.
+Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
+a release of the closed test (it takes the place of 71200, which had been approved and was
+available to the testers since 20:53). The bundle is that of commit 15b5b7f. The only message of
+the Console was the usual one about the missing deobfuscation file. The store listing was not
+touched.
+
+The notes sent to Google Play (they speak of 0.7.12 too, for the testers who go from 0.7.11
+straight to this one):
+
+```
+<en-US>
+New: BB10's peek. Swipe up and hold to see what is unread, then bend right for the Hub.
+Widgets as on Android: hold and drag, handles to resize, Remove at the top with Undo. Their page shows as soon as you turn it on.
+Hub: a swipe left always leaves it, as on BB10. Rows are dragged only if you turn that on.
+Swipe down starts anywhere on a page, and swipes give a light tick.
+Titan keyboards: a slide on the keys moves the highlight, a tap opens.
+</en-US>
+<it-IT>
+Novità: il peek di BB10. Scorri in su e tieni premuto per vedere i non letti, poi piega a destra per l'Hub.
+Widget come su Android: tieni premuto e trascina, maniglie per la misura, Togli in alto con Annulla. La pagina compare appena la accendi.
+Hub: a sinistra si esce sempre, come su BB10. Le righe si trascinano solo se lo accendi.
+Lo scorrimento in giù parte da tutta la pagina, e i gesti danno un tocco aptico.
+Tastiere Titan: scorrere sui tasti sposta l'evidenziazione, un tocco apre.
+</it-IT>
+```
 
 ## What changed from 0.7.12
 

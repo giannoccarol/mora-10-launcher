@@ -9,7 +9,8 @@ keyboard of the Titan phones moves the focus as a trackpad does.
 
 Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
 a release of the closed test (it takes the place of 71100, which had been approved and was
-available to the testers since 19:31). The bundle is that of commit 3d40fff. The only message of
+available to the testers since 19:31), **and approved**: available to the testers from 20:53 of
+that day. The bundle is that of commit 3d40fff. The only message of
 the Console was the usual one about the missing deobfuscation file. The store listing was not
 touched: its pictures are those sent with 0.7.11.
 

@@ -72,6 +72,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   icon of the app it came from at its corner, and is moved, put in folders and found by the
   search like an app. Its menu takes it off the home.
 - **Moving icons**: hold an icon and drag; hold it at the screen edge to carry it to another page.
+- **Pages that stay whole**: with the phone on its side, or with fewer rows chosen, a page gives
+  what does not fit to the next; back to the larger grid the pages are as they were.
 - **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
   indicator between them. The corners are the phone and the camera out of the box; hold one to
   make it any app, action or number.
@@ -347,6 +349,10 @@ Version 0.7.7 lists, under a contact found by the search, the ways to reach them
 other apps among them, as a tester asked: [0.7.7](docs/release/release-0.7.7.md). Checked on the
 emulators with demo apps that keep lines in a contact as messaging apps do, not with a real one
 and not on a phone; sent to the closed test on Google Play the same day.
+
+Version 0.7.8 mends the pages of apps that stayed with three rows of icons on a tall phone after
+it had been held on its side: [0.7.8](docs/release/release-0.7.8.md). Checked on the emulators,
+not on the phone it was seen on; not published yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -69,7 +69,11 @@ public final class FolderOverlay extends FrameLayout {
 
             @Override
             public void afterTextChanged(Editable s) {
-                if (folder != null) folder.title = s.toString();
+                if (folder != null && !s.toString().equals(folder.title)) {
+                    folder.title = s.toString();
+                    // A name given by hand is an arrangement like any other.
+                    home.layout().edited();
+                }
             }
         });
         name.setOnEditorActionListener((v, actionId, event) -> {

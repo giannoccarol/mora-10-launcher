@@ -25,8 +25,8 @@ android_app {
     // The launcher's own version, the same two values as app/build.gradle. Without them the tree
     // stamps the app with the platform's ("11" and 30), and that is what the settings then show.
     aaptflags: [
-        "--version-code 70700",
-        "--version-name 0.7.7",
+        "--version-code 70800",
+        "--version-name 0.7.8",
     ],
 
     // The platform key grants the signature permissions (task screenshots, closing tasks).

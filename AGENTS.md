@@ -115,6 +115,15 @@ margins) is worked out from the size of the view, never from a device name.
   words are drawn on the page while it holds an app. To start it over on an emulator:
   `run-as io.github.giannoccarol.mora10 rm shared_prefs/frequent.xml`, then `am force-stop`
   (in this order: the home is started again at once and writes what it has in memory).
+- What a page of icons holds changes with the screen (on its side a phone has three rows) and
+  with the grid chosen. `apps/Layout.fit` is the one place that brings the pages in line with
+  it: it keeps the pages as they were before a smaller grid cut them and gives them back, and
+  says in the file what the pages were fitted to. Call it wherever the capacity may have
+  changed (it is called when the apps are listed and when the grid is changed), never
+  `normalize` alone; mark an arrangement made by the user with `Layout.edited()` (the methods
+  that move things do it). To try it: `settings put system accelerometer_rotation 0`, then
+  `settings put system user_rotation 1` and back to `0`, reading `files/layout.json` with
+  `run-as` at each step.
 - The ways to reach a person (`hub/People.Way`) are the lines other apps write in a contact:
   a row of the contacts' data whose kind is not one of Android's own (`vnd.android.cursor.item/vnd.…`)
   and that an activity opens on `ACTION_VIEW`. The search shows them as results of kind `REACH`

@@ -288,7 +288,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 frequentGrid = null;
                 frequentItems.clear();
             }
-            layout.normalize(capacity());
+            if (layout.fit(capacity(), cols)) layout.save(this);
             syncPages(false);
             if (apps.isLoaded()) syncFrequent(true, false);
             // The page that was in front is in front again, wherever the pages have gone meanwhile.
@@ -624,7 +624,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onAppsChanged() {
         if (drag.active()) drag.cancel();
-        if (layout.reconcile(apps.all(), hiddenApps(), capacity())) saveLayout();
+        // Not a rearrangement of the user's: saved as it is, with what it was before it was cut.
+        boolean refitted = layout.fit(capacity(), cols);
+        if (layout.reconcile(apps.all(), hiddenApps(), capacity()) | refitted) layout.save(this);
         if (Frequent.on(this)) Frequent.seed(this, apps, tasks.recent(8));
         syncFrequent(!editMode, false);
         syncPages(false);

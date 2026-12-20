@@ -157,6 +157,16 @@ margins) is worked out from the size of the view, never from a device name.
   the home's window for a moment, the veil goes with it, and the wallpaper flashes lighter. To
   see it: `screenrecord` while `input swipe 540 1915 540 1100 180` on the home, and compare the
   brightness of a patch of wallpaper frame by frame.
+- The Hub's keys lie over the foot of its list (`HubPanel`): each row of keys is in the column
+  with a negative top margin of its own height (`over()`), so it takes no room and the list,
+  padded at its foot, passes under it. The keys are `KeyButton.raised()` (a shadow from an
+  outline of their shape), and writing is a round primary key larger than the row. Because the
+  keys are over the list and not under it, the search for the next view in a direction does
+  not join the two: `HubPanel.onShortcut` sends down from the last row to the disc and up from
+  a key to the list. While the Hub is open the home takes no focus
+  (`HomeActivity.setHubOpen`), and the focus that comes into the Hub goes to its list
+  (`HubPanel.onRequestFocusInDescendants`). To see where the focus is on an emulator:
+  `dumpsys activity top`, the view whose second group of flags has an `F`.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
 - Original code and artwork only. No BlackBerry assets of any kind: icons, wallpapers, sounds,
   logos, fonts.

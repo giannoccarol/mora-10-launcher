@@ -50,7 +50,9 @@ import java.util.List;
  * list on the left narrows it to one source; opening a row shows the conversation with a reply
  * field. It sits to the left of the home and slides in with the content.
  *
- * Each day is one soft-cornered block of rows; the actions at the bottom are a row of keys.
+ * Each day is one soft-cornered block of rows. The actions at the bottom are a row of keys that
+ * lies over the list, with no band behind it: the rows pass under them. Writing, the main
+ * action, is a disc among the keys that stands above them.
  */
 public final class HubPanel extends FrameLayout implements ConversationView.Host {
     private static final int SIDE = HubList.SIDE;
@@ -79,6 +81,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final AccountsDrawer drawer;
     private final ConversationView conversation;
     private final KeyButton unreadButton;
+    /** The disc that writes: where the trackpad lands when it comes down from the list. */
+    private final KeyButton composeKey;
+    /** Height of the keys of the bottom row, and of the room they take with what is around them. */
+    private static final int KEY = 72;
+    private static final int BAR = 92;
+    /** The disc: its size, and how far its foot stands above the foot of the keys. */
+    private static final int DISC = 92;
+    private static final int DISC_LIFT = 8;
     /** The keys of the bottom row, and those that take their place while rows are being picked. */
     private final LinearLayout bar;
     private final LinearLayout pickBar;
@@ -108,6 +118,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         account = startAccount();
         setBackgroundColor(look.base);
         setClickable(true);
+        // It takes the touches that fall on nothing, but never the focus: that is for what it holds.
+        setFocusable(false);
 
         final LinearLayout column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -269,27 +281,41 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         body.addView(agenda, aglp);
         column.addView(body, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // The actions are a row of keys: accounts, unread, compose (the main one), search, more.
+        // The actions are a row of keys over the foot of the list: accounts, unread, search, more,
+        // and between them writing, the main one, in a disc that stands above the row. The row
+        // has no ground of its own and takes no room in the column: the list goes on under it.
+        int rise = DISC + DISC_LIFT - KEY;
         bar = new LinearLayout(c);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        Ui.pad(bar, 12, 8, 12, 12);
+        bar.setClipChildren(false);
+        bar.setClipToPadding(false);
+        Ui.pad(bar, 12, BAR - KEY - 12 + rise, 12, 12);
         KeyButton accounts = barKey(Glyph.LIST, R.string.hub_accounts, false, 0);
         unreadButton = barKey(Glyph.UNREAD, R.string.hub_unread, true, 1);
-        KeyButton compose = barKey(Glyph.COMPOSE, R.string.hub_compose, true, 2).primary();
+        composeKey = barKey(Glyph.COMPOSE, R.string.hub_compose, false, 2).primary().round().glyphSize(40);
         KeyButton find = barKey(Glyph.SEARCH, R.string.dock_search, true, 3);
         KeyButton more = barKey(Glyph.MORE, R.string.more, false, 4);
-        KeyButton[] keys = {accounts, unreadButton, compose, find, more};
-        float[] weights = {0.55f, 1.25f, 1.55f, 1.25f, 0.55f};
+        KeyButton[] keys = {accounts, unreadButton, composeKey, find, more};
+        float[] weights = {0.55f, 1.25f, 0f, 1.25f, 0.55f};
         for (int i = 0; i < keys.length; i++) {
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, weights[i]);
+            LinearLayout.LayoutParams klp;
+            if (keys[i] == composeKey) {
+                klp = new LinearLayout.LayoutParams(Ui.u(DISC), Ui.u(DISC));
+                klp.gravity = Gravity.BOTTOM;
+                klp.bottomMargin = Ui.u(DISC_LIFT);
+            } else {
+                klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, weights[i]);
+            }
             if (i > 0) klp.leftMargin = Ui.u(8);
-            bar.addView(keys[i], klp);
+            bar.addView(keys[i].raised(), klp);
         }
-        column.addView(bar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
+        column.addView(bar, over(BAR + rise));
 
         // While rows are picked the keys are what can be done with them all.
         pickBar = new LinearLayout(c);
         pickBar.setOrientation(LinearLayout.HORIZONTAL);
+        pickBar.setClipChildren(false);
+        pickBar.setClipToPadding(false);
         Ui.pad(pickBar, 12, 8, 12, 12);
         KeyButton[] pickKeys = {
                 pickKey(Glyph.READ, R.string.hub_read, 0), pickKey(Glyph.solid(Glyph.FLAG), R.string.hub_flag, 1),
@@ -299,10 +325,13 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         for (int i = 0; i < pickKeys.length; i++) {
             LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
             if (i > 0) klp.leftMargin = Ui.u(8);
-            pickBar.addView(pickKeys[i], klp);
+            pickBar.addView(pickKeys[i].raised(), klp);
         }
         pickBar.setVisibility(GONE);
-        column.addView(pickBar, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(92)));
+        column.addView(pickBar, over(BAR));
+        // The last rows come up clear of the keys; the disc may stand over the foot of one.
+        list.setPadding(0, 0, 0, Ui.u(BAR));
+        emptyBox.setPadding(0, 0, 0, Ui.u(BAR));
 
         undoBar = new LinearLayout(c);
         undoBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -318,7 +347,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         undoBar.addView(undo, new LinearLayout.LayoutParams(Ui.u(190), Ui.u(58)));
         undoBar.setVisibility(GONE);
         LayoutParams ulp = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(74), Gravity.BOTTOM);
-        ulp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(100));
+        // Clear of the keys and of the disc that stands above them.
+        ulp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(BAR + DISC + DISC_LIFT - KEY + 8));
         addView(undoBar, ulp);
 
         drawer = new AccountsDrawer(c, look, store, new AccountsDrawer.Host() {
@@ -352,6 +382,17 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
         store.addListener(onStoreChanged);
         refresh();
+    }
+
+    /**
+     * The place of a row of keys that lies over the foot of what is above it: it is pulled up
+     * by its whole height, so that it takes no room of its own. Touches between its keys go on
+     * to the list under it.
+     */
+    private static LinearLayout.LayoutParams over(int units) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(units));
+        lp.topMargin = -Ui.u(units);
+        return lp;
     }
 
     private KeyButton pickKey(String glyph, int name, final int which) {
@@ -495,6 +536,25 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     public boolean typing() {
         return search.hasFocus() || (conversationOpen && conversation.typing());
+    }
+
+    /**
+     * The trackpad moved while nothing of the Hub had the focus, as after it was opened with a
+     * finger: the list takes it, so the focus does not go to the home that lies behind.
+     *
+     * @return false when the Hub has the focus already, or shows something that looks after its own
+     */
+    public boolean takeFocus() {
+        if (getFocusedChild() != null || conversationOpen || drawer.isOpen() || agendaOpen) return false;
+        focusList();
+        return true;
+    }
+
+    @Override
+    protected boolean onRequestFocusInDescendants(int direction, android.graphics.Rect previouslyFocused) {
+        // The focus comes into the Hub from outside (the first move of the trackpad after a touch): to the list.
+        if (getVisibility() == VISIBLE && takeFocus()) return true;
+        return super.onRequestFocusInDescendants(direction, previouslyFocused);
     }
 
     private void focusList() {
@@ -1174,6 +1234,21 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             post(agenda::focusFirst);
             return true;
         }
+        // The keys lie over the foot of the list, not under it, so the search for what is next
+        // in a direction does not join them: down from the last row goes to the keys (to the
+        // disc, or to the first of those for the rows picked), up from a key back to the list.
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !event.isShiftPressed() && list.hasFocus()
+                && pos >= list.count() - 1) {
+            (list.picking() ? pickBar.getChildAt(0) : composeKey).requestFocus();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && (bar.hasFocus() || pickBar.hasFocus())
+                && list.getVisibility() == VISIBLE && list.count() > 0) {
+            list.requestFocus();
+            return true;
+        }
+        // Nothing is under the keys: down from the disc, which stands higher, is not a step to the key beside it.
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && (bar.hasFocus() || pickBar.hasFocus())) return true;
         if (event.isShiftPressed() && (keyCode == KeyEvent.KEYCODE_N || keyCode == KeyEvent.KEYCODE_P
                 || keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
             // Shift and a step: the row left behind and the one arrived at are picked.

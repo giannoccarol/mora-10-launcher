@@ -79,6 +79,25 @@ public final class KeyButton extends View {
         return this;
     }
 
+    /**
+     * A key that lies over something else (the Hub's keys over its list): it casts a light
+     * shadow, so that it does not run into what passes under it.
+     */
+    public KeyButton raised() {
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline o) {
+                int w = v.getWidth();
+                int h = v.getHeight();
+                int side = Math.min(w, h);
+                if (round) o.setOval((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
+                else o.setRoundRect(0, 0, w, h, Math.min(Ui.uf(20), h / 2f));
+            }
+        });
+        setElevation(Ui.uf(round ? 7 : 4));
+        return this;
+    }
+
     public KeyButton glyphSize(float units) {
         glyphUnits = units;
         return this;

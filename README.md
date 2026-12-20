@@ -155,6 +155,9 @@ closes them, and closing one only empties its frame, which is still there to ope
   conversations apps publish, contacts.
 - **Agenda.** Pulling the list down at its top brings the day's and tomorrow's appointments and
   the next alarm over it, as the calendar did on BB10.
+- **The keys at the foot** lie over the list, with no band behind them: the rows pass under
+  them and show between one key and the next. Writing, the main action, is a disc among the
+  keys that stands above them, as the main action did on BB10's bar.
 - **Search** looks through every message kept, and opens the entry at the one found.
 - **The phone's own calls and text messages** (not in the Google Play build, whose rules keep
   the call log and text messages from a launcher). Once allowed in the Hub's settings, calls come
@@ -365,9 +368,10 @@ it had been held on its side: [0.7.8](docs/release/release-0.7.8.md). Checked on
 not on the phone it was seen on; sent to the closed test on Google Play the same day.
 
 Version 0.7.9 gives a swipe up, a swipe down and a double tap on the home an action of your
-choice, locking the screen among them, and stops the wallpaper flashing lighter when the system's
-home gesture is made on the home: [0.7.9](docs/release/release-0.7.9.md). Checked on the
-emulators, not on a phone; on GitHub, not sent to Google Play yet.
+choice, locking the screen among them, stops the wallpaper flashing lighter when the system's
+home gesture is made on the home, and lays the Hub's keys over its list with writing in a disc:
+[0.7.9](docs/release/release-0.7.9.md). Checked on the emulators, not on a phone; on GitHub,
+not sent to Google Play yet.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -1,4 +1,4 @@
-# Release 0.7.9: gestures of your choice, a double tap that locks the screen
+# Release 0.7.9: gestures of your choice, a double tap that locks the screen, the Hub's keys over its list
 
 Version code 70900, version name 0.7.9. Asked for while trying 0.7.8 on a phone: the wallpaper
 flickered when the system's home gesture was made on the home, the swipes on the home should be
@@ -39,6 +39,21 @@ installed on a phone yet; bb2droid's `main` pins 0.7.5.
   it on, and whoever had set it keeps what they set. With the three keys nothing changes. The
   names of the icons keep their shadow, which is what makes them readable.
 
+- **The Hub's keys lie over the list, and writing is a disc.** Asked for after looking at
+  the bar of BB10 beside the Hub's own, on drawings of four ways to bring the two closer. The
+  four keys are as they were, with their caps and the names "Unread" and "Search". The wide
+  "Compose" key is now a disc of the accent among them, larger than the keys and standing above
+  them. The row has no band behind it and takes no room of its own: the list goes on to the
+  foot of the screen and its rows pass under the keys, showing between one and the next. The
+  keys cast a light shadow so that they do not run into what is under them, and the last rows
+  come up clear of them. A touch between the keys goes to the row under it. The keys for the
+  rows picked lie over the list in the same way.
+- **The trackpad in a Hub opened with a finger.** The first move of the trackpad took the focus
+  to an icon of the home hidden behind the Hub, and the next ones moved it about there. Now
+  nothing of the home takes the focus while the Hub is open, and the first move puts it on the
+  first row of the list. Down from the last row goes to the disc, left and right move along the
+  keys, up goes back to the list.
+
 ## What it does not do
 
 - The icons still fade and come back during that gesture: that is the system's animation of
@@ -46,6 +61,10 @@ installed on a phone yet; bb2droid's `main` pins 0.7.5.
 - On a phone where the veil is turned on by hand with gesture navigation, the flash is back.
 - Locking through the accessibility service is a lock, as the power key gives: what unlocks the
   phone afterwards is what the phone is set to.
+- The rows under the Hub's keys are not blurred: the keys are solid. The names on the keys give
+  way to the icon alone where a key is too narrow for both, as before ("Da leggere" on a tall
+  phone in Italian).
+- The pictures of the store listing still show the Hub with the wide "Compose" key.
 - On an APK installed by hand, Android 13 and later hold back the accessibility switch of the
   app until "Allow restricted settings" is chosen in its App info. Installs from Google Play do
   not have this.
@@ -133,8 +152,19 @@ with the three keys (signed with the platform's test key):
   places do nothing.
 - On Android 11 with the platform's key: no panel, the double tap turns the screen off with no
   service on (`DEVICE_POWER` granted, read from `dumpsys package`).
-- Debug, preview and release builds, the bundle, the Android 11 compile check, `search-check`.
+- The Hub's keys, square emulator, light and dark: each key does what it did (accounts, unread
+  with its chosen look, the compose panel from the disc, search, more); the list scrolled to its
+  end leaves the last row clear of the keys; a touch in the strip above the keys opens the row
+  under it; picking rows brings its five keys over the list, and "Deleted, Undo" shows above
+  the disc. Tall emulator: the same row, with the unread key down to its icon in Italian.
+- The trackpad, square emulator, after opening the Hub with a swipe: the first move down lands
+  on the first row (read from the focused view in `dumpsys activity top`), fifteen more reach
+  the disc and stay there, right and left move along the keys, up returns to the last row.
+- Debug, preview and release builds, the bundle, the Android 11 compile check, `search-check`,
+  `hub-check` on the square emulator. On the tall one `hub-check` counts one row more, a
+  notice of that emulator's own system ("Set a screen lock"), not something of the launcher.
 
-Not checked: a phone; the accessibility switch pressed by hand, with the system's own consent
+Not checked: a phone; the Hub's keys with the real trackpad of the Classic; a conversation
+or the accounts open when the trackpad first moves; the accessibility switch pressed by hand, with the system's own consent
 dialog; the gestures of Samsung, Xiaomi and others, which may not say they are on the way
 Android's own do; a double tap on the page of widgets; TalkBack.

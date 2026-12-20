@@ -1638,7 +1638,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         closeTransient();
         if (hubAnimator != null) hubAnimator.cancel();
         setHubProgress(0f);
-        hubOpen = false;
+        setHubOpen(false);
         showFramesNow();
         // The app that is being left becomes the first frame after the pinned ones, or goes back
         // to its own place if it is pinned; make room for it straight away.
@@ -1726,9 +1726,15 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         va.start();
     }
 
+    /** The Hub covers the home while it is open: nothing of the home takes the focus from under it. */
+    private void setHubOpen(boolean open) {
+        hubOpen = open;
+        content.setDescendantFocusability(open ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+    }
+
     private void finishHub(boolean open, boolean fromKeys) {
         boolean was = hubOpen;
-        hubOpen = open;
+        setHubOpen(open);
         if (open) {
             hub.onShown(fromKeys);
         } else if (was || hub.hasFocus()) {
@@ -2062,6 +2068,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 if (!down) onBackPressed();
                 return true;
             }
+            boolean arrow = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_TAB;
+            // Opened with a finger, the Hub has no focus yet: the first move of the trackpad gives it one.
+            if (down && arrow && hub.takeFocus()) return true;
             if (down && hub.onShortcut(code, e)) return true;
             return super.dispatchKeyEvent(e);
         }

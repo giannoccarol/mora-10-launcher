@@ -1,8 +1,9 @@
-# Release 0.7.12: the peek on a swipe up that is held
+# Release 0.7.12: the peek on a swipe up that is held, widgets arranged as on Android, Titan keyboards
 
 Version code 71200, version name 0.7.12. BB10's own way to glance at what is new: a swipe up
 whose finger stays down, from any page of the home, and the Hub drawn in by bending to the
-right.
+right. The widgets are moved, sized and taken off the page as on Android's own home. The
+keyboard of the Titan phones moves the focus as a trackpad does.
 
 ## Status
 
@@ -58,11 +59,34 @@ foot of its list. They were on GitHub under the name 0.7.11 but not in the bundl
   the edge fell between two pixels. The strip now begins a pixel under the Hub's edge. This is
   in the edge drag too.
 
-Made by other work since the bundle of 0.7.11, on GitHub and in this version; what was tried of
-them is in their commits:
+Made by other work since the bundle of 0.7.11, in this version:
 
-- **Titan keyboards used as a touchpad** (commit 9a3ea71): a slide on the keys moves the focus
-  and turns the pages, a tap presses what has the focus; the pager turns on a mouse's wheel.
+- **Widgets are arranged as on Android's own home.** Holding a widget used to bring a panel of
+  eight keys over it, and it could be dragged only after that, with a second touch; a widget of
+  another app made of keys and lists could not be held at all.
+  - Held, a widget lifts and follows the finger in the same touch. The others make room where it
+    passes: it takes the place of the one it is carried over once past its middle, goes into
+    the empty half of a row, or to the end of the page. Near the top and the bottom of the page
+    the column moves under it.
+  - While it is carried, a place that takes it off the page comes down from the top. A drag
+    that starts under it has to leave it once before it counts.
+  - Let go, it stands in an outline with round handles on the edges that can move: the one
+    towards the middle of the page makes it half the page wide or all of it, the bottom one
+    gives it rows. Two keys stand in its corner: what it can be set to, and off the page. A
+    touch anywhere else ends it. A widget just added comes in its outline.
+  - A widget taken off can be put back for eight seconds, in the place it was lifted from.
+  - With the keys: Menu on a widget, or Enter held, arranges it; the arrows move it, with Shift
+    or Alt they change its size, Delete takes it off, Enter or Back ends. Menu did nothing on a
+    widget before.
+  - A hold on the empty part of the page brings the home's menu, as on the pages of apps.
+- **Titan keyboards used as a touchpad** (commit 9a3ea71). A tester on a Titan 2 Elite reported
+  that 0.7.10 had changed nothing: it assumed such keyboards click and scroll through
+  accessibility. What the finger does on the keys reaches the window in front as motions of a
+  touchpad that is not the screen, and nothing in the launcher read them. A slide now moves the
+  focus from icon to icon and turns the pages at the edges, as a trackpad does, in the home, the
+  Hub, the search, the settings and the sheets; a short tap presses what has the focus. A touch
+  during which a key is pressed, or that starts right after one, is typing and moves nothing.
+  The pager also turns its pages on the wheel of a mouse.
 
 ## What was tried
 
@@ -95,9 +119,28 @@ with `screenrecord` and looked at frame by frame.
   stays on the strip's, and a touch that comes back takes the page from where it is. That is
   the order and the continuity of the movement, not how it looks on a phone's screen.
 - The sources compile against the Android 11 SDK, as the ROM builds them.
+- **Widgets**, on the tall Android 16 and on a 720x720 screen with Android 11 (the tall Android
+  11 emulator with its screen set to that size), with touches sent from the shell: a hold, a
+  drag with the others making room (down the page, across a row, into an empty half), a widget
+  held at the bottom edge while the column moves, the three handles, the corner keys, off the
+  page by the drag and by the key and back again in its place, the keys, a hold on the empty
+  part. Two widgets of other apps, the Settings battery one and the Calendar's month: added,
+  held on their own keys, moved, taken off and put back. A touch on a widget still does what it
+  did, and a swipe that starts on one still turns the page. With this version's peek in the
+  same build: a swipe up held over a widget is the peek, a still hold lifts the widget.
+- **Titan keyboards**, on the tall Android 16 and Android 11 emulators, with touchpad motions
+  sent from the shell: the focus moves and shows, the pages turn at the edges, a tap opens an
+  app, a Hub conversation, a settings page and an entry of a sheet; a key pressed during the
+  touch stops the moves. The wheel on Android 16 only (Android 11 has no way to send it).
 
 ## What was not
 
+- **Not on a Titan.** How its keyboard reaches an app is taken from two community projects
+  (TitanPointer and TitanKeys, see the README's credits), and what was tried is the launcher's
+  answer to the same kind of motions. Whether the phone's scroll assistant has to be on or off,
+  and whether a tap between two keys is told from typing, only the tester can say.
+- **Widgets with a real finger**: the outline's handles are small (ten units across, with forty
+  around them for the finger), and how easily they are caught was not felt.
 - **Not on a phone**: neither the Classic nor a tall one. The emulators have no graphics card
   and no vibrator: they show that things move in the right order and from where they are, not
   how smooth it is nor how the tick feels. How long a finger must rest (150 ms) and how far the

@@ -230,9 +230,30 @@ margins) is worked out from the size of the view, never from a device name.
   (`HubPanel.onRequestFocusInDescendants`). To see where the focus is on an emulator:
   `dumpsys activity top`, the view whose second group of flags has an `F`.
 - A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
-- What opens on a tap must also open on a click that does not come from the glass: TalkBack, and
-  the keyboards that work as a touchpad (the "scroll assistant" and "slide and click" of the
-  Titan phones) click and scroll through accessibility. So a view drawn by hand that handles its
+- A keyboard whose keys feel the finger (the Unihertz Titan phones) does not click through
+  accessibility, as 0.7.10 assumed: what the finger does on it reaches the window in front as
+  motions of a touchpad that is not the screen (`SOURCE_TOUCHPAD`, through
+  `onGenericMotionEvent`). `Touchpad` turns a slide into the arrows of a trackpad and a short
+  tap into its click, and every window hands it its motions and its keys (`HomeActivity`,
+  `SettingsActivity`, `SetupActivity`, `Sheet`): a new window does the same. An app may not
+  inject keys, not even into itself (Android 16 refuses), so the arrows go to the window's own
+  `dispatchKeyEvent` and `Touchpad` moves the focus when nobody takes them. To try it on an
+  emulator: `input touchpad swipe 200 300 480 300 150` (a step is 130 units when the device
+  says nothing of its size), `input touchpad tap 300 300`, and
+  `input touchpad motionevent DOWN|MOVE|UP x y` with an `input keyevent` in between for a touch
+  that is typing. The wheel of a mouse turns the pager's pages
+  (`input mouse scroll 540 900 --axis HSCROLL,1`, on Android 16; Android 11's `input` has no
+  `scroll`).
+- The page of widgets is arranged as on Android's home (`WidgetCard`, `WidgetFrame`,
+  `WidgetsPage`). The card itself watches for the hold, in `dispatchTouchEvent`, over whatever
+  the widget holds, and once held it takes the rest of the touch: never take the card out of
+  the column while it is in the hand (the column is laid out in the order of the list, not of
+  its children), or the touch that carries it ends. To try it: `input swipe x y x y 900` is a
+  hold, `input draganddrop x1 y1 x2 y2 2500` a hold and a drag, and
+  `input motionevent DOWN|MOVE|UP x y` holds a widget at the edge while the column moves. Keep
+  such touches off the dock: the page indicator turns the page.
+- What opens on a tap must also open on a click that does not come from the glass, as TalkBack
+  makes it through accessibility. So a view drawn by hand that handles its
   own touches is still `setClickable(true)` and does its work in `performClick()` (`IconView`,
   `FrameView`), and the `Pager` turns its pages on the accessibility scroll actions. The Chat
   demo app has an accessibility service that clicks and scrolls that way, to try it on an

@@ -258,9 +258,14 @@ started with the words.
 A page of widgets stands at the far right, after the last page of apps. It is off at first: turn
 it on in Launcher settings → Home → Widgets, then put the first widget on it (the home's menu, or
 `add widget` in the search). Turned off again, it keeps its widgets. It scrolls; a widget takes
-half the width or all of it, and as many rows as you give it. Hold a widget to lift it: keys move
-it up and down, change its width and height, open its settings or take it off the page, and it
-can be dragged onto another to take its place.
+half the width or all of it, and as many rows as you give it.
+
+It is arranged as on Android's own home. Hold a widget and it lifts and follows the finger: the
+others make room where it passes, and a place that takes it off the page comes down from the top.
+Let go, it stands in an outline with round handles on its edges: pull them to make it half the
+page wide or all of it, and to give it more rows or fewer. Two keys in its corner open what it
+can be set to and take it off; a widget taken off can be put back for a few seconds. A touch
+anywhere else ends it. A hold on the empty part of the page brings the home's menu.
 
 - **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
   **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
@@ -301,17 +306,21 @@ picked up or set down, a step, a switch, the point where letting go sends a pane
 
 ## Keyboard and trackpad
 
-Everything can be reached with the D-pad focus; Enter (the trackpad click) opens. The icons and
-the pages also answer Android's accessibility actions, as TalkBack uses them: that is the way the
-keyboards that work as a touchpad are expected to click and scroll (the scroll assistant of the
-Unihertz Titan phones with "slide and click"). Tried with an accessibility service on an
-emulator, not yet on a Titan.
+Everything can be reached with the D-pad focus; Enter (the trackpad click) opens.
+
+A keyboard whose keys feel the finger (the Unihertz Titan phones) works as the trackpad does: a
+slide on the keys moves the focus from icon to icon and turns the pages at the edges, a short tap
+opens what has the focus. A touch during which a key is pressed is typing, and moves nothing.
+The wheel of a mouse turns the pages. Tried on emulators with touchpad motions sent from the
+shell, not yet on a Titan. The icons and the pages also answer Android's accessibility actions,
+as TalkBack uses them.
 
 | Where | Keys |
 |---|---|
 | Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon |
 | Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
 | Active Frames | Enter: resume · Del: close · Menu: pin, app info |
+| Widgets | Menu, or Enter held: arrange the widget · arrows: move it · Shift+arrows: its width and rows · Del: take it off · Enter or Back: done |
 | Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
 | Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
 | Search | Enter: the first result · Shift+Enter: the other thing it can do · Tab: next kind of result · Menu: more to do with it · Up: the results |
@@ -413,8 +422,10 @@ Version 0.7.12 brings BB10's peek to every page of the home: a swipe up that is 
 strip of unread counts at the left while the home steps back, and bending to the right draws the
 Hub in under the finger. It is also the first version to carry to Google Play the ready answers
 as bubbles and the full Hub that can be pushed away again, made after the bundle of 0.7.11 had
-gone: [0.7.12](docs/release/release-0.7.12.md). Checked on the emulators, not on a phone; on
-GitHub, not sent to Google Play.
+gone. Widgets are arranged as on Android's own home (hold and drag, handles for the size, a place
+at the top that takes them off, and a way back), and the keyboard of the Titan phones is read as
+a trackpad, which 0.7.10 had not managed: [0.7.12](docs/release/release-0.7.12.md). Checked on
+the emulators, not on a phone; on GitHub, not sent to Google Play.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -464,9 +475,14 @@ Not done or not verified yet:
   The shortcuts and the widgets of work apps are not listed. Android's private space and cloned
   apps were not tried: if the system lists them as a profile they show like work apps.
 - **Widgets were tried on the emulators only**: the launcher's own, and a few of other apps
-  (Gallery, the Google search bar, the Clock's digital one). A widget with a list that scrolls
-  inside the page that scrolls was not tried. A widget of another app is drawn by that app: how it
-  looks in these frames depends on it.
+  (Gallery, the Google search bar, the Clock's digital one; arranging them, with the Settings
+  battery one and the Calendar's month). A widget with a list that scrolls inside the page that
+  scrolls was not tried. A widget of another app is drawn by that app: how it looks in these
+  frames depends on it.
+- **The keyboard of a Titan was not tried on a Titan.** What is known of how it reaches an app
+  comes from two community projects (see Credits); the launcher was tried with the same kind of
+  motions sent from the shell on emulators. Whether the phone's own scroll assistant has to be
+  on or off for it, and how a tap feels between two keys, only a Titan can tell.
 - **The search has no network.** It works out sums, measures and dates itself, but it has no
   weather, no currency rates and no suggestions from the web. It does not look through photos or
   documents: Android and Google Play do not give those to a launcher.
@@ -633,6 +649,11 @@ The interface is in English and Italian. Both come from one table in `tools/stri
 - **leukoplast1980** ([pull request 1](https://github.com/giannoccarol/mora-10-launcher/pull/1),
   commit `ea69f4c`): the GitHub Actions workflow that builds the debug and preview APKs, and the
   correction that the build needs SDK platform 30 beside 36.
+- **TitanPointer** by htubdawg ([htubdawg/TitanPointer](https://github.com/htubdawg/TitanPointer))
+  and **TitanKeys** by Beehtrix ([Beehtrix/titankeys](https://github.com/Beehtrix/titankeys)),
+  read on 20 December 2026. Their notes are where it was learnt how the keyboard of a Unihertz
+  Titan reaches an app: as a touchpad of its own, handed to the window in front, and not through
+  accessibility as this launcher had assumed. No code of them is here.
 - **Gradle wrapper** (`gradlew`, `gradle/wrapper/`): Gradle, Apache License 2.0.
 - The interaction model is that of BlackBerry 10 by BlackBerry Limited (see the notice at the top).
 

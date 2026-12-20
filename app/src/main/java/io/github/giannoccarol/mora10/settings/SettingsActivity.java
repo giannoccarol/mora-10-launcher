@@ -23,6 +23,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -42,6 +43,7 @@ import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.ScreenLock;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
+import io.github.giannoccarol.mora10.Touchpad;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
@@ -209,6 +211,18 @@ public final class SettingsActivity extends Activity {
             // The index comes in piece by piece; a page of it slides in whole (see openSection).
             if (section == null) Motion.riseAll(list);
         }
+    }
+
+    // A keyboard that feels the finger moves the focus here too (see Touchpad).
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        return Touchpad.onMotion(e, getWindow(), this) || super.onGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        Touchpad.onKey(e);
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

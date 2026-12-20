@@ -7,6 +7,7 @@ package io.github.giannoccarol.mora10;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -40,6 +41,7 @@ public final class Pager extends ViewGroup {
     private VelocityTracker velocity;
     private Listener listener;
     private int current;
+    private long wheelAt;
     private boolean dragging;
     private boolean laidOut;
     private float downX;
@@ -145,6 +147,30 @@ public final class Pager extends ViewGroup {
             return true;
         }
         return super.performAccessibilityAction(action, arguments);
+    }
+
+    // The wheel of a mouse, and two fingers on a touchpad that moves an arrow: sideways they turn
+    // the pages, and so does up and down on a page that has nothing to scroll (one that scrolls
+    // took the wheel before it came here, and at its end the wheel does not leave the page).
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_CLASS_POINTER) != 0 && e.getActionMasked() == MotionEvent.ACTION_SCROLL) {
+            float h = e.getAxisValue(MotionEvent.AXIS_HSCROLL);
+            float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
+            View page = currentView();
+            boolean scrolls = page != null && (page.canScrollVertically(1) || page.canScrollVertically(-1));
+            int step = h > 0 ? 1 : h < 0 ? -1 : scrolls ? 0 : v < 0 ? 1 : v > 0 ? -1 : 0;
+            if (step != 0) {
+                int target = current + step;
+                // One page for a turn of the wheel, however many notches it reports.
+                if (target >= 0 && target < getChildCount() && settled() && e.getEventTime() - wheelAt > 300) {
+                    wheelAt = e.getEventTime();
+                    setCurrent(target, true);
+                }
+                return true;
+            }
+        }
+        return super.onGenericMotionEvent(e);
     }
 
     // Only the page on screen takes part in focus: the trackpad never lands on a page that is

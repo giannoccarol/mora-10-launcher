@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -2024,8 +2025,16 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return ch > ' ' && (Character.isLetterOrDigit(ch) || ch == '+' || ch == '*' || ch == '#' || ch == '@');
     }
 
+    // What the finger does on a keyboard that feels it (a Titan's) ends here, since no view
+    // reads it: it moves the focus as the trackpad does.
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        return Touchpad.onMotion(e, getWindow(), this) || super.onGenericMotionEvent(e);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        Touchpad.onKey(e);
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (SideMenu.current() != null) return super.dispatchKeyEvent(e);

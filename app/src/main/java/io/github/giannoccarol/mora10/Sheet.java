@@ -382,6 +382,19 @@ public final class Sheet extends Dialog {
 
     // ---- coming and going --------------------------------------------------------------------
 
+    // A sheet is a window of its own: a keyboard that feels the finger moves the focus in it too
+    // (see Touchpad).
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        return Touchpad.onMotion(e, getWindow(), this) || super.onGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        Touchpad.onKey(e);
+        return super.dispatchKeyEvent(e);
+    }
+
     @Override
     public void show() {
         super.show();

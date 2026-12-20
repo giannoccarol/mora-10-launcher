@@ -22,6 +22,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -39,6 +41,7 @@ import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.Touchpad;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.hub.HubService;
 import io.github.giannoccarol.mora10.priv.Priv;
@@ -212,6 +215,18 @@ public final class SetupActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (SearchEngine.contactsAllowed(this)) Haptics.done(chrome);
         show(step, 0);
+    }
+
+    // A keyboard that feels the finger moves the focus here too (see Touchpad).
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        return Touchpad.onMotion(e, getWindow(), this) || super.onGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        Touchpad.onKey(e);
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

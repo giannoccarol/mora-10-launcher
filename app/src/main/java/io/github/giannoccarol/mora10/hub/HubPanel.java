@@ -83,6 +83,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final KeyButton unreadButton;
     /** The disc that writes: where the trackpad lands when it comes down from the list. */
     private final KeyButton composeKey;
+    /** The disc that takes its place while rows are being picked: done with picking. */
+    private final KeyButton doneKey;
     /** Height of the keys of the bottom row, and of the room they take with what is around them. */
     private static final int KEY = 72;
     private static final int BAR = 92;
@@ -311,24 +313,34 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
         column.addView(bar, over(BAR + rise));
 
-        // While rows are picked the keys are what can be done with them all.
+        // While rows are picked the keys are what can be done with them all, and the disc
+        // between them ends the picking.
         pickBar = new LinearLayout(c);
         pickBar.setOrientation(LinearLayout.HORIZONTAL);
         pickBar.setClipChildren(false);
         pickBar.setClipToPadding(false);
-        Ui.pad(pickBar, 12, 8, 12, 12);
+        Ui.pad(pickBar, 12, BAR - KEY - 12 + rise, 12, 12);
+        doneKey = new KeyButton(c, look, Glyph.CHECK).primary().round().glyphSize(40);
+        doneKey.setContentDescription(c.getString(R.string.hub_done));
+        doneKey.setOnClickListener(v -> onPickBar(4));
         KeyButton[] pickKeys = {
                 pickKey(Glyph.READ, R.string.hub_read, 0), pickKey(Glyph.solid(Glyph.FLAG), R.string.hub_flag, 1),
-                pickKey(Glyph.solid(Glyph.CLOCK), R.string.hub_later, 2),
-                pickKey(Glyph.solid(Glyph.TRASH), R.string.delete, 3).tone(look.dangerTonal, look.danger),
-                pickKey(Glyph.CHECK, R.string.hub_done, 4).primary()};
+                doneKey, pickKey(Glyph.solid(Glyph.CLOCK), R.string.hub_later, 2),
+                pickKey(Glyph.solid(Glyph.TRASH), R.string.delete, 3).tone(look.dangerTonal, look.danger)};
         for (int i = 0; i < pickKeys.length; i++) {
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
+            LinearLayout.LayoutParams klp;
+            if (pickKeys[i] == doneKey) {
+                klp = new LinearLayout.LayoutParams(Ui.u(DISC), Ui.u(DISC));
+                klp.gravity = Gravity.BOTTOM;
+                klp.bottomMargin = Ui.u(DISC_LIFT);
+            } else {
+                klp = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
+            }
             if (i > 0) klp.leftMargin = Ui.u(8);
             pickBar.addView(pickKeys[i].raised(), klp);
         }
         pickBar.setVisibility(GONE);
-        column.addView(pickBar, over(BAR));
+        column.addView(pickBar, over(BAR + rise));
         // The last rows come up clear of the keys; the disc may stand over the foot of one.
         list.setPadding(0, 0, 0, Ui.u(BAR));
         emptyBox.setPadding(0, 0, 0, Ui.u(BAR));
@@ -1235,11 +1247,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             return true;
         }
         // The keys lie over the foot of the list, not under it, so the search for what is next
-        // in a direction does not join them: down from the last row goes to the keys (to the
-        // disc, or to the first of those for the rows picked), up from a key back to the list.
+        // in a direction does not join them: down from the last row goes to the disc (the one
+        // that writes, or the one that ends the picking), up from a key back to the list.
         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !event.isShiftPressed() && list.hasFocus()
                 && pos >= list.count() - 1) {
-            (list.picking() ? pickBar.getChildAt(0) : composeKey).requestFocus();
+            (list.picking() ? doneKey : composeKey).requestFocus();
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && (bar.hasFocus() || pickBar.hasFocus())

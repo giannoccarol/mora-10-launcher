@@ -47,7 +47,8 @@ installed on a phone yet; bb2droid's `main` pins 0.7.5.
   foot of the screen and its rows pass under the keys, showing between one and the next. The
   keys cast a light shadow so that they do not run into what is under them, and the last rows
   come up clear of them. A touch between the keys goes to the row under it. The keys for the
-  rows picked lie over the list in the same way.
+  rows picked lie over the list in the same way, and there the disc is "Done": it stands
+  between Read and Flag on one side and Later and Delete on the other.
 - **The trackpad in a Hub opened with a finger.** The first move of the trackpad took the focus
   to an icon of the home hidden behind the Hub, and the next ones moved it about there. Now
   nothing of the home takes the focus while the Hub is open, and the first move puts it on the
@@ -155,11 +156,12 @@ with the three keys (signed with the platform's test key):
 - The Hub's keys, square emulator, light and dark: each key does what it did (accounts, unread
   with its chosen look, the compose panel from the disc, search, more); the list scrolled to its
   end leaves the last row clear of the keys; a touch in the strip above the keys opens the row
-  under it; picking rows brings its five keys over the list, and "Deleted, Undo" shows above
-  the disc. Tall emulator: the same row, with the unread key down to its icon in Italian.
+  under it; picking rows brings its four keys and the "Done" disc over the list, the disc
+  ends the picking, and "Deleted, Undo" shows above the disc. Tall emulator: the same row, with the unread key down to its icon in Italian.
 - The trackpad, square emulator, after opening the Hub with a swipe: the first move down lands
   on the first row (read from the focused view in `dumpsys activity top`), fifteen more reach
   the disc and stay there, right and left move along the keys, up returns to the last row.
+  The same while rows are picked, where down from the last row lands on "Done".
 - Debug, preview and release builds, the bundle, the Android 11 compile check, `search-check`,
   `hub-check` on the square emulator. On the tall one `hub-check` counts one row more, a
   notice of that emulator's own system ("Set a screen lock"), not something of the launcher.

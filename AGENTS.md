@@ -80,8 +80,9 @@ margins) is worked out from the size of the view, never from a device name.
   kept with them). `python3 tools/icon.py` writes everything from them: the front layer as a
   bitmap per density (the colour drawing has gradients a vector drawable cannot draw), the white
   back layer, the monochrome layer as a vector, `docs/icon.svg` and `docs/icon.png`; then
-  `tools/store/make_graphics.py` makes the Play icon and feature graphic. The guide's welcome
-  picture draws the same berry flat, in the guide's style (`tools/berry.py`).
+  `tools/store/make_graphics.py` makes the Play icon and feature graphic. The berry is also the
+  subject of the guide's welcome picture: that layer is a bitmap written by `tools/icon.py`
+  (`drawable-nodpi/setup_welcome_main.png`), and `tools/setup_art.py` leaves it alone.
 - Text is written with `Ui.regular`, `Ui.semibold` and `Ui.light`, never with a typeface made
   where it is used: they are the phone's own font, or Source Sans 3 when the settings ask for the
   launcher's (`Prefs.OWN_FONT`, loaded by `Ui.fonts`). The home is made again when the choice

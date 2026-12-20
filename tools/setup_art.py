@@ -12,6 +12,7 @@ layers that the guide animates apart: `back` (dot screens and the pale disc), `m
 subject) and `float` (small things that bob around it). The same shapes are written as SVG to
 the preview directory when one is given, to look at them without building the app.
 """
+import base64
 import math
 import os
 import sys
@@ -203,36 +204,6 @@ def sparkle(a, cx, cy, r, fill=WHITE):
     a.shape(star(cx, cy, r), fill, 2.6)
 
 
-def berry(a, cx, cy, height):
-    """The launcher's berry, as tools/berry.py draws it, `height` tall and centred on (cx, cy): the
-    same shapes, with flat colours and the guide's hard shadow."""
-    import berry as shapes
-    top, bottom = 302.0, 1618.0  # the ink around the stem's end and under the last key
-    k = height / (bottom - top)
-    my = (top + bottom) / 2
-
-    def T(x, y):
-        return cx + (x - shapes.CX) * k, cy + (y - my) * k
-    items = shapes.berry_items(T, k)
-    a.group_begin(0, 0, 0, 3, 4)
-    for it in items:
-        if it.get("silhouette"):
-            _berry_item(a, it)
-    a.group_end()
-    for it in items:
-        _berry_item(a, it)
-
-
-def _berry_item(a, it):
-    import berry as shapes
-    if "stroke" in it:
-        a.add(it["d"], None, it["stroke"], it["width"], it.get("alpha", 1.0))
-    elif "grad" in it:
-        a.add(it["d"], shapes.mix(it["grad"][4], it["grad"][5], 0.5))
-    else:
-        a.add(it["d"], it["fill"], alpha=it.get("alpha", 1.0))
-
-
 def bubble(a, x, y, w, h, fill, tail="left"):
     r = h * 0.36
     if tail == "left":
@@ -257,8 +228,8 @@ def welcome():
     a.line("M36 198 A24 24 0 0 1 60 222", INK, 2.6)
     a.line("M28 206 A32 32 0 0 1 60 230", INK, 2.6)
 
-    a.on("main")
-    berry(a, 120, 126, 140)
+    # The subject, the launcher's berry, is the icon's own drawing: tools/icon.py writes it as a
+    # bitmap (drawable-nodpi/setup_welcome_main.png), so this picture has no "main" layer here.
 
     a.on("float")
     # A message, a frame and a search: what the launcher is about.
@@ -660,6 +631,10 @@ SPOT_ALL = [spot_hub, spot_frames, spot_inbox, spot_search, spot_frequent]
 ALL = [welcome, home, hub, more, done]
 
 
+# Layers that are bitmaps written by another tool: this one leaves them alone.
+BITMAP_LAYERS = {("setup", "welcome", "main"): "app/src/main/res/drawable-nodpi/setup_welcome_main.png"}
+
+
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     res = os.path.join(root, "app", "src", "main", "res", "drawable")
@@ -669,12 +644,24 @@ def main():
         for make in makers:
             a = make()
             for layer in ("back", "main", "float"):
+                if (prefix, a.name, layer) in BITMAP_LAYERS:
+                    continue
                 with open(os.path.join(res, "%s_%s_%s.xml" % (prefix, a.name, layer)), "w", encoding="utf-8") as out:
                     out.write(a.xml(layer))
             if preview:
                 os.makedirs(preview, exist_ok=True)
+                svg = a.svg(bg=CARDS[a.name] if prefix == "setup" else None)
+                bitmap = BITMAP_LAYERS.get((prefix, a.name, "main"))
+                if bitmap:
+                    with open(os.path.join(root, bitmap), "rb") as fh:
+                        data = base64.b64encode(fh.read()).decode("ascii")
+                    # The bitmap subject goes between the back and the float layers, as on screen.
+                    back = a.svg(layers=("back",), bg=CARDS[a.name]).rsplit("</svg>", 1)[0]
+                    front = a.svg(layers=("float",)).split(">", 1)[1]
+                    svg = (back + '  <image width="240" height="240" href="data:image/png;base64,%s"/>\n' % data
+                           + front)
                 with open(os.path.join(preview, "%s_%s.svg" % (prefix, a.name)), "w", encoding="utf-8") as out:
-                    out.write(a.svg(bg=CARDS[a.name] if prefix == "setup" else None))
+                    out.write(svg)
     print("%d pictures written" % (len(ALL) + len(SPOT_ALL)))
 
 

@@ -20,8 +20,11 @@ Writes:
   app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml     the adaptive icon
   app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml     the same with its monochrome layer
   docs/icon.svg, docs/icon.png                           the icon for the README and the web
+  app/src/main/res/drawable-nodpi/setup_welcome_main.png the berry in the guide's welcome picture
 
-tools/store/make_graphics.py makes the Google Play icon and feature graphic with `icon_svg`.
+tools/store/make_graphics.py makes the Google Play icon and feature graphic with `icon_svg`. The
+first-launch guide's welcome picture (tools/setup_art.py) has the same berry as its subject, with
+the hard shadow of the guide's pictures: that layer is a bitmap written here, not a vector.
 With a preview directory, the icon is also drawn there under the usual masks and at small sizes.
 Needs rsvg-convert (librsvg) and Pillow.
 """
@@ -92,6 +95,44 @@ def fit():
             best = (cy, r)
     unit = side / 1024
     return cx * unit, best[0] * unit, math.sqrt(best[1]) * unit
+
+
+@functools.lru_cache(maxsize=None)
+def bounds():
+    """The box around the berry's ink, in the drawing's units."""
+    _, _, side = source()
+    with tempfile.TemporaryDirectory() as d:
+        png = os.path.join(d, "bounds.png")
+        rsvg(open(SOURCE, encoding="utf-8").read(), png, 1024)
+        box = Image.open(png).convert("RGBA").getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+    unit = side / 1024
+    return tuple(v * unit for v in box)
+
+
+GUIDE_INK = (0x15, 0x17, 0x1E)  # tools/setup_art.py INK
+GUIDE_SCALE = 4                  # pixels per unit of the guide's 240-unit frame
+
+
+def guide_berry():
+    """The subject of the guide's welcome picture: the berry 140 units tall, centred on (120, 126)
+    of the 240-unit frame, with a hard shadow 2 units right and 3 down (a little closer than on
+    the other pictures of the guide: the berry has its own outline)."""
+    namespaces, inner, _ = source()
+    x0, y0, x1, y1 = bounds()
+    k = 140.0 / (y1 - y0)
+    size = 240 * GUIDE_SCALE
+    svg = ('<svg %s width="%d" height="%d" viewBox="0 0 240 240"><g transform="translate(120 126) scale(%.6f) '
+           'translate(%.3f %.3f)">%s</g></svg>' % (namespaces, size, size, k, -(x0 + x1) / 2, -(y0 + y1) / 2, inner))
+    with tempfile.TemporaryDirectory() as d:
+        png = os.path.join(d, "berry.png")
+        rsvg(svg, png, size)
+        berry = Image.open(png).convert("RGBA")
+    shadow = Image.new("RGBA", berry.size, GUIDE_INK + (0,))
+    shadow.putalpha(berry.getchannel("A"))
+    out = Image.new("RGBA", berry.size, (0, 0, 0, 0))
+    out.alpha_composite(shadow, (2 * GUIDE_SCALE, 3 * GUIDE_SCALE))
+    out.alpha_composite(berry)
+    return out
 
 
 def icon_svg(size, corner=CORNER, background=BACKGROUND, view=(18, 18, 72, 72), clip=None):
@@ -226,6 +267,9 @@ def main():
     write(os.path.join(RES, "drawable", "ic_launcher_monochrome.xml"), mono_xml())
     write(os.path.join(ROOT, "docs", "icon.svg"), icon_svg(512))
     icon_png(256).save(os.path.join(ROOT, "docs", "icon.png"), optimize=True)
+    guide = os.path.join(RES, "drawable-nodpi", "setup_welcome_main.png")
+    os.makedirs(os.path.dirname(guide), exist_ok=True)
+    guide_berry().save(guide, optimize=True)
     if len(sys.argv) > 1:
         previews(sys.argv[1])
     print("icon written")

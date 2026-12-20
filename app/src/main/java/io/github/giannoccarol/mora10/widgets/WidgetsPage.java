@@ -7,14 +7,22 @@ package io.github.giannoccarol.mora10.widgets;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.PageScroll;
@@ -30,8 +38,14 @@ import java.util.HashMap;
  * launcher's own widgets and those of other apps stand in the same frames, in the order the user
  * put them. The page is there only while it holds something and is turned on in the settings
  * (Prefs.WIDGETS_PAGE): turned off, it keeps its widgets.
+ *
+ * A widget is arranged as on Android's own home. Held, it lifts and follows the finger: the
+ * others make room where it passes, and a place to take it off the page comes down from the top.
+ * Let go, it stands in an outline with handles on its edges that change its size, and two keys
+ * in its corner (what it can be set to, and off the page); a touch anywhere else ends that. A
+ * widget taken off can be put back for a few seconds.
  */
-public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
+public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, WidgetFrame.Host {
     public interface Listener {
         /**
          * A widget was put on the page, or its last one was taken away.
@@ -43,6 +57,11 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
 
     private static final int SIDE = 14;
     private static final int GAP = 12;
+    private static final int MAX_ROWS = 8;
+    /** The keys in the corner of the widget being arranged. */
+    private static final int KEY = 56;
+    /** How long a widget taken off the page can still be put back. */
+    private static final long UNDO_MS = 8000;
 
     private final HomeActivity home;
     private final WidgetHost host;
@@ -52,8 +71,36 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     private final ScrollView scroll;
     private final Flow flow;
     private final ArrayList<WidgetCard> cards = new ArrayList<>();
-    private WidgetCard arranging;
+    private final WidgetFrame frame;
+    private final LinearLayout keys;
+    private final KeyButton removeTarget;
+    private final LinearLayout undoBar;
+    private final int[] at = new int[2];
     private boolean shown;
+
+    /** The widget in the outline, or null. */
+    private WidgetCard chosen;
+    private int resizeFromH;
+    private float resizeFromY;
+
+    /** The widget in the hand, or null. */
+    private WidgetCard dragCard;
+    private boolean dragMoved;
+    private boolean overRemove;
+    /** A drag that begins under the place that removes has to leave it once before it counts. */
+    private boolean removeArmed;
+    private float grabX;
+    private float grabY;
+    private float lastRawX;
+    private float lastRawY;
+    private long reorderAt;
+    /** Where the widget in the hand stood when it was lifted. */
+    private int liftedFrom;
+
+    /** The widget just taken off, while it can still come back. */
+    private WidgetCard removed;
+    private int removedAt;
+    private final Runnable forget = this::forgetRemoved;
 
     public WidgetsPage(HomeActivity home, WidgetHost host, Listener listener) {
         super(home);
@@ -63,20 +110,66 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         look = Look.get(home);
         model = WidgetModel.load(home);
         flow = new Flow(home);
+        // A hold on the empty part of the page brings the home's menu, as on the pages of apps.
+        flow.setOnLongClickListener(v -> {
+            home.showHomeMenu();
+            return true;
+        });
         scroll = new PageScroll(home);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setFocusable(false);
         scroll.setClipToPadding(false);
         scroll.setClipChildren(false);
+        // The column is as tall as the page at least: its empty part is there to be held.
+        scroll.setFillViewport(true);
         scroll.addView(flow, new ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setClipChildren(false);
+
+        // Over the cards, whatever they are lifted to.
+        frame = new WidgetFrame(home, look, this);
+        frame.setTranslationZ(Ui.uf(24));
+        frame.setVisibility(GONE);
+        keys = new LinearLayout(home);
+        keys.setClipChildren(false);
+        keys.setTranslationZ(Ui.uf(24));
+        keys.setVisibility(GONE);
+
+        removeTarget = new KeyButton(home, look, Glyph.TRASH).label(home.getString(R.string.widget_remove_short)).raised();
+        removeTarget.tone(look.dangerTonal, look.danger);
+        removeTarget.setFocusable(false);
+        removeTarget.setClickable(false);
+        removeTarget.setVisibility(GONE);
+        LayoutParams tlp = new LayoutParams(Ui.u(260), Ui.u(64), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tlp.topMargin = Ui.u(14);
+        addView(removeTarget, tlp);
+
+        undoBar = new LinearLayout(home);
+        undoBar.setOrientation(LinearLayout.HORIZONTAL);
+        undoBar.setGravity(Gravity.CENTER_VERTICAL);
+        undoBar.setBackground(look.sheet());
+        undoBar.setElevation(Ui.uf(12));
+        undoBar.setClickable(true);
+        Ui.pad(undoBar, 26, 8, 8, 8);
+        TextView gone = Ui.line(home, 25, look.text, Ui.regular);
+        gone.setText(R.string.widget_removed);
+        undoBar.addView(gone, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        KeyButton undo = new KeyButton(home, look, Glyph.UNDO).label(home.getString(R.string.hub_undo));
+        undo.setContentDescription(home.getString(R.string.hub_undo));
+        undo.setOnClickListener(v -> undoRemove());
+        undoBar.addView(undo, new LinearLayout.LayoutParams(Ui.u(190), Ui.u(58)));
+        undoBar.setVisibility(GONE);
+        LayoutParams ulp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        ulp.leftMargin = ulp.rightMargin = ulp.bottomMargin = Ui.u(SIDE);
+        addView(undoBar, ulp);
+
         build();
     }
 
+    /** Empty once its last widget can no longer be put back. */
     public boolean isEmpty() {
-        return model.items.isEmpty();
+        return model.items.isEmpty() && removed == null;
     }
 
     @Override
@@ -87,25 +180,43 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     /** The page comes into sight or leaves it: the launcher's own widgets wake and rest with it. */
     public void setShown(boolean on) {
         shown = on;
-        for (WidgetCard card : cards) {
-            View v = card.getChildAt(0);
-            if (v instanceof MoraWidget) ((MoraWidget) v).setShown(on);
+        for (WidgetCard card : cards) wake(card, on);
+        if (!on) {
+            if (dragCard != null) released(dragCard, false);
+            choose(null);
+            // Out of sight, nothing is left to put back: the page may go with its last widget.
+            if (removed != null) App.MAIN.post(forget);
         }
-        if (!on && arranging != null) arranging.setArranging(false);
+    }
+
+    private static void wake(WidgetCard card, boolean on) {
+        View v = card.getChildAt(0);
+        if (v instanceof MoraWidget) ((MoraWidget) v).setShown(on);
     }
 
     /** Something the widgets read was just allowed (the calendar, the contacts): they read it. */
     public void refresh() {
         if (!shown) return;
-        setShown(false);
-        setShown(true);
+        for (WidgetCard card : cards) wake(card, false);
+        for (WidgetCard card : cards) wake(card, true);
     }
 
-    /** Back: a card being arranged is set down. False when there was nothing to undo. */
+    /** Back: the widget being arranged is left as it is. False when there was nothing to end. */
     public boolean onBack() {
-        if (arranging == null) return false;
-        arranging.setArranging(false);
+        if (chosen == null) return false;
+        choose(null);
         return true;
+    }
+
+    /** The Menu key on a widget that has the focus: it is arranged, or left as it is. */
+    public boolean onMenuKey(View focus) {
+        for (View v = focus; v != null && v != this; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (v instanceof WidgetCard) {
+                choose(chosen == v ? null : (WidgetCard) v);
+                return true;
+            }
+        }
+        return false;
     }
 
     public View firstCard() {
@@ -113,13 +224,17 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     }
 
     private void build() {
-        flow.removeAllViews();
+        for (WidgetCard card : cards) flow.removeView(card);
         cards.clear();
+        if (frame.getParent() == null) {
+            flow.addView(frame);
+            flow.addView(keys);
+        }
         for (WidgetModel.Item it : new ArrayList<>(model.items)) {
             WidgetCard card = card(it);
             if (card == null) continue;
+            flow.addView(card, cards.size());
             cards.add(card);
-            flow.addView(card);
         }
         setShown(shown);
     }
@@ -176,14 +291,19 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     private void append(WidgetModel.Item it) {
         model.items.add(it);
         model.save(home);
-        WidgetCard card = card(it);
+        final WidgetCard card = card(it);
         if (card != null) {
+            flow.addView(card, cards.size());
             cards.add(card);
-            flow.addView(card);
-            View v = card.getChildAt(0);
-            if (v instanceof MoraWidget) ((MoraWidget) v).setShown(shown);
+            wake(card, shown);
             if (Motion.on()) Motion.rise(card, 0);
-            scroll.post(() -> scroll.smoothScrollTo(0, flow.getHeight()));
+            // It comes in sight in its outline, ready to be given another size, as a widget
+            // just set down on Android's home.
+            scroll.post(() -> {
+                if (!cards.contains(card)) return;
+                choose(card);
+                scroll.smoothScrollTo(0, flow.getHeight());
+            });
         }
         listener.onWidgetsChanged(true);
     }
@@ -200,7 +320,125 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         return direction == FOCUS_LEFT ? home.focusFromWidgetsEdge(focused) : focused;
     }
 
-    // ---- arranging -----------------------------------------------------------------------
+    // ---- the outline ---------------------------------------------------------------------
+
+    // A touch anywhere but on the handles and the keys of the widget in the outline ends it, and
+    // then does what it would have done.
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && chosen != null && !onControls(e.getRawX(), e.getRawY())) {
+            choose(null);
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private boolean onControls(float rawX, float rawY) {
+        frame.getLocationOnScreen(at);
+        if (frame.handleAt(rawX - at[0], rawY - at[1]) != 0) return true;
+        keys.getLocationOnScreen(at);
+        return rawX >= at[0] && rawX < at[0] + keys.getWidth() && rawY >= at[1] && rawY < at[1] + keys.getHeight();
+    }
+
+    @Override
+    public void choose(WidgetCard card) {
+        if (chosen == card) return;
+        if (chosen != null) chosen.setChosen(false);
+        chosen = card;
+        if (card == null) {
+            frame.setVisibility(GONE);
+            keys.setVisibility(GONE);
+        } else {
+            card.setChosen(true);
+            keys.removeAllViews();
+            if (card.settings != null) keys.addView(cornerKey(Glyph.GEAR, R.string.sec_settings, false, card.settings));
+            keys.addView(cornerKey(Glyph.TRASH, R.string.widget_remove, true, () -> remove(card)));
+            for (View v : new View[] {frame, keys}) {
+                v.animate().cancel();
+                v.setTranslationX(0f);
+                v.setTranslationY(0f);
+                v.setVisibility(VISIBLE);
+                v.setAlpha(0f);
+                v.animate().alpha(1f).setDuration(Motion.QUICK).start();
+            }
+            reveal(card);
+        }
+        flow.requestLayout();
+    }
+
+    private KeyButton cornerKey(String glyph, int name, boolean danger, final Runnable run) {
+        KeyButton k = new KeyButton(home, look, glyph).round().raised().glyphSize(26);
+        if (danger) k.tone(look.dangerTonal, look.danger);
+        k.setContentDescription(home.getString(name));
+        // The arrows move the widget while it is arranged: these are for the finger.
+        k.setFocusable(false);
+        k.setOnClickListener(v -> run.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.u(KEY), Ui.u(KEY));
+        lp.leftMargin = keys.getChildCount() > 0 ? Ui.u(8) : 0;
+        k.setLayoutParams(lp);
+        return k;
+    }
+
+    /** Brings a card in sight, with the room its outline takes. */
+    private void reveal(final WidgetCard card) {
+        scroll.post(() -> {
+            if (!cards.contains(card) || card.getHeight() == 0) return;
+            int out = Ui.u(WidgetFrame.OUT);
+            card.requestRectangleOnScreen(new Rect(0, -out, card.getWidth(), card.getHeight() + out), false);
+        });
+    }
+
+    @Override
+    public void resizeStarted(int handle, float rawX, float rawY) {
+        if (chosen == null) return;
+        resizeFromH = chosen.item.h;
+        resizeFromY = rawY;
+        Haptics.lift(chosen);
+    }
+
+    @Override
+    public void resizeTo(int handle, float rawX, float rawY) {
+        WidgetCard c = chosen;
+        if (c == null) return;
+        int w = c.item.w;
+        int h = c.item.h;
+        if (handle == WidgetFrame.BOTTOM) {
+            float row = flow.row(flow.getWidth()) + Ui.u(GAP);
+            h = resizeFromH + Math.round((rawY - resizeFromY) / row);
+        } else {
+            // The edge goes to the nearer of the two places it can stand in: the middle of the
+            // page or its far side.
+            flow.getLocationOnScreen(at);
+            float x = (rawX - at[0]) / Math.max(1f, flow.getWidth());
+            if (handle == WidgetFrame.RIGHT) w = x > 0.75f ? WidgetModel.COLS : WidgetModel.COLS / 2;
+            else w = x < 0.25f ? WidgetModel.COLS : WidgetModel.COLS / 2;
+        }
+        h = Math.max(1, Math.min(MAX_ROWS, h));
+        if (w != c.item.w || h != c.item.h) {
+            Haptics.tick(c);
+            resize(c, w, h);
+        }
+    }
+
+    @Override
+    public void resizeEnded() {
+        if (chosen != null) Haptics.drop(chosen);
+    }
+
+    @Override
+    public void resize(WidgetCard card, int w, int h) {
+        w = w >= WidgetModel.COLS ? WidgetModel.COLS : WidgetModel.COLS / 2;
+        h = Math.max(1, Math.min(MAX_ROWS, h));
+        if (w == card.item.w && h == card.item.h) return;
+        final HashMap<View, float[]> from = positions();
+        card.item.w = w;
+        card.item.h = h;
+        model.save(home);
+        flow.requestLayout();
+        settle(from);
+        if (!isInTouchMode()) reveal(card);
+    }
+
+    // ---- the hand ------------------------------------------------------------------------
 
     @Override
     public WidgetHost widgets() {
@@ -208,37 +446,181 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
     }
 
     @Override
-    public void arranging(WidgetCard card, boolean on) {
-        if (on) {
-            if (arranging != null && arranging != card) arranging.setArranging(false);
-            arranging = card;
-        } else if (arranging == card) {
-            arranging = null;
+    public void lifted(WidgetCard card, float rawX, float rawY) {
+        choose(null);
+        dragCard = card;
+        liftedFrom = cards.indexOf(card);
+        dragMoved = false;
+        overRemove = false;
+        flow.getLocationOnScreen(at);
+        grabX = rawX - at[0] - card.getLeft();
+        grabY = rawY - at[1] - card.getTop();
+        lastRawX = rawX;
+        lastRawY = rawY;
+        card.setLifted(true);
+        Haptics.lift(card);
+    }
+
+    @Override
+    public void dragged(WidgetCard card, float rawX, float rawY) {
+        if (card != dragCard) return;
+        lastRawX = rawX;
+        lastRawY = rawY;
+        if (!dragMoved) {
+            dragMoved = true;
+            removeArmed = false;
+            showRemoveTarget(true);
+            postOnAnimation(autoScroll);
         }
+        follow();
+        boolean over = overRemoveTarget();
+        if (!over) removeArmed = true;
+        setOverRemove(over && removeArmed);
+        if (!overRemove) reorder();
+    }
+
+    /** Keeps the card under the finger, wherever the page has laid it out meanwhile. */
+    private void follow() {
+        if (dragCard == null || !dragMoved) return;
+        flow.getLocationOnScreen(at);
+        dragCard.setTranslationX(lastRawX - at[0] - grabX - dragCard.getLeft());
+        dragCard.setTranslationY(lastRawY - at[1] - grabY - dragCard.getTop());
+    }
+
+    private boolean overRemoveTarget() {
+        removeTarget.getLocationOnScreen(at);
+        float reach = Ui.uf(40);
+        return lastRawY < at[1] + removeTarget.getHeight() + Ui.uf(24)
+                && lastRawX > at[0] - reach && lastRawX < at[0] + removeTarget.getWidth() + reach;
+    }
+
+    private void setOverRemove(boolean over) {
+        if (over == overRemove) return;
+        overRemove = over;
+        Haptics.threshold(removeTarget, over);
+        removeTarget.tone(over ? look.danger : look.dangerTonal, over ? 0xFFFFFFFF : look.danger);
+        removeTarget.invalidate();
+        removeTarget.animate().scaleX(over ? 1.08f : 1f).scaleY(over ? 1.08f : 1f).setDuration(Motion.QUICK).start();
+        if (dragCard != null) dragCard.setLeaving(over);
+    }
+
+    private void showRemoveTarget(boolean on) {
+        removeTarget.animate().cancel();
+        if (on) {
+            removeTarget.tone(look.dangerTonal, look.danger);
+            removeTarget.setScaleX(1f);
+            removeTarget.setScaleY(1f);
+            removeTarget.setVisibility(VISIBLE);
+            removeTarget.setAlpha(0f);
+            removeTarget.setTranslationY(-Ui.uf(40));
+            removeTarget.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+        } else if (removeTarget.getVisibility() == VISIBLE) {
+            removeTarget.animate().alpha(0f).translationY(-Ui.uf(40)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+                    .withEndAction(() -> removeTarget.setVisibility(GONE)).start();
+        }
+    }
+
+    /**
+     * The card in the hand takes the place of the one it is carried over, once its middle is
+     * past the middle of that one: the others close up behind it and make room in front.
+     */
+    private void reorder() {
+        long now = SystemClock.uptimeMillis();
+        if (dragCard == null || now - reorderAt < 200) return;
+        float cx = dragCard.getLeft() + dragCard.getTranslationX() + dragCard.getWidth() / 2f;
+        float cy = dragCard.getTop() + dragCard.getTranslationY() + dragCard.getHeight() / 2f;
+        int from = cards.indexOf(dragCard);
+        for (int i = 0; i < cards.size(); i++) {
+            WidgetCard other = cards.get(i);
+            if (other == dragCard) continue;
+            if (cx < other.getLeft() || cx > other.getRight() || cy < other.getTop() || cy > other.getBottom()) continue;
+            // Side by side they change places along the row, otherwise down the page.
+            int shared = Math.min(other.getBottom(), dragCard.getBottom()) - Math.max(other.getTop(), dragCard.getTop());
+            boolean sameRow = shared > Math.min(other.getHeight(), dragCard.getHeight()) / 2;
+            float mid = sameRow ? (other.getLeft() + other.getRight()) / 2f : (other.getTop() + other.getBottom()) / 2f;
+            float mine = sameRow ? cx : cy;
+            if (i > from ? mine > mid : mine < mid) {
+                reorderAt = now;
+                Haptics.tick(dragCard);
+                place(dragCard, i);
+            }
+            return;
+        }
+        // Over no widget: the empty half of a row, where it goes after the widget on its left,
+        // or the end of the page, where it goes after the last one.
+        WidgetCard before = null;
+        WidgetCard last = null;
+        for (WidgetCard other : cards) {
+            if (other == dragCard) continue;
+            last = other;
+            if (cy >= other.getTop() && cy <= other.getBottom() && cx > other.getRight()) before = other;
+        }
+        if (before == null && last != null && cy > last.getBottom()) before = last;
+        if (before == null) return;
+        int to = cards.indexOf(before) + 1;
+        if (from < to) to--;
+        if (to != from) {
+            reorderAt = now;
+            Haptics.tick(dragCard);
+            place(dragCard, to);
+        }
+    }
+
+    // Near the top and the bottom of the page the column moves under the card in the hand.
+    private final Runnable autoScroll = new Runnable() {
+        @Override
+        public void run() {
+            if (dragCard == null || !dragMoved) return;
+            getLocationOnScreen(at);
+            float y = lastRawY - at[1];
+            float band = Ui.uf(110);
+            float top = removeTarget.getBottom() + Ui.uf(24);
+            int by = 0;
+            if (y > getHeight() - band) {
+                by = Math.round(Ui.uf(18) * Math.min(1f, (y - (getHeight() - band)) / band));
+            } else if (!overRemove && y < top + band) {
+                by = -Math.round(Ui.uf(18) * Math.min(1f, (top + band - y) / band));
+            }
+            if (by != 0 && scroll.canScrollVertically(by)) {
+                scroll.scrollBy(0, by);
+                follow();
+                if (!overRemove) reorder();
+            }
+            postOnAnimation(this);
+        }
+    };
+
+    @Override
+    public void released(WidgetCard card, boolean moved) {
+        if (card != dragCard) return;
+        boolean take = moved && overRemove;
+        dragCard = null;
+        dragMoved = false;
+        if (overRemove) setOverRemove(false);
+        showRemoveTarget(false);
+        if (take) {
+            Haptics.done(card);
+            remove(card);
+            // On its way up it took the places it passed over: put back, it returns to the one
+            // it was lifted from.
+            if (liftedFrom >= 0) removedAt = liftedFrom;
+            return;
+        }
+        card.setLifted(false);
+        Haptics.drop(card);
+        choose(card);
     }
 
     @Override
     public void move(WidgetCard card, int by) {
-        int at = cards.indexOf(card);
-        int to = at + by;
-        if (at < 0 || to < 0 || to >= cards.size()) return;
-        place(card, to);
-    }
-
-    @Override
-    public void dropped(WidgetCard card, float x, float y) {
-        // It takes the place of the card it was let go over, or goes back to its own.
-        int to = cards.indexOf(card);
-        for (int i = 0; i < cards.size(); i++) {
-            WidgetCard other = cards.get(i);
-            if (other == card) continue;
-            if (x >= other.getLeft() && x <= other.getRight() && y >= other.getTop() && y <= other.getBottom()) {
-                to = i;
-                break;
-            }
+        int from = cards.indexOf(card);
+        int to = from + by;
+        if (from < 0 || to < 0 || to >= cards.size()) {
+            Haptics.refuse(card);
+            return;
         }
-        card.animate().translationX(0f).translationY(0f).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
-        if (to != cards.indexOf(card)) place(card, to);
+        place(card, to);
+        reveal(card);
     }
 
     private void place(WidgetCard card, int to) {
@@ -248,34 +630,81 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         model.items.remove(card.item);
         model.items.add(to, card.item);
         model.save(home);
-        flow.removeView(card);
-        flow.addView(card, to);
-        settle(from);
-    }
-
-    @Override
-    public void resize(WidgetCard card, boolean width, int by) {
-        final HashMap<View, float[]> from = positions();
-        if (width) card.item.w = card.item.w >= WidgetModel.COLS ? WidgetModel.COLS / 2 : WidgetModel.COLS;
-        else card.item.h = Math.max(1, Math.min(8, card.item.h + by));
-        model.save(home);
+        // The card stays the child it was: taking it out of the column would end the touch
+        // that carries it. The column is laid out in the order of the list.
         flow.requestLayout();
         settle(from);
     }
 
     @Override
     public void remove(WidgetCard card) {
+        // One at a time: the one taken off before is gone for good.
+        forgetRemoved();
         final HashMap<View, float[]> from = positions();
-        card.setArranging(false);
-        if (!card.item.own()) host.remove(card.item.id);
-        View v = card.getChildAt(0);
-        if (v instanceof MoraWidget) ((MoraWidget) v).setShown(false);
+        if (chosen == card) choose(null);
+        boolean focused = card.hasFocus();
+        wake(card, false);
+        removedAt = cards.indexOf(card);
+        removed = card;
         cards.remove(card);
         model.items.remove(card.item);
         model.save(home);
         flow.removeView(card);
         settle(from);
+        if (focused && !cards.isEmpty()) cards.get(Math.min(removedAt, cards.size() - 1)).requestFocus();
+        showUndo(true);
+        App.MAIN.removeCallbacks(forget);
+        App.MAIN.postDelayed(forget, UNDO_MS);
+    }
+
+    private void undoRemove() {
+        final WidgetCard card = removed;
+        if (card == null) return;
+        App.MAIN.removeCallbacks(forget);
+        removed = null;
+        final HashMap<View, float[]> from = positions();
+        int to = Math.max(0, Math.min(removedAt, cards.size()));
+        card.animate().cancel();
+        card.setTranslationX(0f);
+        card.setTranslationY(0f);
+        card.setTranslationZ(0f);
+        card.setScaleX(1f);
+        card.setScaleY(1f);
+        card.setAlpha(1f);
+        cards.add(to, card);
+        model.items.add(to, card.item);
+        model.save(home);
+        flow.addView(card, to);
+        wake(card, shown);
+        showUndo(false);
+        settle(from);
+        if (Motion.on()) Motion.rise(card, 0);
+        reveal(card);
+    }
+
+    /** The time to put it back is over: a widget of another app is given back to the system. */
+    private void forgetRemoved() {
+        App.MAIN.removeCallbacks(forget);
+        WidgetCard card = removed;
+        if (card == null) return;
+        removed = null;
+        if (!card.item.own()) host.remove(card.item.id);
+        showUndo(false);
         if (model.items.isEmpty()) listener.onWidgetsChanged(false);
+    }
+
+    private void showUndo(boolean on) {
+        if (on == (undoBar.getVisibility() == VISIBLE)) return;
+        undoBar.animate().cancel();
+        if (on) {
+            undoBar.setVisibility(VISIBLE);
+            undoBar.setAlpha(0f);
+            undoBar.setTranslationY(Ui.uf(30));
+            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+        } else {
+            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+                    .withEndAction(() -> undoBar.setVisibility(GONE)).start();
+        }
     }
 
     private HashMap<View, float[]> positions() {
@@ -290,18 +719,28 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         Motion.beforeDraw(flow, () -> {
             for (WidgetCard c : cards) {
                 float[] was = from.get(c);
-                if (was == null || c.arranging()) continue;
+                // The one in the hand is where the finger is.
+                if (was == null || c == dragCard) continue;
                 float dx = was[0] - c.getLeft();
                 float dy = was[1] - c.getTop();
                 if (dx == 0 && dy == 0) continue;
-                c.setTranslationX(dx);
-                c.setTranslationY(dy);
-                c.animate().translationX(0f).translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+                slide(c, dx, dy);
+                if (c == chosen) {
+                    // Its outline and its keys go with it.
+                    slide(frame, dx, dy);
+                    slide(keys, dx, dy);
+                }
             }
         });
     }
 
-    /** Lays the cards out row by row, each in the first place where it fits. */
+    private static void slide(View v, float dx, float dy) {
+        v.setTranslationX(dx);
+        v.setTranslationY(dy);
+        v.animate().translationX(0f).translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+    }
+
+    /** Lays the cards out row by row in their order, each in the first place where it fits. */
     private final class Flow extends ViewGroup {
         Flow(Context c) {
             super(c);
@@ -312,7 +751,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
             return (width - Ui.u(SIDE * 2) - Ui.u(GAP) * (WidgetModel.COLS - 1)) / WidgetModel.COLS;
         }
 
-        private int row(int width) {
+        int row(int width) {
             return Math.round(cell(width) * 0.62f);
         }
 
@@ -320,12 +759,16 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
         protected void onMeasure(int widthSpec, int heightSpec) {
             int width = MeasureSpec.getSize(widthSpec);
             int bottom = arrange(width, false);
-            setMeasuredDimension(width, bottom + Ui.u(SIDE));
+            // Under the widget in the outline there is room for the handle of its lower edge.
+            int height = bottom + Ui.u(SIDE) + (chosen != null ? Ui.u(WidgetFrame.OUT) : 0);
+            if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) height = Math.max(height, MeasureSpec.getSize(heightSpec));
+            setMeasuredDimension(width, height);
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             arrange(r - l, true);
+            follow();
         }
 
         private int arrange(int width, boolean lay) {
@@ -335,8 +778,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
             // How far down each column is taken.
             int[] filled = new int[WidgetModel.COLS];
             int bottom = Ui.u(SIDE);
-            for (int i = 0; i < getChildCount(); i++) {
-                WidgetCard card = (WidgetCard) getChildAt(i);
+            for (WidgetCard card : cards) {
                 int cols = Math.min(WidgetModel.COLS, card.item.w);
                 int bestCol = 0;
                 int bestRow = Integer.MAX_VALUE;
@@ -352,16 +794,43 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host {
                 int h = card.item.h * rowH + (card.item.h - 1) * gap;
                 int left = Ui.u(SIDE) + bestCol * (cell + gap);
                 int top = Ui.u(SIDE) + bestRow * (rowH + gap);
+                card.col = bestCol;
                 if (lay) {
                     card.layout(left, top, left + w, top + h);
                 } else {
                     card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                             MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
                 }
+                if (card == chosen) around(left, top, w, h, lay);
                 for (int k = bestCol; k < bestCol + cols; k++) filled[k] = bestRow + card.item.h;
                 bottom = Math.max(bottom, top + h);
             }
             return bottom;
+        }
+
+        /** The outline goes around the chosen card, and its keys in the card's lower corner. */
+        private void around(int left, int top, int w, int h, boolean lay) {
+            int out = Ui.u(WidgetFrame.OUT);
+            if (!lay) {
+                frame.measure(MeasureSpec.makeMeasureSpec(w + 2 * out, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(h + 2 * out, MeasureSpec.EXACTLY));
+                keys.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                return;
+            }
+            frame.layout(left - out, top - out, left + w + out, top + h + out);
+            // A half-width widget shows the edge that has somewhere to go: the one towards the
+            // middle of the page. A full one can only be made narrower from the right.
+            boolean right = chosen.item.w >= WidgetModel.COLS || chosen.col == 0;
+            frame.setHandles((right ? WidgetFrame.RIGHT : WidgetFrame.LEFT) | WidgetFrame.BOTTOM);
+            int in = Ui.u(10);
+            int kw = keys.getMeasuredWidth();
+            int kh = keys.getMeasuredHeight();
+            int kTop = top + Math.max((h - kh) / 2, h - in - kh);
+            // On a low widget the keys stand at the height of the right handle: they keep clear of it.
+            boolean beside = right && kTop < top + h / 2 + Ui.u(16) && kTop + kh > top + h / 2 - Ui.u(16);
+            int kRight = left + w - (beside ? Ui.u(30) : in);
+            keys.layout(kRight - kw, kTop, kRight, kTop + kh);
         }
     }
 }

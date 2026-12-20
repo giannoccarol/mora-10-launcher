@@ -29,10 +29,9 @@
     <string name="menu_edit_home">Rearrange icons</string>
     <string name="widget_add">Add a widget</string>
     <string name="widget_gone">This widget\'s app is gone. Hold it to take it off the page.</string>
-    <string name="widget_width">Half width or full width</string>
-    <string name="widget_taller">Taller</string>
-    <string name="widget_shorter">Shorter</string>
     <string name="widget_remove">Take off the page</string>
+    <string name="widget_remove_short">Remove</string>
+    <string name="widget_removed">Widget taken off the page</string>
     <string name="widget_clock">Clock</string>
     <string name="widget_clock_about">The time, the date and the next alarm</string>
     <string name="widget_clock_face">Shown with</string>

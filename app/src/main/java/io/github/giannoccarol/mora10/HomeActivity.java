@@ -2112,6 +2112,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (code == KeyEvent.KEYCODE_MENU) {
                 if (focus instanceof IconView) showIconMenu((IconView) focus);
                 else if (focus instanceof FrameView) showFrameMenu((FrameView) focus);
+                else if (pager.currentView() == widgetsPage && widgetsPage.onMenuKey(focus)) return true;
                 else showHomeMenu();
                 return true;
             }

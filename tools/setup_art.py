@@ -32,9 +32,6 @@ LILAC = "#9B8CFF"
 INDIGO = "#4F5BD5"
 ORANGE = "#FF8A3D"
 KEY = "#2A2F3D"
-KEY_TOP = "#4A5268"
-KEY_TEN = "#1B1F2A"
-KEY_TEN_TOP = "#2D3342"
 SCREEN = "#1B2130"
 WOOD = "#F2A65A"
 WOOD_DARK = "#D9853B"
@@ -185,6 +182,8 @@ class Art:
                 if stroke:
                     a.append('android:strokeColor="%s" android:strokeWidth="%s"' % (stroke, f(sw)))
                     a.append('android:strokeLineJoin="round" android:strokeLineCap="round"')
+                    if alpha < 1 and not fill:
+                        a.append('android:strokeAlpha="%s"' % f(alpha))
                 out.append("%s<path %s />" % (ind, " ".join(a)))
 
     def xml(self, layer):
@@ -204,39 +203,34 @@ def sparkle(a, cx, cy, r, fill=WHITE):
     a.shape(star(cx, cy, r), fill, 2.6)
 
 
-def keycap(a, x, y, w, h, body=KEY, top=KEY_TOP, r=None, shadow=(3, 4)):
-    """A key of the berry: a dark cap with a lighter face set a little high."""
-    r = r if r is not None else min(w, h) * 0.34
-    a.shape(rrect(x, y, w, h, r), body, SW, shadow)
-    a.add(rrect(x + 3.2, y + 2.6, w - 6.4, h - 8.2, max(1.5, r - 2.4)), top)
+def berry(a, cx, cy, height):
+    """The launcher's berry, as tools/berry.py draws it, `height` tall and centred on (cx, cy): the
+    same shapes, with flat colours and the guide's hard shadow."""
+    import berry as shapes
+    top, bottom = 302.0, 1618.0  # the ink around the stem's end and under the last key
+    k = height / (bottom - top)
+    my = (top + bottom) / 2
+
+    def T(x, y):
+        return cx + (x - shapes.CX) * k, cy + (y - my) * k
+    items = shapes.berry_items(T, k)
+    a.group_begin(0, 0, 0, 3, 4)
+    for it in items:
+        if it.get("silhouette"):
+            _berry_item(a, it)
+    a.group_end()
+    for it in items:
+        _berry_item(a, it)
 
 
-def berry(a, ox, oy, s):
-    """The launcher's berry (docs/icon.svg), scaled: six keys, two leaves, the ten."""
-    def X(v):
-        return ox + v * s
-
-    def Y(v):
-        return oy + v * s
-    leaf1 = "M%s %s C%s %s %s %s %s %s C%s %s %s %s %s %s Z" % tuple(f(v) for v in (
-        X(52.6), Y(38.6), X(52.8), Y(30.6), X(47.2), Y(25.2), X(38.2), Y(24.8),
-        X(38), Y(33.2), X(43.4), Y(38.6), X(52.6), Y(38.6)))
-    leaf2 = "M%s %s C%s %s %s %s %s %s C%s %s %s %s %s %s Z" % tuple(f(v) for v in (
-        X(55.4), Y(38.6), X(55.4), Y(33.2), X(60.2), Y(29.2), X(69.4), Y(29),
-        X(69.2), Y(34.8), X(64.4), Y(38.6), X(55.4), Y(38.6)))
-    a.shape(leaf1, BLUE, SW, (2.5, 3))
-    a.shape(leaf2, BLUE, SW, (2.5, 3))
-    a.line("M%s %s L%s %s" % (f(X(50.4)), f(Y(36.6)), f(X(43.2)), f(Y(29.6))), INK, 2.2)
-    a.line("M%s %s L%s %s" % (f(X(57.6)), f(Y(36.8)), f(X(64.6)), f(Y(32.2))), INK, 2.2)
-    for kx, kw in ((26.9, 16.6), (45.7, 16.6), (64.5, 16.6)):
-        keycap(a, X(kx), Y(41.5), kw * s, 13.4 * s)
-    for kx in (33.5, 55.1):
-        keycap(a, X(kx), Y(57.1), 19.4 * s, 13.4 * s)
-    keycap(a, X(42.8), Y(72.7), 22.4 * s, 13.4 * s, KEY_TEN, KEY_TEN_TOP)
-    a.line("M%s %s L%s %s L%s %s" % (f(X(49.6)), f(Y(76.4)), f(X(51.6)), f(Y(75.1)), f(X(51.6)), f(Y(81.4))), "#2BC2F5", 3)
-    a.line("M%s %s A%s %s 0 1 0 %s %s A%s %s 0 1 0 %s %s Z" % (
-        f(X(54.6)), f(Y(78.3)), f(2.6 * s), f(3.2 * s), f(X(59.8)), f(Y(78.3)), f(2.6 * s), f(3.2 * s),
-        f(X(54.6)), f(Y(78.3))), "#2BC2F5", 3)
+def _berry_item(a, it):
+    import berry as shapes
+    if "stroke" in it:
+        a.add(it["d"], None, it["stroke"], it["width"], it.get("alpha", 1.0))
+    elif "grad" in it:
+        a.add(it["d"], shapes.mix(it["grad"][4], it["grad"][5], 0.5))
+    else:
+        a.add(it["d"], it["fill"], alpha=it.get("alpha", 1.0))
 
 
 def bubble(a, x, y, w, h, fill, tail="left"):
@@ -264,7 +258,7 @@ def welcome():
     a.line("M28 206 A32 32 0 0 1 60 230", INK, 2.6)
 
     a.on("main")
-    berry(a, 120 - 54.0 * 2.2, 128 - 55.4 * 2.2, 2.2)
+    berry(a, 120, 126, 140)
 
     a.on("float")
     # A message, a frame and a search: what the launcher is about.

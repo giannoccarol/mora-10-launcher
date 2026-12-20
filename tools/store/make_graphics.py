@@ -5,20 +5,17 @@
 
     python3 tools/store/make_graphics.py docs/release/graphics
 
-Needs rsvg-convert (librsvg) for the icon and Pillow. The feature graphic shows the square home
+Needs rsvg-convert (librsvg) and Pillow. The icon comes from tools/icon.py. The feature graphic shows the square home
 screen from docs/release/screenshots/raw/square/01-home.png on the launcher's own wallpaper.
 """
 import math
 import os
-import subprocess
 import sys
-import tempfile
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FONTS = os.path.join(ROOT, "app", "src", "main", "res", "font")
-ICON_SVG = os.path.join(ROOT, "docs", "icon.svg")
 SQUARE_HOME = os.path.join(ROOT, "docs", "release", "screenshots", "raw", "square", "01-home.png")
 ACCENT = (12, 159, 224)
 
@@ -28,17 +25,8 @@ TAGLINE = {
 }
 
 
-def icon_png(size, square):
-    """The icon as a PNG. Google Play wants a full square: it rounds the corners itself."""
-    svg = open(ICON_SVG, encoding="utf-8").read()
-    if square:
-        svg = svg.replace('rx="118" fill="url(#bg)"', 'fill="url(#bg)"')
-    with tempfile.TemporaryDirectory() as d:
-        src = os.path.join(d, "icon.svg")
-        out = os.path.join(d, "icon.png")
-        open(src, "w", encoding="utf-8").write(svg)
-        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), src, "-o", out], check=True)
-        return Image.open(out).convert("RGBA")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from icon import icon_png  # noqa: E402  (Google Play wants a full square: it rounds the corners itself)
 
 
 def rings(w, h):

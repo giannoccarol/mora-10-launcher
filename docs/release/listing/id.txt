@@ -1,0 +1,47 @@
+Active Frames, satu Hub, dan pencarian yang bertindak. Privat dan open source.
+
+Mora 10 Launcher adalah layar utama yang dibangun di sekitar pesan, aplikasi yang terbuka, dan keyboard. Terinspirasi dari antarmuka BlackBerry 10 dan digambar ulang dari nol untuk Android masa kini.
+
+LAYAR UTAMA
+• Halaman aplikasi dengan folder, petak yang ukurannya Anda tentukan, dan jumlah belum dibaca di ikon
+• Dua pintasan di sudut bawah: telepon dan kamera, atau aplikasi, tindakan, atau nomor apa pun
+• Indikator halaman yang membesar seperti lensa di bawah jari dan menjadi kolom pencarian saat ditekan lama
+
+ACTIVE FRAMES
+• Aplikasi yang sedang terbuka, dalam bingkai besar, satu geseran dari aplikasi Anda
+• Setiap bingkai menampilkan pesan terbaru aplikasinya. Ketuk untuk kembali, × untuk menutup
+
+HUB
+• Semua pesan dan notifikasi dalam satu daftar, per hari, tetap ada setelah hilang dari status bar
+• Akun untuk prioritas, belum dibaca, notifikasi, SMS, panggilan, dan setiap aplikasi pesan atau email
+• Rapikan dengan cepat: tekan lama satu baris untuk Nanti, Tandai, dan Hapus, pilih beberapa, cubit untuk melihat yang belum dibaca
+• Balas dari Hub: balasan dikirim oleh aplikasi pesan Anda, sama seperti dari notifikasinya
+• Gambar, tautan, kode yang disalin dengan satu sentuhan, balasan cepat, dan draf
+• Tarik daftar ke bawah untuk agenda hari ini
+• Intip: seret dari tepi kiri untuk melihat yang belum dibaca tanpa meninggalkan layar utama
+
+PENCARIAN YANG BERTINDAK
+• Ketik di layar utama, atau tekan lama indikator halaman, untuk menemukan aplikasi, kontak, setelan, dan pesan di Hub
+• Tindakan langsung: "telepon ani", "sms budi saya terlambat", "timer 5", "alarm 7:30", "peta bandung", "catatan beli susu"
+• Jawaban yang dihitung di ponsel: hitungan, ukuran, tanggal, waktu di kota lain
+
+WIDGET
+• Halaman widget setelah aplikasi Anda, diaktifkan di setelan, untuk milik launcher dan milik aplikasi Anda
+• Jam, Hub, Agenda, Sedang diputar, Orang, Tindakan cepat, Pencarian, Baterai dan penyimpanan, Catatan, Hitung mundur, Stopwatch
+
+KEYBOARD DAN LAYAR PERSEGI
+• Setiap huruf bisa membuka aplikasi, tindakan, atau nomor, seperti pintasan pada ponsel berkeyboard
+• Bekerja dengan D-pad dan trackpad, dan tertata baik di layar persegi
+
+PRIVAT SEJAK DIRANCANG
+• Tanpa izin internet: yang dilihat launcher tidak bisa keluar dari ponsel Anda
+• Tanpa iklan, tanpa pelacakan, tanpa akun
+• Open source dengan lisensi Apache 2.0: github.com/giannoccarol/mora-10-launcher
+
+IZIN
+• Akses notifikasi, untuk Hub dan jumlah belum dibaca. Anda yang mengaktifkannya
+• Akses penggunaan (opsional), agar Active Frames menampilkan aplikasi yang dibuka dari tempat lain
+• Kontak dan telepon (opsional), untuk orang di pencarian, di Hub, dan tindakan menelepon
+• Kalender (opsional), untuk agenda di Hub
+
+Mora 10 Launcher adalah proyek independen dan nonkomersial. Tidak berafiliasi dengan, didukung oleh, atau terhubung dengan BlackBerry Limited. BlackBerry dan BlackBerry 10 adalah merek dagang BlackBerry Limited.

@@ -1,0 +1,47 @@
+Active Frames, un Hub unique, une recherche qui agit. Privé et open source.
+
+Mora 10 Launcher est un écran d'accueil construit autour des messages, des applis ouvertes et du clavier. Il s'inspire de l'interface de BlackBerry 10 et a été redessiné de zéro pour l'Android d'aujourd'hui.
+
+ACCUEIL
+• Des pages d'applis avec dossiers, une grille à votre taille et le nombre de non lus sur les icônes
+• Deux raccourcis dans les coins du bas : téléphone et appareil photo, ou n'importe quelle appli, action ou numéro
+• Un indicateur de page qui grossit comme une loupe sous le doigt et devient la barre de recherche si vous le maintenez
+
+ACTIVE FRAMES
+• Vos applis ouvertes, en grands cadres, à un geste de vos applis
+• Chaque cadre montre le dernier message de son appli. Touchez pour y revenir, × pour la fermer
+
+HUB
+• Tous les messages et notifications dans une seule liste, par jour, même après leur départ de la barre d'état
+• Des comptes pour la priorité, les non lus, les notifications, les SMS, les appels et chaque appli de messagerie ou d'e-mail
+• Triez vite : maintenez une ligne pour Plus tard, Suivre et Supprimer, sélectionnez-en plusieurs, pincez pour voir les non lus
+• Répondez depuis le Hub : c'est votre appli de messagerie qui envoie la réponse, comme depuis la notification
+• Images, liens, codes à copier d'un geste, réponses rapides et brouillons
+• Tirez la liste vers le bas pour l'agenda du jour
+• Un coup d'œil : glissez depuis le bord gauche pour voir les non lus sans quitter l'accueil
+
+UNE RECHERCHE QUI AGIT
+• Tapez sur l'accueil, ou maintenez l'indicateur de page, pour trouver applis, contacts, paramètres et messages du Hub
+• Actions immédiates : "appelle anna", "écris à marc je suis en retard", "minuteur 5", "réveil 7:30", "carte annecy", "note acheter du lait"
+• Des réponses calculées sur le téléphone : calculs, mesures, dates, l'heure dans une autre ville
+
+WIDGETS
+• Une page de widgets après vos applis, à activer dans les paramètres, pour ceux du launcher et ceux de vos applis
+• Horloge, Hub, Agenda, À l'écoute, Personnes, Actions rapides, Recherche, Batterie et stockage, Note, Compte à rebours, Chronomètre
+
+CLAVIERS ET ÉCRANS CARRÉS
+• Chaque lettre peut ouvrir une appli, une action ou un numéro, comme les raccourcis des téléphones à clavier
+• Fonctionne avec un D-pad ou un trackpad, et s'adapte bien aux écrans carrés
+
+PRIVÉ PAR CONCEPTION
+• Pas d'accès à Internet : ce que voit le launcher ne peut pas quitter votre téléphone
+• Pas de publicité, pas de pistage, pas de compte
+• Open source sous licence Apache 2.0 : github.com/giannoccarol/mora-10-launcher
+
+AUTORISATIONS
+• Accès aux notifications, pour le Hub et les compteurs. C'est vous qui l'activez
+• Accès aux données d'utilisation (facultatif), pour montrer dans Active Frames les applis ouvertes ailleurs
+• Contacts et téléphone (facultatifs), pour les personnes dans la recherche, dans le Hub et les actions d'appel
+• Agenda (facultatif), pour vos rendez-vous dans le Hub
+
+Mora 10 Launcher est un projet indépendant et non commercial. Il n'est ni affilié à BlackBerry Limited, ni approuvé par elle, ni lié à elle. BlackBerry et BlackBerry 10 sont des marques de BlackBerry Limited.

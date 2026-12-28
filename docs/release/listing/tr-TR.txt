@@ -1,0 +1,47 @@
+Active Frames, tek bir Hub ve iş yapan bir arama. Gizli ve açık kaynak.
+
+Mora 10 Launcher; mesajların, açık uygulamaların ve klavyenin etrafında kurulmuş bir ana ekrandır. BlackBerry 10 arayüzünden esinlenir ve bugünün Android'i için sıfırdan çizilmiştir.
+
+ANA EKRAN
+• Klasörlü uygulama sayfaları, boyutunu senin seçtiğin bir ızgara ve simgelerde okunmamış sayıları
+• Alt köşelerde iki kısayol: telefon ve kamera ya da istediğin uygulama, işlem veya numara
+• Parmağının altında mercek gibi büyüyen, basılı tutunca arama çubuğuna dönüşen bir sayfa göstergesi
+
+ACTIVE FRAMES
+• Açık uygulamaların büyük çerçeveler halinde, uygulamalarından bir kaydırma uzakta
+• Her çerçeve uygulamasının son mesajını gösterir. Dönmek için dokun, kapatmak için ×
+
+HUB
+• Tüm mesajlar ve bildirimler tek bir listede, güne göre, durum çubuğundan kalktıktan sonra bile
+• Öncelik, okunmamış, bildirimler, SMS, aramalar ve her mesaj ya da posta uygulaması için hesaplar
+• Hızlıca düzenle: Daha sonra, İşaretle ve Sil için bir satırı basılı tut, birkaçını seç, okunmamışları görmek için iki parmakla sıkıştır
+• Hub'dan yanıtla: yanıtı, bildirimden olduğu gibi mesaj uygulaman gönderir
+• Resimler, bağlantılar, tek dokunuşla kopyalanan kodlar, hızlı yanıtlar ve taslaklar
+• Bugünün ajandası için listeyi aşağı çek
+• Göz at: ana ekrandan çıkmadan okunmamışları görmek için sol kenardan sürükle
+
+İŞ YAPAN BİR ARAMA
+• Uygulamaları, kişileri, ayarları ve Hub mesajlarını bulmak için ana ekranda yaz ya da sayfa göstergesini basılı tut
+• Anında işlemler: "ara ayşe", "mesaj ali geç kalacağım", "zamanlayıcı 5", "alarm 7:30", "harita izmir", "not süt al"
+• Telefonda hesaplanan yanıtlar: hesaplar, ölçüler, tarihler, başka bir şehirde saat
+
+WIDGET'LAR
+• Uygulamalarından sonra, ayarlardan açılan bir widget sayfası; hem başlatıcınınkiler hem de uygulamalarınınkiler için
+• Saat, Hub, Ajanda, Şimdi çalıyor, Kişiler, Hızlı işlemler, Arama, Pil ve depolama, Not, Geri sayım, Kronometre
+
+KLAVYELER VE KARE EKRANLAR
+• Klavyeli telefonların kısayolları gibi, her harf bir uygulama, işlem ya da numara açabilir
+• D-pad ve trackpad ile çalışır, kare ekranlara iyi uyum sağlar
+
+TASARIMI GEREĞİ GİZLİ
+• İnternet izni yok: başlatıcının gördükleri telefonundan çıkamaz
+• Reklam yok, takip yok, hesap yok
+• Apache 2.0 lisansıyla açık kaynak: github.com/giannoccarol/mora-10-launcher
+
+İZİNLER
+• Hub ve okunmamış sayıları için bildirim erişimi. Sen açarsın
+• Başka yerden açtığın uygulamaları Active Frames'te göstermek için kullanım erişimi (isteğe bağlı)
+• Aramadaki ve Hub'daki kişiler ile arama işlemleri için kişiler ve telefon (isteğe bağlı)
+• Hub'daki ajanda için takvim (isteğe bağlı)
+
+Mora 10 Launcher bağımsız ve ticari olmayan bir projedir. BlackBerry Limited ile bağlantılı değildir, onun tarafından onaylanmamış ya da desteklenmemiştir. BlackBerry ve BlackBerry 10, BlackBerry Limited şirketinin ticari markalarıdır.

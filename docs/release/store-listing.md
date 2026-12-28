@@ -1,7 +1,10 @@
 # Store listing
 
 Texts for **Grow users → Store presence → Main store listing** in Play Console. English (en-US)
-is the default language; Italian (it-IT) is added as a translation.
+is the default language; Italian (it-IT) is added as a translation. The other eight languages of
+the launcher have a file each in [listing/](listing): the first line is the short description, the
+rest, after an empty line, the full one. Their examples for the search are words the search
+understands. They were written by a machine and not read by people who speak them.
 
 The word "BlackBerry" appears once, in the full description, to say what the launcher is
 modelled on, followed by the "not affiliated" line. It is kept out of the name, the short

@@ -9,7 +9,8 @@ Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the sa
 release of the closed test (it takes the place of 71400, which had been approved and was
 available to the testers since 23:50 of 20 December). The bundle is that of commit acd18e0. The
 only message of the Console was the usual one about the missing deobfuscation file. The store
-listing was not touched.
+listing was not touched. Approved and available to the testers since 15:18 of the same day; the
+listing in the eight new languages was sent for review with 0.7.16.
 
 The notes sent to Google Play:
 
@@ -76,8 +77,7 @@ Trovi una parola sbagliata? Scrivici e la correggiamo.
   completeness and room, not for how they sound. A wrong word is a line in
   `tools/languages/<code>.txt`.
 - Not on a phone. On Android 11 the languages were compiled, not looked at.
-- The store listing and its pictures are still in English and Italian only, and so is the privacy
-  policy.
+- The pictures of the store listing and the privacy policy are in English and Italian only.
 - No languages written from right to left (Arabic, Hebrew): the home, the Hub and their gestures
   would have to be mirrored first. Russian, Greek, Chinese, Japanese, Korean and Hindi were left
   for another time.

@@ -6,9 +6,13 @@ one kind.
 
 ## Status
 
-Built on 28 December 2026. Not on Google Play yet: 0.7.15 is still in review there.
+Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 71500, approved and available to the testers
+since 15:18 of that day). The bundle is that of commit 8ecf7f6. The only message of the Console was
+the usual one about the missing deobfuscation file. The store listing in the eight languages of
+0.7.15 was sent with it.
 
-Notes for Google Play:
+The notes sent to Google Play:
 
 ```
 <en-US>

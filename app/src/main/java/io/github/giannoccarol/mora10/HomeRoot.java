@@ -15,7 +15,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
@@ -37,18 +36,24 @@ public final class HomeRoot extends FrameLayout {
     private static final int CONSUMED = 2;
     /** A swipe up whose finger is still down: see {@link #beginRise}. */
     private static final int RISE = 3;
-    /** How far in the Hub has to be for letting go to open it, as a part of the width. */
-    private static final float OPEN_AT = 0.28f;
+    /** How far in the Hub has to be for letting go to open it, as a part of the width: as any page. */
+    private static final float OPEN_AT = Pager.TURN_AT;
+    /**
+     * In the peek the Hub, once it is that far in, is given up only at half of that: a finger that
+     * trembles at the one mark does not have it opening and closing.
+     */
+    private static final float SHUT_AT = OPEN_AT / 2f;
+    /** Faster than this the finger decides by its way alone, slower than the second it has none. */
+    private static final float FAST = 500f;
+    private static final float SLOW = 80f;
 
     private final HomeActivity home;
     private final int slop;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path scratch = new Path();
     private final RectF rect = new RectF();
-    private VelocityTracker velocity;
+    private final FingerSpeed finger = new FingerSpeed();
     /** When the finger last moved, and how long without a move means that it left from rest. */
-    private long movedAt;
-    private static final int STILL_MS = 100;
     private List<Accounts.Account> peek = new ArrayList<>();
     private Look peekLook;
     /** Width of the strip of the peek. */
@@ -135,7 +140,46 @@ public final class HomeRoot extends FrameLayout {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         watchTaps(e);
+        watchMisses(e);
         return super.dispatchTouchEvent(e);
+    }
+
+    /** How long a swipe has to be for it to have been meant as one, when nothing took it. */
+    private static final float MEANT = 80f;
+    private boolean missable;
+    private float missX;
+    private float missY;
+
+    /**
+     * Looks for the swipes that nothing took: up from the keys at the bottom, which have those
+     * touches for themselves, or as much to the side as up or down. It only watches, and is asked
+     * before the touch is handed on: what took the gesture still has it as the finger leaves.
+     */
+    private void watchMisses(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            missX = e.getX();
+            missY = e.getY();
+            missable = quiet() && home.hubProgress() == 0f;
+            home.hints().dismiss();
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            missable = false;
+        } else if (action == MotionEvent.ACTION_UP && missable && mode == NONE && quiet()) {
+            float dx = Math.abs(e.getX() - missX);
+            float dy = Math.abs(e.getY() - missY);
+            boolean up = e.getY() < missY;
+            if (Math.hypot(dx, dy) < Ui.u(MEANT)) return;
+            if (missY >= home.pagesBottom()) {
+                if (up && dy > dx * 1.2f && home.hasGesture(Prefs.GESTURE_UP)) home.hints().missed(Hints.HIGHER);
+            } else if (Math.max(dx, dy) < Math.min(dx, dy) * 1.35f && !home.currentPageCanScroll(up ? 1 : -1)) {
+                home.hints().missed(Hints.STRAIGHTER);
+            }
+        }
+    }
+
+    /** Nothing has the touches of the home but the home. */
+    private boolean quiet() {
+        return !home.overlayOpen() && !home.editMode() && !home.drag().active() && home.pager().settled();
     }
 
     /**
@@ -202,7 +246,7 @@ public final class HomeRoot extends FrameLayout {
                 downY = e.getY();
                 mode = NONE;
                 startReach = hubReach();
-                track(e);
+                finger.add(e);
                 // A touch while the Hub is half way takes hold of it.
                 if (home.hubMoving() || (home.hubProgress() > 0f && home.hubProgress() < 1f)) {
                     home.cancelHubAnimation();
@@ -211,13 +255,13 @@ public final class HomeRoot extends FrameLayout {
                 }
                 break;
             case MotionEvent.ACTION_MOVE: {
-                track(e);
+                finger.add(e);
                 if (mode != NONE) return true;
                 return detect(e);
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                release();
+                finger.clear();
                 mode = NONE;
                 break;
             default:
@@ -295,7 +339,7 @@ public final class HomeRoot extends FrameLayout {
             else if (action == MotionEvent.ACTION_CANCEL) home.drag().cancel();
             return true;
         }
-        track(e);
+        finger.add(e);
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 // Nothing under the finger took the touch: the root follows it alone.
@@ -324,17 +368,20 @@ public final class HomeRoot extends FrameLayout {
             case MotionEvent.ACTION_CANCEL:
                 if (mode == HUB) {
                     if (action == MotionEvent.ACTION_UP) followHub(e);
-                    float v = speed(e);
+                    float v = finger.x(e);
                     boolean wasOpen = startReach > hubWay() / 2f;
                     boolean open;
                     if (action == MotionEvent.ACTION_CANCEL) open = wasOpen;
-                    else if (Math.abs(v) > Ui.u(500)) open = v > 0;
-                    else open = hubReach() > hubWay() * (wasOpen ? 1f - OPEN_AT : OPEN_AT);
+                    else if (Math.abs(v) > Ui.u(FAST)) open = v > 0;
+                    // On its way back as it left, the finger has thought better of it.
+                    else if (Math.abs(v) > Ui.u(SLOW) && v > 0 == wasOpen) open = wasOpen;
+                    // The little the finger did before the Hub set off counts too.
+                    else open = hubReach() + (wasOpen ? -slop : slop) > hubWay() * (wasOpen ? 1f - OPEN_AT : OPEN_AT);
                     home.settleHub(open, false, v);
                 } else if (mode == RISE) {
                     endRise(e, action == MotionEvent.ACTION_UP);
                 }
-                release();
+                finger.clear();
                 mode = NONE;
                 // A Hub that was let go where it already rests does not move again.
                 hubMoved();
@@ -347,32 +394,6 @@ public final class HomeRoot extends FrameLayout {
     /** The Hub, its strip and the home are where the finger has them. */
     private void followHub(MotionEvent e) {
         placeHub(Math.max(0f, Math.min(hubWay(), startReach + e.getX() - downX)));
-    }
-
-    private void track(MotionEvent e) {
-        if (velocity == null) velocity = VelocityTracker.obtain();
-        velocity.addMovement(e);
-        if (e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL) {
-            movedAt = e.getEventTime();
-        }
-    }
-
-    /**
-     * How fast the finger was going to the right as it left, in pixels a second. A finger that
-     * lay still before it left has no speed: the tracker would go on giving the speed of its
-     * last move, however long ago that was.
-     */
-    private float speed(MotionEvent e) {
-        if (velocity == null || e.getEventTime() - movedAt > STILL_MS) return 0f;
-        velocity.computeCurrentVelocity(1000);
-        return velocity.getXVelocity();
-    }
-
-    private void release() {
-        if (velocity != null) {
-            velocity.recycle();
-            velocity = null;
-        }
     }
 
     /** The menu from the right is this far in, 0 to 1: what is behind it steps aside to the left. */
@@ -547,7 +568,7 @@ public final class HomeRoot extends FrameLayout {
             // Back to the left the Hub goes away under the finger, and comes again from there.
             if (x < bendX) bendX = x;
             float p = Math.min(1f, (x - bendX) / Math.max(1, getWidth()));
-            boolean now = p > OPEN_AT;
+            boolean now = p > (far ? SHUT_AT : OPEN_AT);
             if (now != far) {
                 far = now;
                 Haptics.threshold(this, now);
@@ -613,8 +634,8 @@ public final class HomeRoot extends FrameLayout {
         mode = NONE;
         float p = home.hubProgress();
         if (bent && p > 0f) {
-            float v = speed(e);
-            boolean open = lifted && (Math.abs(v) > Ui.u(500) ? v > 0 : p > OPEN_AT);
+            float v = finger.x(e);
+            boolean open = lifted && (Math.abs(v) > Ui.u(FAST) ? v > 0 : far);
             // From here on the strip is the Hub's: they go in, or out, with the home as one.
             takeStrip();
             letGo(open ? Motion.OPEN : Motion.CLOSE);

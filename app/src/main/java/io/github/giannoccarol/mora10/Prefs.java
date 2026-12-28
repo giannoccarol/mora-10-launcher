@@ -19,11 +19,20 @@ public final class Prefs {
     /** Frames in a row: 2, 3, or 0 (default) for three on a wide screen and two otherwise. */
     public static final String FRAME_COLS = "frame_cols";
 
-    /** Rows of frames on one screen: 2 (default), as on BB10, or 3, smaller frames and more of them. */
+    /**
+     * Rows of frames on one screen: 0 (default) frames as large as on BB10, so that a second row
+     * may go on below the edge; 2 two whole rows; 3 smaller frames and more of them.
+     */
     public static final String FRAME_ROWS = "frame_rows";
 
     public static int frameRows(Context c) {
-        return get(c).getInt(FRAME_ROWS, 2) == 3 ? 3 : 2;
+        return get(c).getInt(FRAME_ROWS, 0) == 3 ? 3 : 2;
+    }
+
+    /** Frames of the size BB10 gave them, whatever part of the last row that leaves below the edge. */
+    public static boolean frameFull(Context c) {
+        int v = get(c).getInt(FRAME_ROWS, 0);
+        return v != 2 && v != 3;
     }
 
     /** Frames in a row, as chosen or as the screen allows. */
@@ -107,6 +116,9 @@ public final class Prefs {
     public static final String GESTURE_UP = "gesture_up";
     public static final String GESTURE_DOWN = "gesture_down";
     public static final String GESTURE_DOUBLE = "gesture_double";
+    /** true (default): a line of advice after a gesture that failed twice (Hints), and how often each was read. */
+    public static final String HINTS = "gesture_hints";
+    static final String HINTS_SHOWN = "gesture_hint_shown_";
 
     /**
      * The action of a gesture, or null for none. Out of the box a swipe down brings the

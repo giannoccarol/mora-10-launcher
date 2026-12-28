@@ -229,7 +229,8 @@ public final class DragController {
         Layout.Item over = items.get(cell);
         page.cellRect(cell, tmp);
         float fx = (px - tmp.left) / Math.max(1f, tmp.width());
-        boolean centre = fx > 0.18f && fx < 0.82f && !item.isFolder();
+        // An app joins an app or a folder; a folder joins another folder only.
+        boolean centre = fx > 0.18f && fx < 0.82f && (!item.isFolder() || over.isFolder());
         if (over != hoverItem || centre != hoverCentre) {
             hoverItem = over;
             hoverCentre = centre;
@@ -312,6 +313,15 @@ public final class DragController {
         if (!active) return;
         Layout layout = home.layout();
         Layout.Item into = null;
+        if (fromFolder == null && item != null && item.isFolder() && dropTarget != null) {
+            // Two folders become one only if the user says so: until then this one goes back.
+            final Layout.Item one = item;
+            final Layout.Item other = dropTarget;
+            clearTarget();
+            finish(null);
+            home.askMerge(one, other);
+            return;
+        }
         if (fromFolder == null && item != null && dropTarget != null) {
             into = dropTarget;
             layout.combine(item, dropTarget, home.getString(R.string.folder_default));

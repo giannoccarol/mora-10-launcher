@@ -9,7 +9,6 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -26,6 +25,9 @@ public final class Pager extends ViewGroup {
         void onPagerScroll(float position);
 
         void onPageSelected(int page);
+
+        /** A slow drag was let go before it had carried the page far enough: nothing was turned. */
+        void onPageKept();
     }
 
     /** The pages on their way, in pixels scrolled. */
@@ -35,7 +37,12 @@ public final class Pager extends ViewGroup {
     });
     private final int slop;
     private final int minFling;
-    private VelocityTracker velocity;
+    /**
+     * How far a page has to be dragged for letting go to turn it, as a part of the width: a
+     * sixth, as on BB10. The Hub, which is the page before the first, opens at the same.
+     */
+    static final float TURN_AT = 1f / 6f;
+    private final FingerSpeed finger = new FingerSpeed();
     private Listener listener;
     private int current;
     private long wheelAt;
@@ -44,6 +51,8 @@ public final class Pager extends ViewGroup {
     private float downX;
     private float downY;
     private float lastX;
+    /** Where the pages were as the finger took hold of them, in pages. */
+    private float heldAt;
 
     public Pager(Context context) {
         super(context);
@@ -221,12 +230,13 @@ public final class Pager extends ViewGroup {
                 downY = e.getY();
                 dragging = turn.running();
                 turn.stop();
-                track(e);
+                heldAt = getScrollX() / (float) Math.max(1, getWidth());
+                finger.add(e);
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float dx = e.getX() - downX;
                 float dy = e.getY() - downY;
-                track(e);
+                finger.add(e);
                 if (!dragging && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.2f) {
                     dragging = true;
                     lastX = e.getX();
@@ -238,7 +248,7 @@ public final class Pager extends ViewGroup {
             case MotionEvent.ACTION_CANCEL:
                 if (dragging) settle(0);
                 dragging = false;
-                release();
+                finger.clear();
                 break;
             default:
                 break;
@@ -248,7 +258,7 @@ public final class Pager extends ViewGroup {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        track(e);
+        finger.add(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 return true;
@@ -276,48 +286,71 @@ public final class Pager extends ViewGroup {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
-                float v = 0;
-                if (velocity != null) {
-                    velocity.computeCurrentVelocity(1000);
-                    v = velocity.getXVelocity();
-                }
-                if (dragging) settle(v);
+                if (dragging) settle(finger.x(e));
                 dragging = false;
-                release();
+                finger.clear();
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
                 if (dragging) settle(0);
                 dragging = false;
-                release();
+                finger.clear();
                 return true;
             default:
                 return true;
         }
     }
 
+    /**
+     * The finger has left. A quick one turns the page its way. A slow one turns it once it has
+     * carried it a sixth of the width, unless it was on its way back as it left: then nothing is
+     * turned. Less than that, and the pages go where they were or, caught on their way, where
+     * they were going.
+     */
     private void settle(float velocityX) {
         int w = Math.max(1, getWidth());
         float pos = getScrollX() / (float) w;
+        // Counted from where the finger came down: the page only sets off a little after it.
+        float moved = (downX - lastX) / Math.max(1, getWidth());
+        boolean back = Math.abs(velocityX) > minFling / 4f && velocityX * moved > 0f;
         int target;
         if (velocityX < -minFling) target = (int) Math.floor(pos) + 1;
         else if (velocityX > minFling) target = (int) Math.floor(pos);
-        else target = Math.round(pos);
+        else if (back || Math.abs(moved) < TURN_AT) target = current;
+        else target = (int) (moved > 0f ? Math.ceil(pos) : Math.floor(pos));
         // One page per gesture.
         target = Math.max(current - 1, Math.min(current + 1, target));
         target = Math.max(0, Math.min(getChildCount() - 1, target));
+        if (target == current && !back && heldAt == current && Math.abs(moved) > TURN_AT / 4f
+                && current + (moved > 0f ? 1 : -1) < getChildCount() && listener != null) {
+            listener.onPageKept();
+        }
         turnTo(target, true, -velocityX);
     }
 
-    private void track(MotionEvent e) {
-        if (velocity == null) velocity = VelocityTracker.obtain();
-        velocity.addMovement(e);
+    /** How small the page in front gets when its mark is touched while it is there. */
+    private static final float BEAT = 0.9f;
+
+    /** The page in front gives a little and comes back: it was asked for, and is already here. */
+    public void beat() {
+        final View v = currentView();
+        if (v == null || !Motion.on() || !settled()) return;
+        v.animate().cancel();
+        v.setPivotX(v.getWidth() / 2f);
+        v.setPivotY(v.getHeight() / 2f);
+        v.animate().scaleX(BEAT).scaleY(BEAT).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE)
+                .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(Motion.TOUCH)
+                        .setInterpolator(Motion.CURVE).start()).start();
     }
 
-    private void release() {
-        if (velocity != null) {
-            velocity.recycle();
-            velocity = null;
+    /** No page is left half way through a beat, whatever stopped it. */
+    void still() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v.getScaleX() == 1f && v.getScaleY() == 1f) continue;
+            v.animate().cancel();
+            v.setScaleX(1f);
+            v.setScaleY(1f);
         }
     }
 }

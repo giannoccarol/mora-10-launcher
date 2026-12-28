@@ -76,6 +76,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         drawer.setBackground(look.sheet());
         drawer.setElevation(Ui.uf(20));
         drawer.setClickable(true);
+        drawer.setFocusable(false);
         Ui.pad(drawer, 0, 10, 0, 6);
         TextView title = Ui.line(c, 30, look.text, Ui.light);
         title.setText(R.string.hub_accounts);
@@ -111,18 +112,21 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
             if (slide.get() == 0f) slide.hold(0f);
             slide.open();
             post(() -> {
-                if (isInTouchMode()) return;
-                for (int i = 0; i < rows.getChildCount(); i++) {
-                    AccountRow r = (AccountRow) rows.getChildAt(i);
-                    if (r.account.same(host.account())) {
-                        r.requestFocus();
-                        return;
-                    }
-                }
+                if (!isInTouchMode()) takeFocus();
             });
         } else {
             close(0f);
         }
+    }
+
+    /** The focus goes to the account that is shown; false when one has it already. */
+    boolean takeFocus() {
+        if (drawer.hasFocus()) return false;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            AccountRow r = (AccountRow) rows.getChildAt(i);
+            if (r.account.same(host.account())) return r.requestFocus();
+        }
+        return rows.getChildCount() > 0 && rows.getChildAt(0).requestFocus();
     }
 
     private void close(float speed) {

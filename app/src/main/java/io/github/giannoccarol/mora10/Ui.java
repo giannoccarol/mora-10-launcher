@@ -28,7 +28,7 @@ public final class Ui {
     public static final int PANEL = 0xFF1A1A1A;
     public static final int PANEL_HI = 0xFF262626;
     public static final int LINE = 0xFF303030;
-    public static final int TEXT = 0xFFF4F4F4;
+    public static final int TEXT = 0xFFF5F5F5;
     public static final int TEXT_DIM = 0xFFA6A6A6;
     public static final int TEXT_FAINT = 0xFF6E6E6E;
     public static final int ACCENT = Look.ACCENT_FILL;

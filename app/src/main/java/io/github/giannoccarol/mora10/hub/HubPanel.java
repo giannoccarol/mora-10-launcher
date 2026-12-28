@@ -1284,7 +1284,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 drawer.set(false);
                 return true;
             }
-            return false;
+            // Opened with a finger, it has no focus yet: the keys would go to the list behind it.
+            return (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP
+                    || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && drawer.takeFocus();
         }
         // The agenda has rows of its own to move among; the trackpad pushed up from the first row brings it.
         if (agendaOpen) return false;

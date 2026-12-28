@@ -422,6 +422,18 @@ public final class Layout {
         return null;
     }
 
+    /**
+     * Empties a folder into another, after what that one holds, and takes the empty one away. The
+     * folder that stays keeps its place and its name.
+     */
+    public void merge(Item dragged, Item target) {
+        if (!dragged.isFolder() || !target.isFolder() || dragged == target) return;
+        edited();
+        if (heads != null) heads.remove(dragged.key);
+        remove(dragged);
+        for (String key : dragged.apps) if (!target.apps.contains(key)) target.apps.add(key);
+    }
+
     /** Takes an app out of a folder and puts it on the given page. */
     public Item takeOut(Item folder, String appKey, int page, int index) {
         if (!folder.isFolder() || !folder.apps.remove(appKey)) return null;

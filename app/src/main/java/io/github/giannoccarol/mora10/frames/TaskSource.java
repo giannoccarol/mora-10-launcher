@@ -50,6 +50,7 @@ public final class TaskSource {
     private static final String KEY_LOCAL = "frames_local";
     private static final String KEY_CLOSED = "frames_closed";
     private static final String KEY_PINNED = "frames_pinned";
+    private static final String KEY_ARRANGED = "frames_arranged";
     private static final long WINDOW_MS = 24L * 60 * 60 * 1000;
 
     public interface Listener {
@@ -66,6 +67,11 @@ public final class TaskSource {
     private final java.util.concurrent.ConcurrentHashMap<String, Priv.Snapshot> thumbs =
             new java.util.concurrent.ConcurrentHashMap<>();
     private List<FrameInfo> frames = Collections.emptyList();
+    /** The open apps as the system gave them last, by name: the last used first. */
+    private List<String> recency = Collections.emptyList();
+    /** The same as it was when the user last arranged the frames, and the order they were given then. */
+    private final ArrayList<String> arrangedThen = new ArrayList<>();
+    private final ArrayList<String> arranged = new ArrayList<>();
 
     public static TaskSource create(Context c) {
         return new TaskSource(c);
@@ -83,6 +89,83 @@ public final class TaskSource {
         } catch (JSONException ignored) {
             // Nothing pinned.
         }
+        try {
+            JSONObject o = new JSONObject(sp.getString(KEY_ARRANGED, "{}"));
+            read(o.optJSONArray("then"), arrangedThen);
+            read(o.optJSONArray("order"), arranged);
+        } catch (JSONException ignored) {
+            // Never arranged.
+        }
+    }
+
+    private static void read(JSONArray from, ArrayList<String> into) throws JSONException {
+        for (int i = 0; from != null && i < from.length(); i++) into.add(from.getString(i));
+    }
+
+    // ---- arranged by hand ----------------------------------------------------------------
+
+    /** What tells the frames apart here: the app, and a number for the second task of one. */
+    private static List<String> names(List<FrameInfo> list) {
+        ArrayList<String> out = new ArrayList<>();
+        for (FrameInfo f : list) {
+            String owner = f.owner != null ? f.owner : f.pkg;
+            String name = owner;
+            for (int n = 2; out.contains(name); n++) name = owner + "\n" + n;
+            out.add(name);
+        }
+        return out;
+    }
+
+    /** The user has put the frames in this order: the pinned ones among themselves, the others after them. */
+    public void arrange(List<FrameInfo> order) {
+        ArrayList<String> pins = new ArrayList<>();
+        ArrayList<FrameInfo> rest = new ArrayList<>();
+        for (FrameInfo f : order) {
+            if (f.pinned) pins.add(f.owner);
+            else rest.add(f);
+        }
+        JSONArray p = new JSONArray();
+        synchronized (this) {
+            // An app that is pinned and not there now keeps its pin, after the ones that are.
+            for (String owner : pinned) if (!pins.contains(owner)) pins.add(owner);
+            pinned.clear();
+            pinned.addAll(pins);
+            for (String owner : pinned) p.put(owner);
+            arrangedThen.clear();
+            arrangedThen.addAll(recency);
+            arranged.clear();
+            arranged.addAll(names(rest));
+        }
+        Prefs.get(context).edit().putString(KEY_PINNED, p.toString()).apply();
+        keepArranged();
+        refresh();
+    }
+
+    private void keepArranged() {
+        JSONObject o = new JSONObject();
+        try {
+            synchronized (this) {
+                o.put("then", new JSONArray(arrangedThen));
+                o.put("order", new JSONArray(arranged));
+            }
+        } catch (JSONException ignored) {
+            return;
+        }
+        Prefs.get(context).edit().putString(KEY_ARRANGED, o.toString()).apply();
+    }
+
+    /** The open apps in the order to show them in: as the user left them, what was used since before it. */
+    private List<FrameInfo> withArranged(List<FrameInfo> open) {
+        List<String> now = names(open);
+        List<String> order;
+        synchronized (this) {
+            recency = now;
+            if (arranged.isEmpty()) return open;
+            order = FrameOrder.apply(now, arrangedThen, arranged);
+        }
+        ArrayList<FrameInfo> out = new ArrayList<>();
+        for (String name : order) out.add(open.get(now.indexOf(name)));
+        return out;
     }
 
     // ---- pinned apps ---------------------------------------------------------------------
@@ -239,17 +322,30 @@ public final class TaskSource {
      */
     public void noteLaunch(String owner) {
         if (owner == null || owner.equals(context.getPackageName())) return;
+        boolean again;
         synchronized (this) {
             local.put(owner, System.currentTimeMillis());
             closed.remove(owner);
+            // It is used now: wherever it was put by hand, its frame comes first again.
+            again = arranged.remove(owner) | arrangedThen.remove(owner);
         }
+        if (again) keepArranged();
         persist();
+    }
+
+    /** An app has just been left, however it had been opened: its frame comes first, not where it was put by hand. */
+    public void noteLeft(String owner) {
+        boolean again;
+        synchronized (this) {
+            again = arranged.remove(owner) | arrangedThen.remove(owner);
+        }
+        if (again) keepArranged();
     }
 
     /** Reloads the list off the main thread and tells the listeners. */
     public void refresh() {
         App.IO.execute(() -> {
-            final List<FrameInfo> list = withPinned(privileged() ? loadSystem() : loadLocal());
+            final List<FrameInfo> list = withPinned(withArranged(privileged() ? loadSystem() : loadLocal()));
             for (FrameInfo f : list) {
                 Priv.Snapshot t = thumbs.get(f.key());
                 if (t != null) {

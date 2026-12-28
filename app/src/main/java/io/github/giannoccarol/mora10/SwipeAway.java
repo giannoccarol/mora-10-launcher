@@ -6,7 +6,6 @@ package io.github.giannoccarol.mora10;
 
 import android.content.Context;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 
@@ -38,7 +37,7 @@ public final class SwipeAway {
     private final int direction;
     private final int slop;
     private final int minFling;
-    private VelocityTracker velocity;
+    private final FingerSpeed finger = new FingerSpeed();
     private boolean dragging;
     private float downX;
     private float downY;
@@ -67,7 +66,7 @@ public final class SwipeAway {
 
     /** Call from onInterceptTouchEvent; true once the gesture belongs to the panel. */
     public boolean intercept(MotionEvent e) {
-        track(e);
+        finger.add(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 begin(e);
@@ -78,7 +77,7 @@ public final class SwipeAway {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 // Not ours after all (a child handled it).
-                if (!dragging) recycle();
+                if (!dragging) finger.clear();
                 break;
             default:
                 break;
@@ -88,7 +87,7 @@ public final class SwipeAway {
 
     /** Call from onTouchEvent; true when the event was used for dragging. */
     public boolean touch(MotionEvent e) {
-        track(e);
+        finger.add(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 begin(e);
@@ -107,18 +106,14 @@ public final class SwipeAway {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 if (!dragging) {
-                    recycle();
+                    finger.clear();
                     return false;
                 }
-                float v = 0;
-                if (velocity != null) {
-                    velocity.computeCurrentVelocity(1000);
-                    v = velocity.getXVelocity() * direction;
-                }
+                float v = finger.x(e) * direction;
                 boolean dismiss = e.getActionMasked() == MotionEvent.ACTION_UP
                         && (v > minFling || (distance > panel.extent() * 0.33f && v > -minFling));
                 dragging = false;
-                recycle();
+                finger.clear();
                 panel.onRelease(dismiss, dismiss ? v : -v);
                 return true;
             }
@@ -145,15 +140,4 @@ public final class SwipeAway {
         }
     }
 
-    private void track(MotionEvent e) {
-        if (velocity == null) velocity = VelocityTracker.obtain();
-        velocity.addMovement(e);
-    }
-
-    private void recycle() {
-        if (velocity != null) {
-            velocity.recycle();
-            velocity = null;
-        }
-    }
 }

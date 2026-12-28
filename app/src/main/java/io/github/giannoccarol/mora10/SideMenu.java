@@ -99,6 +99,8 @@ public final class SideMenu extends FrameLayout {
         panel.setBackground(look.sheet());
         panel.setElevation(Ui.uf(20));
         panel.setClickable(true);
+        // Taking touches would make it take the focus too, and the arrows would never reach the actions.
+        panel.setFocusable(false);
         Ui.pad(panel, 0, 10, 0, 6);
         if (title != null && title.length() > 0) {
             TextView t = Ui.line(c, 30, look.text, Ui.light);

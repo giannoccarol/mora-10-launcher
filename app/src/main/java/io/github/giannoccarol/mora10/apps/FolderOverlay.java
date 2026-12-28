@@ -49,6 +49,7 @@ public final class FolderOverlay extends FrameLayout {
         panel.setBackground(sheet);
         panel.setElevation(Ui.uf(20));
         panel.setClickable(true);
+        panel.setFocusable(false);
         name = new EditText(c);
         name.setSingleLine(true);
         name.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(34));

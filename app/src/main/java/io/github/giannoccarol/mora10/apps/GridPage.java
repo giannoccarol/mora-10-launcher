@@ -19,8 +19,14 @@ import java.util.List;
 
 /** One page of the home grid. Icons fill the cells row by row, as on BB10. */
 public final class GridPage extends ViewGroup {
-    /** Units left free at each side of the grid. */
-    private static final int SIDE = 12;
+    /**
+     * Units left free around the grid, as BB10 left them: 27 at the sides and above, 18 below,
+     * with 18 between two icons and 9 between two rows. The cells here touch, so each takes half
+     * of what lies between two of them, and that much less is left at the edges.
+     */
+    private static final float SIDE = 27 - 18 / 2f;
+    private static final float ABOVE = 27 - 9 / 2f;
+    private static final float BELOW = 18 - 9 / 2f;
 
     private final HomeActivity home;
     private int cols;
@@ -104,13 +110,17 @@ public final class GridPage extends ViewGroup {
         return (w - cellW(w) * cols) / 2;
     }
 
+    private int cellH(int h) {
+        return Math.max(1, (h - Ui.u(ABOVE) - Ui.u(BELOW)) / rows);
+    }
+
     private void place(View v, int index, int w, int h) {
         int cw = cellW(w);
-        int ch = h / rows;
+        int ch = cellH(h);
         int x = originX(w) + (index % cols) * cw;
-        int row = index / cols;
+        int y = Ui.u(ABOVE) + (index / cols) * ch;
         v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
-        v.layout(x, row * ch, x + cw, row * ch + ch);
+        v.layout(x, y, x + cw, y + ch);
     }
 
     @Override
@@ -138,18 +148,18 @@ public final class GridPage extends ViewGroup {
     /** Cell index under a point given in this page's coordinates. */
     public int cellAt(float x, float y) {
         int cw = cellW(getWidth());
-        int ch = Math.max(1, getHeight() / rows);
+        int ch = cellH(getHeight());
         int col = Math.max(0, Math.min(cols - 1, (int) Math.floor((x - originX(getWidth())) / cw)));
-        int row = Math.max(0, Math.min(rows - 1, (int) (y / ch)));
+        int row = Math.max(0, Math.min(rows - 1, (int) ((y - Ui.u(ABOVE)) / ch)));
         return row * cols + col;
     }
 
     public void cellRect(int index, Rect out) {
         int cw = cellW(getWidth());
-        int ch = getHeight() / rows;
+        int ch = cellH(getHeight());
         int x = originX(getWidth()) + (index % cols) * cw;
-        int row = index / cols;
-        out.set(x, row * ch, x + cw, row * ch + ch);
+        int y = Ui.u(ABOVE) + (index / cols) * ch;
+        out.set(x, y, x + cw, y + ch);
     }
 
     public int cols() {

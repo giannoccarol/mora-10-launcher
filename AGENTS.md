@@ -196,6 +196,26 @@ margins) is worked out from the size of the view, never from a device name.
   wallpaper, white with a shadow (`drawPeek`). That only reads because nothing of the home is
   ever under it, so the home's left edge is always at `lead`, in the drag from the edge as in the
   peek, and the system bars' strips end at the Hub's edge (`tintStatusBar`), not at the strip's.
+- How far a gesture has to go is BB10's: a sixth of the way for a page (`Pager.TURN_AT`) and for
+  the Hub, counted from where the finger came down; a quick one goes by its direction, and a slow
+  one that is on its way back turns nothing. Every speed is asked of a `FingerSpeed`, never of a
+  `VelocityTracker`: Android's goes on giving the speed of the last move of a finger that has
+  been lying still since.
+- `Hints` says a line after a gesture that failed twice within a few seconds. `HomeRoot.watchMisses`
+  only watches, like `watchTaps`, and `Pager.Listener.onPageKept` tells of a page let go too soon;
+  what comes off calls `Hints.right`. To see them again: remove `gesture_hint_shown_0` to `_2` from
+  the preferences.
+- Frames are put in order by hand in `FramesPage` ("arranging"): while one is held, `order` says
+  which place each frame has and the list of children stays as it is; `TaskSource.arrange` keeps
+  the order, and `FrameOrder` (plain Java) brings it together with the one the system gives. A
+  new list is not bound while `arranging()`.
+- A panel that only swallows touches (`setClickable(true)`) is also made focusable by Android, and
+  then takes the focus the arrows should give to what is in it: add `setFocusable(false)`.
+- `night/` is the bedside clock: one view, shown by an activity (the action `act:bedside`) and by
+  a `DreamService`. It learns of a call from the mode of the audio, which asks no permission. To
+  try the screen saver: `settings put secure screensaver_components
+  io.github.giannoccarol.mora10/.night.BedsideDream`, then `am start -n
+  com.android.systemui/.Somnambulator`.
 - A page that scrolls holds a `PageScroll`, not a `ScrollView`: a ScrollView touched between its
   things takes every drag up or down after a few pixels, also with nothing to scroll, and the
   swipes of the home were never seen from an empty place of Active Frames or of the widgets.

@@ -55,6 +55,8 @@ public final class Glyph extends Drawable {
     public static final String LIST = "M4 6 H20 M4 12 H20 M4 18 H20";
     public static final String PERSON = "O12 8.5 3.5 M5 20 C5 16 8 14 12 14 C16 14 19 16 19 20";
     public static final String GLOBE = "O12 12 8.5 E12 12 3.8 8.5 M3.5 12 H20.5";
+    public static final String MOON = "M19.5 14.2 C18.4 14.7 17.2 15 16 15 C11.6 15 8.5 11.9 8.5 7.8 C8.5 6.5 8.8 5.3 9.3 4.2 "
+            + "C6.2 5.4 4.2 8.3 4.2 11.7 C4.2 16.2 7.8 19.8 12.3 19.8 C15.6 19.8 18.3 17.5 19.5 14.2 Z";
     public static final String CLOCK = "O12 12 8.5 M12 7 V12 L15.5 14";
     public static final String OPEN = "M13 5 H19 V11 M19 5 L11 13 M17 14 V19 H5 V7 H10";
     public static final String MUTE = BELL + " M4.5 4 L19.5 20";

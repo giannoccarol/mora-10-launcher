@@ -226,13 +226,13 @@ public final class IconView extends View {
     }
 
     /**
-     * Side of the icon artwork: the size chosen in the settings (92 units at 100 %), as far as the
+     * Side of the icon artwork: the size chosen in the settings (90 units at 100 %), as far as the
      * cell has room for it next to the name.
      */
     private int artSize() {
         int w = getWidth() > 0 ? getWidth() : Ui.u(144);
         int h = getHeight() > 0 ? getHeight() : Ui.u(190);
-        int wanted = Ui.u(92 * percent / 100f);
+        int wanted = Ui.u(90 * percent / 100f);
         // At least a quarter of the cell stays empty between two icons that carry a name.
         int roomW = Math.round(w * (labels ? 0.75f : 0.86f));
         int size = Math.min(wanted, roomW);
@@ -302,7 +302,11 @@ public final class IconView extends View {
         return b;
     }
 
+    /** Icons let a tenth of the wallpaper through, as BB10's did. */
+    private static final int ART = 0xE6FFFFFF;
+
     private void drawArt(Canvas c, float left, float top, int s) {
+        paint.setColor(ART);
         if (app != null) {
             if (app.icon != null) {
                 src.set(0, 0, app.icon.getWidth(), app.icon.getHeight());
@@ -321,7 +325,7 @@ public final class IconView extends View {
         paint.setColor(0x33FFFFFF);
         c.drawRoundRect(rect, s * 0.17f, s * 0.17f, paint);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(ART);
         float pad = s * 0.12f;
         float gap = s * 0.06f;
         float m = (s - 2 * pad - gap) / 2f;
@@ -360,7 +364,6 @@ public final class IconView extends View {
         c.save();
         // It grows mostly upwards, so that it does not come down over its name.
         c.scale(pulse, pulse, w / 2f, top + s * (pulse > 1f ? 0.72f : 0.5f));
-        paint.setColor(0xFFFFFFFF);
         drawArt(c, left, top, s);
         c.restore();
 

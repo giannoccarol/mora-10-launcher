@@ -20,7 +20,6 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -100,6 +99,7 @@ public final class Sheet extends Dialog {
         panel.setClipToOutline(true);
         panel.setElevation(Ui.uf(20));
         panel.setClickable(true);
+        panel.setFocusable(false);
 
         // The top of the panel: a grip, the title. Pushing it down sends the panel away.
         head = new LinearLayout(c);
@@ -450,7 +450,7 @@ public final class Sheet extends Dialog {
         /** How far down the panel was when the finger took hold of it. */
         private float from;
         private boolean armed;
-        private VelocityTracker speed;
+        private final FingerSpeed finger = new FingerSpeed();
 
         @Override
         public boolean onTouch(View v, MotionEvent e) {
@@ -458,14 +458,14 @@ public final class Sheet extends Dialog {
                 case MotionEvent.ACTION_DOWN:
                     downY = e.getRawY();
                     armed = false;
-                    speed = VelocityTracker.obtain();
+                    finger.add(e);
                     if (closing) return true;
                     from = panel.getTranslationY();
                     slide.hold(slide.get());
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     if (closing) return true;
-                    if (speed != null) speed.addMovement(e);
+                    finger.add(e);
                     float d = Math.max(0f, from + e.getRawY() - downY);
                     boolean far = d > panel.getHeight() * 0.28f;
                     if (far != armed) {
@@ -478,14 +478,8 @@ public final class Sheet extends Dialog {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
                     float d = Math.max(0f, from + e.getRawY() - downY);
-                    float vy = 0f;
-                    if (speed != null) {
-                        speed.addMovement(e);
-                        speed.computeCurrentVelocity(1000);
-                        vy = speed.getYVelocity();
-                        speed.recycle();
-                        speed = null;
-                    }
+                    float vy = finger.y(e);
+                    finger.clear();
                     if (e.getActionMasked() == MotionEvent.ACTION_UP
                             && (d > panel.getHeight() * 0.28f || vy > Ui.uf(1400))) {
                         dismiss(vy);

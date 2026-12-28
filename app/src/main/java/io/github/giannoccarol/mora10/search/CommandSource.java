@@ -13,6 +13,7 @@ import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Torch;
 import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.night.BedsideActivity;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 import java.util.List;
@@ -53,6 +54,9 @@ final class CommandSource extends Source {
         }
         add(out, q, c.getString(R.string.set_wallpaper), "wallpaper background sfondo fondo fond papel hintergrund achtergrond tapeta duvar", Glyph.IMAGE,
                 new Intent(Intent.ACTION_SET_WALLPAPER), null);
+        add(out, q, c.getString(R.string.bedside), "bedside night clock screensaver comodino notte orologio salvaschermo noche mesilla nuit"
+                + " chevet noite cabeceira nacht nachttisch nachtklok noc zegar gece saat malam", Glyph.MOON,
+                new Intent(c, BedsideActivity.class), null);
         // The pages of the launcher's own settings, by what is on each.
         String own = c.getString(R.string.settings_title);
         page(c, out, q, own + " · " + c.getString(R.string.set_sec_home), "home",

@@ -108,6 +108,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private final ArrayList<GridPage> grids = new ArrayList<>();
     private Layout layout;
     private DragController drag;
+    private final Hints hints = new Hints(this);
     private AppModel apps;
     private TaskSource tasks;
     private HubStore hubStore;
@@ -182,7 +183,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         dock = new Dock(this, this);
         indicator = dock.indicator();
         indicator.setListener(this);
-        content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.u(104)));
+        content.addView(dock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Ui.u(Dock.HEIGHT)));
         root.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -307,6 +309,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // through one): what they were bringing in is simply there when it comes back.
         framesPage.animate().cancel();
         framesPage.setAlpha(1f);
+        pager.still();
         framesPage.relayout();
         Look now = Look.get(this);
         if (hub.dark() != now.dark || hub.black() != now.black) buildHub();
@@ -465,6 +468,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public Layout layout() {
         return layout;
+    }
+
+    public FramesPage frames() {
+        return framesPage;
+    }
+
+    Hints hints() {
+        return hints;
     }
 
     public DragController drag() {
@@ -1229,6 +1240,26 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     // ---- folders -------------------------------------------------------------------------
 
+    /** A folder was dropped on another: asks whether the two should be one, and makes them so. */
+    public void askMerge(final Layout.Item one, final Layout.Item other) {
+        // Two that were never given a name have the same one, which would tell nothing.
+        String words = String.valueOf(one.title).equals(String.valueOf(other.title)) ? getString(R.string.folder_merge_same)
+                : getString(R.string.folder_merge_text, one.title, other.title);
+        Sheet.confirm(this, getString(R.string.folder_merge), words,
+                getString(R.string.folder_merge_do), false, () -> {
+                    if (layout.pageOf(one) < 0 || layout.pageOf(other) < 0) return;
+                    layout.merge(one, other);
+                    layout.normalize(capacity());
+                    saveLayout();
+                    syncPages(true);
+                    IconView v = iconFor(other);
+                    if (v != null) {
+                        v.pop();
+                        Haptics.done(v);
+                    }
+                });
+    }
+
     public void openFolder(Layout.Item it, boolean rename) {
         boolean fresh = folder == null;
         if (fresh) {
@@ -1511,6 +1542,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void onFramesChanged(List<FrameInfo> frames) {
         // While an app is on its way out of its frame the grid is left as it was arranged for it.
         if (launchingFrame != null) return;
+        // While one is carried by hand they are in the order it is given; it asks for the list after.
+        if (framesPage.arranging()) return;
         framesPage.bind(frames, started);
         if (animateReturn && started) {
             animateReturn = false;
@@ -1614,6 +1647,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 }
             }));
         }
+        // With a finger the frame is carried there; without one, the arrows take it.
+        if (!root.isInTouchMode() && framesPage.count() > 1) {
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move),
+                    () -> root.post(() -> framesPage.pickUp(v))));
+        }
         if (f.app != null) {
             final AppInfo app = f.app;
             a.add(new SideMenu.Action(Glyph.INFO, getString(R.string.menu_app_info), () -> {
@@ -1662,6 +1700,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         while (place < order.size() && order.get(place).pinned) place++;
         for (int i = 0; i < order.size(); i++) {
             if (order.get(i).taskId == taskId) {
+                if (order.get(i).owner != null) tasks.noteLeft(order.get(i).owner);
                 place = TaskSource.promote(order, order.get(i));
                 break;
             }
@@ -1873,7 +1912,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onIndicatorTap(int position) {
         if (position < 0) openHub(false);
-        else {
+        else if (position == pager.current() && hubProgress == 0f) {
+            // The mark of the page that is in front: it says that it is this one.
+            pager.beat();
+        } else {
             if (hubProgress > 0) settleHub(false, false);
             pager.setCurrent(position, true);
         }
@@ -1897,7 +1939,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     @Override
+    public void onPageKept() {
+        hints.missed(Hints.FARTHER);
+    }
+
+    @Override
     public void onPageSelected(int page) {
+        hints.right(Hints.FARTHER);
         widgetsPage.setShown(started && pager.currentView() == widgetsPage);
         View focus = getCurrentFocus();
         if (focus != null && !root.isInTouchMode() && isInside(focus, pager) && !isInside(focus, pager.currentView())) {
@@ -1919,6 +1967,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** A swipe up or down on a page, or a double touch on an empty place of it: does what the settings say. */
     public void onGesture(String which) {
+        hints.right(Hints.STRAIGHTER);
+        if (Prefs.GESTURE_UP.equals(which)) hints.right(Hints.HIGHER);
         Shortcuts.run(this, Prefs.gesture(this, which));
     }
 

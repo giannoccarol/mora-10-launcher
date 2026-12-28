@@ -23,7 +23,6 @@ import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -31,6 +30,7 @@ import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.ListView;
 
+import io.github.giannoccarol.mora10.FingerSpeed;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.Look;
@@ -234,8 +234,7 @@ final class HubList extends ListView {
     @Override
     protected void onDetachedFromWindow() {
         store.faces().removeListener(facesChanged);
-        if (velocity != null) velocity.recycle();
-        velocity = null;
+        finger.clear();
         super.onDetachedFromWindow();
     }
 
@@ -450,25 +449,12 @@ final class HubList extends ListView {
         else r.setPull(0f);
     }
 
-    private VelocityTracker velocity;
-
-    private void track(MotionEvent e) {
-        if (velocity == null) velocity = VelocityTracker.obtain();
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) velocity.clear();
-        velocity.addMovement(e);
-    }
-
-    /** How fast the finger goes to the left, in pixels a second. */
-    private float fingerSpeed() {
-        if (velocity == null) return 0f;
-        velocity.computeCurrentVelocity(1000);
-        return -velocity.getXVelocity();
-    }
+    private final FingerSpeed finger = new FingerSpeed();
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         lastTouchX = e.getX();
-        track(e);
+        finger.add(e);
         pinch.onTouchEvent(e);
         if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && dragged != null) {
             dragged.settleTo(0f, 0f, null);
@@ -597,7 +583,7 @@ final class HubList extends ListView {
                     return true;
                 case MotionEvent.ACTION_UP:
                     dragged = null;
-                    r.release(fingerSpeed());
+                    r.release(-finger.x(e));
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     dragged = null;

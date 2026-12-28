@@ -20,6 +20,7 @@ import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.ScreenLock;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.night.BedsideActivity;
 import io.github.giannoccarol.mora10.priv.Priv;
 
 
@@ -39,7 +40,7 @@ public final class Shortcuts {
             "act:hub", "act:search", "act:frames", "act:notifications", "act:quick_settings", "act:lock",
             "act:phone", "act:sms", "act:compose", "act:contacts",
             "act:browser", "act:calendar", "act:calculator", "act:clock", "act:camera", "act:settings",
-            "act:launcher_settings",
+            "act:launcher_settings", "act:bedside",
     };
 
     private static String defaultFor(char letter) {
@@ -128,6 +129,8 @@ public final class Shortcuts {
                 return c.getString(R.string.set_all);
             case "act:launcher_settings":
                 return c.getString(R.string.settings_title);
+            case "act:bedside":
+                return c.getString(R.string.bedside);
             default:
                 return action;
         }
@@ -167,6 +170,8 @@ public final class Shortcuts {
                 return Glyph.CLOCK;
             case "act:camera":
                 return Glyph.CAMERA;
+            case "act:bedside":
+                return Glyph.MOON;
             default:
                 return Glyph.GEAR;
         }
@@ -253,6 +258,9 @@ public final class Shortcuts {
             case "act:lock":
                 // Where the phone does not let the launcher do it yet, it says what is needed.
                 if (!ScreenLock.lock(home)) ScreenLock.explain(home);
+                break;
+            case "act:bedside":
+                home.startSafely(new Intent(home, BedsideActivity.class), null);
                 break;
             case "act:phone":
                 home.startSafely(new Intent(Intent.ACTION_DIAL), null);

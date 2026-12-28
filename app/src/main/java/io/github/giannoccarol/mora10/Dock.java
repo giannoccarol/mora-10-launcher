@@ -24,6 +24,8 @@ import io.github.giannoccarol.mora10.settings.Shortcuts;
  * of the box they are the phone and the camera.
  */
 public final class Dock extends LinearLayout {
+    /** Height of the bar, in units: BB10's. */
+    static final int HEIGHT = 108;
     public static final int LEFT = 0;
     public static final int RIGHT = 1;
     public static final String PREF_LEFT = "dock_left";
@@ -57,7 +59,8 @@ public final class Dock extends LinearLayout {
             });
             buttons[i] = b;
         }
-        int corner = Math.min(Ui.u(150), Ui.screenW / 5);
+        // As wide as the bar is high: the shape in it stands 16 units from the edges, as on BB10.
+        int corner = Math.min(Ui.u(HEIGHT), Ui.screenW / 5);
         addView(buttons[LEFT], new LayoutParams(corner, LayoutParams.MATCH_PARENT));
         addView(indicator, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
         addView(buttons[RIGHT], new LayoutParams(corner, LayoutParams.MATCH_PARENT));

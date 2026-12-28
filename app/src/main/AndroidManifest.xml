@@ -140,6 +140,28 @@
             </intent-filter>
         </activity>
 
+        <!-- The bedside clock: opened from the home, and as a screen saver for who chooses it in Android's settings. -->
+        <activity
+            android:name=".night.BedsideActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/bedside"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Bedside" />
+
+        <service
+            android:name=".night.BedsideDream"
+            android:exported="true"
+            android:label="@string/bedside"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!--
           The first-launch guide, and the icon in the app list that opens it. Installed from a
           store, a launcher has no other way in until it is the home app. Once the guide is

@@ -53,6 +53,7 @@ import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubService;
 import io.github.giannoccarol.mora10.hub.HubStore;
+import io.github.giannoccarol.mora10.night.BedsideActivity;
 import io.github.giannoccarol.mora10.priv.Priv;
 import io.github.giannoccarol.mora10.search.SearchEngine;
 import io.github.giannoccarol.mora10.setup.SetupActivity;
@@ -801,6 +802,14 @@ public final class SettingsActivity extends Activity {
 
         header(R.string.set_grp_screen);
         toggle(R.string.set_hide_status, R.string.set_hide_status_sum, Prefs.HIDE_STATUS_BAR, false);
+        row(getString(R.string.bedside), getString(R.string.set_bedside_sum), null, () -> {
+            Sheet s = new Sheet(c, getString(R.string.bedside));
+            s.choice(Glyph.MOON, null, getString(R.string.set_bedside_try), null, false,
+                    () -> open(new Intent(c, BedsideActivity.class)));
+            s.choice(Glyph.GEAR, null, getString(R.string.set_bedside_dream), getString(R.string.set_bedside_dream_sum), false,
+                    () -> open(new Intent(Settings.ACTION_DREAM_SETTINGS)));
+            s.show();
+        });
 
         header(R.string.set_grp_widgets);
         toggle(R.string.set_widgets_page, R.string.set_widgets_page_sum, Prefs.WIDGETS_PAGE, Prefs.WIDGETS_PAGE_DEFAULT);
@@ -809,6 +818,7 @@ public final class SettingsActivity extends Activity {
         gesture(R.string.set_swipe_up, Prefs.GESTURE_UP);
         gesture(R.string.set_swipe_down, Prefs.GESTURE_DOWN);
         gesture(R.string.set_double_tap, Prefs.GESTURE_DOUBLE);
+        toggle(R.string.set_hints, R.string.set_hints_sum, Prefs.HINTS, true);
         final Set<String> hidden = Prefs.get(c).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
         row(getString(R.string.set_hidden_apps), getString(R.string.set_hidden_apps_sum),
                 String.valueOf(hidden.size()), this::chooseHiddenApps);
@@ -1015,15 +1025,17 @@ public final class SettingsActivity extends Activity {
                     }
                     s.show();
                 });
-        final int rows = Prefs.frameRows(c);
-        row(getString(R.string.set_frames_rows), getString(rows == 3 ? R.string.set_frames_rows_3_sum
-                : R.string.set_frames_rows_2_sum), String.valueOf(rows), () -> {
+        final int rows = Prefs.frameFull(c) ? 0 : Prefs.frameRows(c);
+        final int[] values = {0, 2, 3};
+        final String[] names = {getString(R.string.set_frames_rows_bb10), "2", "3"};
+        final int[] sums = {R.string.set_frames_rows_bb10_sum, R.string.set_frames_rows_2_sum,
+                R.string.set_frames_rows_3_sum};
+        final int now = rows == 0 ? 0 : rows - 1;
+        row(getString(R.string.set_frames_rows), getString(sums[now]), names[now], () -> {
                     Sheet s = new Sheet(c, getString(R.string.set_frames_rows));
-                    final int[] values = {2, 3};
-                    final int[] sums = {R.string.set_frames_rows_2_sum, R.string.set_frames_rows_3_sum};
                     for (int i = 0; i < values.length; i++) {
                         final int v = values[i];
-                        s.choice(Glyph.FRAMES, null, String.valueOf(v), getString(sums[i]), v == rows, () -> {
+                        s.choice(Glyph.FRAMES, null, names[i], getString(sums[i]), v == rows, () -> {
                             Prefs.put(c, Prefs.FRAME_ROWS, v);
                             build();
                         });

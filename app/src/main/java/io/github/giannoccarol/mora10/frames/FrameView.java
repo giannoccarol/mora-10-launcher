@@ -75,21 +75,28 @@ public final class FrameView extends View {
         // It shows the focus itself: none of Android's own grey rectangle over it.
         setDefaultFocusHighlightEnabled(false);
         setClickable(true);
-        // Held, a frame says what can be done with it: pin it, close it.
+        // Held by a finger, a frame is lifted: it can be carried to another place, and let go
+        // where it is it says what can be done with it: pin it, close it. Held with a key it
+        // says so at once.
         setLongClickable(true);
         setOnLongClickListener(v -> {
             closeArmed = false;
-            home.showFrameMenu(this);
+            if (touched) {
+                held = true;
+                home.frames().hold(this, touchX, touchY);
+            } else {
+                home.showFrameMenu(this);
+            }
             return true;
         });
         text.setTypeface(Ui.regular);
-        text.setTextSize(Ui.uf(23));
+        text.setTextSize(Ui.uf(24));
         small.setTextAlign(Paint.Align.CENTER);
     }
 
     /** Height of the strip under the picture. */
     public static int footer() {
-        return Ui.u(46);
+        return Ui.u(44);
     }
 
     /** A frame this short (one of the half frames of a full page) has no room for words. */
@@ -353,9 +360,44 @@ public final class FrameView extends View {
         return y > getHeight() - footer() - Ui.u(16) && x > getWidth() - footer() - Ui.u(34);
     }
 
+    /** A finger is on the frame, there on the screen; and it has stayed long enough to lift it. */
+    private boolean touched;
+    private boolean held;
+    private float touchX;
+    private float touchY;
+
+    /** The finger that lifted the frame carries it, and nothing of its touch presses anything. */
+    private boolean carry(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_MOVE) {
+            home.frames().carry(touchX, touchY);
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            held = false;
+            touched = false;
+            MotionEvent over = MotionEvent.obtain(e);
+            over.setAction(MotionEvent.ACTION_CANCEL);
+            super.onTouchEvent(over);
+            over.recycle();
+            home.frames().letGo(action == MotionEvent.ACTION_CANCEL);
+        }
+        return true;
+    }
+
+    @Override
+    protected void onFocusChanged(boolean on, int direction, android.graphics.Rect from) {
+        super.onFocusChanged(on, direction, from);
+        // Picked up with the trackpad, it is put down where it is when the focus leaves it.
+        if (!on) home.frames().putDown();
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        switch (e.getActionMasked()) {
+        touchX = e.getRawX();
+        touchY = e.getRawY();
+        if (held) return carry(e);
+        int action = e.getActionMasked();
+        touched = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
                 closeArmed = onClose(e.getX(), e.getY());
                 break;
@@ -393,6 +435,7 @@ public final class FrameView extends View {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (home.frames().moveKey(this, keyCode)) return true;
         if (keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
             if (info != null && !info.resting) home.closeFrame(this);
             return true;

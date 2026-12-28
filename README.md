@@ -98,6 +98,16 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   It is off until you turn it on in Android's settings, and the launcher says so when you choose
   the action. On an APK installed by hand Android 13 and later may first ask you to allow
   restricted settings for the app (App info, the three dots).
+- **A word when a gesture fails.** A page let go too soon, a swipe that goes neither up nor
+  sideways, one that starts on the keys at the bottom: the second time in a row a line above the
+  page marks says what to do differently, as BB10 did. Each is shown three times at most, and a
+  setting turns them off.
+- **A bedside clock**: the time, large and grey on black, with the day, the next alarm and the
+  charge, on a screen that stays on at its darkest. A touch, a key or an incoming call ends it. It
+  can be put on a gesture, a key or a corner, is found by the search ("bedside"), and can be
+  Android's screen saver, which comes by itself while charging.
+- **Folders** are made by dropping an icon on another; a folder dropped on another folder asks
+  whether to make them one.
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
@@ -115,13 +125,19 @@ gives no picture of the app the tile shows its icon and, under it, the newest un
 that app: who wrote on one line, what they wrote on the next. Two in a row, four fill a page and the others are reached by scrolling; three in a row
 (a setting, and what a wide screen gets by itself), all of them stay on one page, the seventh and
 the eighth by halving the last places: eight frames are four whole ones and four half ones, as on
-BB10's wide square phone. Two rows fill a screen, as on BB10; a setting makes it three rows of
-smaller frames, six on a screen with two in a row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+BB10's wide square phone. The tiles are as large as BB10 made them: as high as they are wide on a
+square screen, where the second row goes on below the edge, and a little higher on a tall one. A
+setting makes it two whole rows, or three rows of smaller frames, six on a screen with two in a
+row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off).
 
-Hold a frame to **pin** its app. Up to four pinned apps keep their place before the others, in
-the order they were pinned, whether they are open or not: the limit of eight open apps never
+Hold a frame and move it to **put it in another place**: the others make room, and the order stays
+until an app is used again, which brings its frame to the front as always. With the trackpad it is
+Menu, Move, then the arrows.
+
+Hold a frame and let it go to **pin** its app. Up to four pinned apps keep their place before the others, in
+the order they were pinned or were given by hand, whether they are open or not: the limit of eight open apps never
 closes them, and closing one only empties its frame, which is still there to open it from.
 
 <p align="center">
@@ -182,7 +198,7 @@ closes them, and closing one only empties its frame, which is still there to ope
   The same strip comes with BB10's own gesture, from any page of the home: swipe up and keep the
   finger down. The page steps back under the finger as far as it goes, and once the finger
   rests the strip comes in at the left and moves the home over by its own width. Bend to the right without lifting and the Hub follows the finger in as a drawer;
-  back to the left it goes away again. Let go with it more than a quarter of the way in and it
+  back to the left it goes away again. Let go with it more than a sixth of the way in and it
   opens, before that everything goes back where it was. A swipe up that is let go while the
   finger still moves stays the swipe of the settings.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
@@ -326,7 +342,7 @@ as TalkBack uses them.
 |---|---|
 | Home | type: search · hold a letter: that letter's shortcut · Space / Shift+Space: next / previous page · Menu: menu for the focused icon |
 | Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
-| Active Frames | Enter: resume · Del: close · Menu: pin, app info |
+| Active Frames | Enter: resume · Del: close · Menu: pin, move, app info · while moving, arrows: another place, Enter or Back: done |
 | Widgets | Menu, or Enter held: arrange the widget · arrows: move it · Shift+arrows: its width and rows · Del: take it off · Enter or Back: done |
 | Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
 | Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
@@ -459,6 +475,11 @@ after the other, three times instead of a dozen, one curve and no springs. The s
 answer in a conversation now ride on the on-screen keyboard:
 [0.7.16](docs/release/release-0.7.16.md). Checked on the emulators, not on a phone; sent for review
 to the closed test on Google Play on 28 December 2026.
+
+Version 0.7.17 takes its sizes and the reach of its gestures from BB10, and brings back some of
+what BB10's home could do: frames put in order by hand, folders merged, a word after a gesture
+that failed, a bedside clock. Menus opened with the trackpad can be used with it again:
+[0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

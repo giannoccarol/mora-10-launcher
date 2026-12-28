@@ -7,13 +7,16 @@ package io.github.giannoccarol.mora10.frames;
 import android.content.Context;
 import android.graphics.Rect;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.EmptyState;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.PageScroll;
@@ -26,7 +29,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-/** The Active Frames page: open apps as a grid of two or three in a row, newest first, up to eight. */
+/**
+ * The Active Frames page: open apps as a grid of two or three in a row, newest first, up to eight.
+ * A frame that is held can be carried to another place, and the others make room for it; the
+ * pinned ones stay before the rest, each kind in the order it was given.
+ */
 public final class FramesPage extends FrameLayout {
     private final HomeActivity home;
     private final ScrollView scroll;
@@ -85,6 +92,11 @@ public final class FramesPage extends FrameLayout {
     }
 
     public void bind(List<FrameInfo> list, boolean animate) {
+        // A new list, whatever was being done with the one before.
+        order = null;
+        lifted = null;
+        landing = false;
+        removeCallbacks(edge);
         HashMap<String, FrameView> old = new HashMap<>();
         HashMap<String, float[]> oldPos = new HashMap<>();
         String focusedKey = null;
@@ -116,6 +128,7 @@ public final class FramesPage extends FrameLayout {
             v.setScaleY(1f);
             v.setTranslationX(0);
             v.setTranslationY(0);
+            v.setTranslationZ(0);
             v.setBadge(home.hubUnreadFor(f));
             v.setSnippet(f.thumb == null ? home.hubSnippetFor(f) : null);
             grid.put(v);
@@ -154,6 +167,229 @@ public final class FramesPage extends FrameLayout {
             if (v != null) v.requestFocus();
             else home.focusAfterFramesEmpty();
         }
+    }
+
+    // ---- arranging -------------------------------------------------------------------------
+
+    /** How much a frame grows as it is lifted. */
+    private static final float LIFTED = 1.05f;
+    /** So close to the top or the bottom of the page a carried frame scrolls it. */
+    private static final int EDGE = 56;
+
+    /** The frames in the order they have while one is carried; null when they stand as they are listed. */
+    private ArrayList<FrameView> order;
+    /** The frame that is held, by a finger or with the trackpad. */
+    private FrameView lifted;
+    private boolean carried;
+    private boolean byKeys;
+    private boolean landing;
+    private float holdX;
+    private float holdY;
+    private float fingerX;
+    private float fingerY;
+    private float startX;
+    private float startY;
+    private int startScroll;
+    private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+    private final Runnable edge = this::scrollAtEdge;
+
+    /** A frame is in the air, or on its way down: the list must not be put in order under it. */
+    public boolean arranging() {
+        return lifted != null || landing;
+    }
+
+    /** A finger has been held on a frame, at this point of the screen: it is lifted, and goes where the finger goes. */
+    void hold(FrameView v, float x, float y) {
+        if (arranging()) return;
+        lift(v, false);
+        holdX = fingerX = x;
+        holdY = fingerY = y;
+        startX = v.getLeft();
+        startY = v.getTop();
+        startScroll = scroll.getScrollY();
+        // From here on the touch is the frame's: no scrolling, no page, no Hub.
+        v.getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    private void lift(FrameView v, boolean keys) {
+        lifted = v;
+        carried = false;
+        byKeys = keys;
+        order = new ArrayList<>();
+        for (int i = 0; i < grid.getChildCount(); i++) order.add((FrameView) grid.getChildAt(i));
+        Haptics.lift(v);
+        v.animate().cancel();
+        v.setAlpha(1f);
+        v.setPivotX(v.getWidth() / 2f);
+        v.setPivotY(v.getHeight() / 2f);
+        // Over the others, which do not change place in the list while it is carried.
+        v.setTranslationZ(Ui.u(12));
+        v.animate().scaleX(LIFTED).scaleY(LIFTED).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE).start();
+    }
+
+    void carry(float x, float y) {
+        if (lifted == null || byKeys) return;
+        fingerX = x;
+        fingerY = y;
+        if (!carried && Math.hypot(x - holdX, y - holdY) > slop) carried = true;
+        follow();
+        removeCallbacks(edge);
+        if (carried) postOnAnimation(edge);
+    }
+
+    /** The frame is under the finger; where its middle is, it takes the place of the one there. */
+    private void follow() {
+        FrameView v = lifted;
+        float left = startX + fingerX - holdX;
+        float top = startY + fingerY - holdY + scroll.getScrollY() - startScroll;
+        if (carried) {
+            int at = order.indexOf(v);
+            int to = grid.placeAt(left + v.getWidth() / 2f, top + v.getHeight() / 2f, order.size());
+            if (to >= 0) to = within(v, to);
+            if (to >= 0 && to != at) {
+                moveTo(to);
+                Haptics.tick(v);
+            }
+        }
+        v.setTranslationX(left - v.getLeft());
+        v.setTranslationY(top - v.getTop());
+    }
+
+    /** The pinned frames stay before the others: the nearest place a frame can have among its own. */
+    private int within(FrameView v, int to) {
+        int pinned = 0;
+        for (FrameView f : order) if (f.info.pinned) pinned++;
+        return v.info.pinned ? Math.min(to, pinned - 1) : Math.max(to, pinned);
+    }
+
+    /** The lifted frame takes a place, and the ones between slide by one. */
+    private void moveTo(int to) {
+        order.remove(lifted);
+        order.add(to, lifted);
+        grid.settle(lifted);
+    }
+
+    private void scrollAtEdge() {
+        if (lifted == null || !carried) return;
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        float y = fingerY - at[1];
+        int way = y < Ui.u(EDGE) ? -1 : y > getHeight() - Ui.u(EDGE) ? 1 : 0;
+        if (way == 0 || !scroll.canScrollVertically(way)) return;
+        scroll.scrollBy(0, way * Ui.u(7));
+        follow();
+        postOnAnimation(edge);
+    }
+
+    /**
+     * The finger has left.
+     *
+     * @param lost the touch was taken away: everything goes back where it was
+     */
+    void letGo(boolean lost) {
+        if (lifted == null || byKeys) return;
+        removeCallbacks(edge);
+        FrameView v = lifted;
+        if (lost && carried) {
+            order.clear();
+            for (int i = 0; i < grid.getChildCount(); i++) order.add((FrameView) grid.getChildAt(i));
+            float x = v.getX();
+            float y = v.getY();
+            grid.settle(v);
+            v.setTranslationX(x - v.getLeft());
+            v.setTranslationY(y - v.getTop());
+        }
+        boolean menu = !lost && !carried;
+        land();
+        // Held and let go where it was: what is wanted is what can be done with it.
+        if (menu) home.showFrameMenu(v);
+    }
+
+    /** The frame comes down into its place; then the order is kept, if it is another. */
+    private void land() {
+        final FrameView v = lifted;
+        lifted = null;
+        landing = true;
+        if (carried || byKeys) Haptics.drop(v);
+        final Runnable down = () -> {
+            landing = false;
+            v.setTranslationZ(0);
+            ArrayList<FrameInfo> now = new ArrayList<>();
+            boolean changed = false;
+            for (int i = 0; order != null && i < order.size(); i++) {
+                now.add(order.get(i).info);
+                changed |= order.get(i) != grid.getChildAt(i);
+            }
+            // What came meanwhile was not shown: the list is read again in either case.
+            if (changed) home.tasks().arrange(now);
+            else home.tasks().refresh();
+        };
+        if (!Motion.on()) {
+            v.animate().cancel();
+            v.setTranslationX(0);
+            v.setTranslationY(0);
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+            down.run();
+            return;
+        }
+        v.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).setDuration(carried ? Motion.OPEN : Motion.TOUCH)
+                .setInterpolator(Motion.CURVE).withEndAction(down).start();
+    }
+
+    /** Starts moving a frame with the trackpad: arrows move it, Enter or Back puts it down. */
+    public void pickUp(FrameView v) {
+        if (arranging()) return;
+        v.requestFocus();
+        lift(v, true);
+    }
+
+    /** Puts down the frame picked up with the trackpad. */
+    public void putDown() {
+        if (lifted != null && byKeys) land();
+    }
+
+    /** A key while a frame is picked up; false when none is, or it is not this one. */
+    boolean moveKey(FrameView v, int keyCode) {
+        if (lifted != v || !byKeys) return false;
+        int at = order.indexOf(v);
+        int to;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                to = at - 1;
+                break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                to = at + 1;
+                break;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                to = at - grid.cols();
+                break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                to = at + grid.cols();
+                break;
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_BACK:
+                putDown();
+                return true;
+            default:
+                return false;
+        }
+        to = within(v, Math.max(0, Math.min(order.size() - 1, to)));
+        if (to != at) {
+            float x = v.getX();
+            float y = v.getY();
+            moveTo(to);
+            v.setTranslationX(x - v.getLeft());
+            v.setTranslationY(y - v.getTop());
+            v.animate().translationX(0).translationY(0).scaleX(LIFTED).scaleY(LIFTED).setDuration(Motion.OPEN)
+                    .setInterpolator(Motion.CURVE).start();
+            Rect r = new Rect(0, 0, v.getWidth(), v.getHeight());
+            v.requestRectangleOnScreen(r);
+        }
+        return true;
     }
 
     public void refreshHubInfo() {
@@ -219,6 +455,9 @@ public final class FramesPage extends FrameLayout {
      * scrolling, as on its phones. Three in a row: everything stays on one page of two rows, as on
      * its wide square one; a seventh and an eighth frame are made room for by halving the height
      * of the last places, so that eight frames are four whole ones and four half ones.
+     * Two in a row are as large as BB10's: as high as they are wide on a square screen, where the
+     * second row goes on below the edge, and a quarter higher where there is room for that. In
+     * the settings two whole rows can be had instead.
      * With three rows chosen (Prefs.FRAME_ROWS) the page holds a third row of smaller frames: six
      * with two in a row, nine with three, and with three in a row the halving starts after nine.
      */
@@ -228,8 +467,47 @@ public final class FramesPage extends FrameLayout {
             setClipChildren(false);
         }
 
+        /** Height of a frame for its width where the screen is tall: BB10's 604 for 492. */
+        private static final float UPRIGHT = 604f / 492f;
+
         private int cols() {
             return Prefs.frameCols(getContext());
+        }
+
+        /** The place a frame of the list stands in: its own, or the one it has while one is carried. */
+        private int placeOf(int i) {
+            return order == null ? i : order.indexOf(getChildAt(i));
+        }
+
+        /** The place a point of the grid falls in, or -1. */
+        int placeAt(float x, float y, int count) {
+            Rect rc = new Rect();
+            for (int i = 0; i < count; i++) {
+                slot(i, count, rc);
+                if (rc.contains(Math.round(x), Math.round(y))) return i;
+            }
+            return -1;
+        }
+
+        /** Puts every frame in its place; all but one slide there from where they are. */
+        void settle(FrameView but) {
+            Rect rc = new Rect();
+            int count = getChildCount();
+            for (int i = 0; i < count; i++) {
+                View v = getChildAt(i);
+                float x = v.getX();
+                float y = v.getY();
+                slot(placeOf(i), count, rc);
+                if (v.getLeft() == rc.left && v.getTop() == rc.top) continue;
+                v.measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
+                v.layout(rc.left, rc.top, rc.right, rc.bottom);
+                if (v == but) continue;
+                v.setTranslationX(x - v.getLeft());
+                v.setTranslationY(y - v.getTop());
+                v.animate().translationX(0).translationY(0).setDuration(Motion.OPEN)
+                        .setInterpolator(Motion.CURVE).start();
+            }
         }
 
         private int rows() {
@@ -242,7 +520,7 @@ public final class FramesPage extends FrameLayout {
 
         private int side() {
             if (cols() == 3) return Ui.u(Ui.widthUnits() < 620 ? 12 : 18);
-            return Ui.widthUnits() < 620 ? Ui.u(18) : Ui.u(40);
+            return Ui.widthUnits() < 620 ? Ui.u(18) : Ui.u(41);
         }
 
         private int top() {
@@ -260,6 +538,13 @@ public final class FramesPage extends FrameLayout {
 
         private int tileH() {
             int page = viewport > 0 ? viewport : Ui.u(580);
+            if (cols() == 2 && Prefs.frameFull(getContext())) {
+                int wide = tileW(getWidthOrScreen());
+                int two = (page - 2 * top() - gap()) / 2;
+                int full = Math.max(wide, Math.min(two, Math.round(wide * UPRIGHT)));
+                // On a page lower than one of them (a phone on its side) it is as high as the page.
+                return Math.min(full, Math.max(Ui.u(120), page - 2 * top()));
+            }
             // Two rows fill the page, or three when chosen. With two in a row the tiles stay close
             // to the shape of the square device's; with three they are upright, as on the wide one.
             int r = rows();
@@ -315,7 +600,7 @@ public final class FramesPage extends FrameLayout {
             int th = tileH();
             Rect rc = new Rect();
             for (int i = 0; i < count; i++) {
-                slot(i, count, rc);
+                slot(placeOf(i), count, rc);
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
             }
@@ -327,7 +612,7 @@ public final class FramesPage extends FrameLayout {
             Rect rc = new Rect();
             int count = getChildCount();
             for (int i = 0; i < count; i++) {
-                slot(i, count, rc);
+                slot(placeOf(i), count, rc);
                 View v = getChildAt(i);
                 v.measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));

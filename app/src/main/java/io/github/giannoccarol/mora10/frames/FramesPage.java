@@ -43,6 +43,8 @@ public final class FramesPage extends FrameLayout {
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setFillViewport(true);
         scroll.setFocusable(false);
+        // A frame on its way back from the size of the page is larger than the rows it returns to.
+        scroll.setClipChildren(false);
         // Still seen by accessibility services, which scroll the frames as a finger does.
         scroll.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         grid = new Grid(context);
@@ -130,19 +132,19 @@ public final class FramesPage extends FrameLayout {
                 FrameView v = (FrameView) grid.getChildAt(i);
                 float[] from = oldPos.get(v.info.key());
                 if (from == null) {
-                    // A new frame arrives with a small pop.
+                    // A new frame grows a little into its place.
                     v.setPivotX(v.getWidth() / 2f);
                     v.setPivotY(v.getHeight() / 2f);
                     v.setAlpha(0f);
-                    v.setScaleX(0.82f);
-                    v.setScaleY(0.82f);
-                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.ENTER)
-                            .setInterpolator(Motion.OUT).start();
+                    v.setScaleX(0.86f);
+                    v.setScaleY(0.86f);
+                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.OPEN)
+                            .setInterpolator(Motion.CURVE).start();
                 } else if (from[0] != v.getLeft() || from[1] != v.getTop()) {
                     v.setTranslationX(from[0] - v.getLeft());
                     v.setTranslationY(from[1] - v.getTop());
-                    v.animate().translationX(0).translationY(0).setDuration(Motion.MOVE)
-                            .setInterpolator(Motion.OUT).start();
+                    v.animate().translationX(0).translationY(0).setDuration(Motion.OPEN)
+                            .setInterpolator(Motion.CURVE).start();
                 }
             }
         }
@@ -159,6 +161,17 @@ public final class FramesPage extends FrameLayout {
             FrameView v = (FrameView) grid.getChildAt(i);
             v.setBadge(home.hubUnreadFor(v.info));
             v.setSnippet(v.info.thumb == null ? home.hubSnippetFor(v.info) : null);
+        }
+    }
+
+    /** One frame has just come back to its slot: the others light up around it. */
+    public void lightAround(FrameView one) {
+        if (!Motion.on()) return;
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View v = grid.getChildAt(i);
+            if (v == one) continue;
+            v.setAlpha(0f);
+            v.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
         }
     }
 

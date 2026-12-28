@@ -9,7 +9,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -17,6 +16,7 @@ import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
 import android.widget.TextView;
 
+import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.PageIndicator;
 import io.github.giannoccarol.mora10.Picture;
@@ -59,8 +59,11 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     private final TextView caption;
     private final ValueAnimator pulse = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable close;
+    /** The search bar of the small home, on its way up from under its edge. */
+    private final Motion.Slide bar = new Motion.Slide(in -> invalidate());
     private final int mode;
-    private ValueAnimator turn;
+    /** The pages of the small home on their way. */
+    private final Motion.Slide turn = new Motion.Slide(this::placePage);
     private float page;
     private int minHeight;
     /** A finger is on the marks. */
@@ -85,7 +88,10 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         caption.setGravity(Gravity.CENTER);
         caption.setText(mode == WIDGETS ? R.string.setup_widgets_here : R.string.setup_search_here);
         addView(caption);
-        close = indicator::endSearch;
+        close = () -> {
+            indicator.endSearch();
+            bar.close(null);
+        };
         pulse.setDuration(1700);
         pulse.setRepeatCount(ValueAnimator.INFINITE);
         pulse.setInterpolator(new LinearInterpolator());
@@ -107,7 +113,8 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     @Override
     protected void onDetachedFromWindow() {
         pulse.cancel();
-        if (turn != null) turn.cancel();
+        turn.stop();
+        bar.stop();
         removeCallbacks(close);
         super.onDetachedFromWindow();
     }
@@ -126,13 +133,15 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     }
 
     @Override
-    public void onIndicatorHold(Rect field) {
+    public void onIndicatorHold() {
         if (mode == SEARCH) {
             tried = true;
             pulse.cancel();
             caption.setText(R.string.setup_search_done);
         }
-        caption.animate().alpha(1f).setDuration(Motion.QUICK).start();
+        caption.animate().alpha(1f).setDuration(Motion.TOUCH).start();
+        indicator.startSearch();
+        bar.open();
         removeCallbacks(close);
         postDelayed(close, SHOWN_MS);
         invalidate();
@@ -145,22 +154,15 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
             tried = true;
             pulse.cancel();
         }
-        if (turn != null) turn.cancel();
-        if (!Motion.on()) {
-            page = to;
-            indicator.setPosition(page);
-            invalidate();
-            return;
-        }
-        turn = ValueAnimator.ofFloat(page, to);
-        turn.setDuration(Motion.MOVE);
-        turn.setInterpolator(Motion.OUT);
-        turn.addUpdateListener(a -> {
-            page = (float) a.getAnimatedValue();
-            indicator.setPosition(page);
-            invalidate();
-        });
-        turn.start();
+        float speed = turn.speed();
+        turn.hold(page);
+        turn.to(to, Motion.OPEN, speed, null);
+    }
+
+    private void placePage(float at) {
+        page = at;
+        indicator.setPosition(at);
+        invalidate();
     }
 
     // The marks take the touch themselves; this only sees it go by, to clear the words out of the
@@ -172,13 +174,13 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
             case MotionEvent.ACTION_DOWN:
                 touching = e.getY() >= indicator.getTop() && e.getX() >= indicator.getLeft()
                         && e.getX() <= indicator.getRight();
-                if (touching) caption.animate().alpha(0f).setDuration(Motion.TAP).start();
+                if (touching) caption.animate().alpha(0f).setDuration(Motion.TOUCH).start();
                 invalidate();
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 touching = false;
-                caption.animate().alpha(1f).setDuration(Motion.QUICK).start();
+                caption.animate().alpha(1f).setDuration(Motion.TOUCH).start();
                 invalidate();
                 break;
             default:
@@ -239,25 +241,53 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
                 screen.bottom + Ui.uf(7), r, r, paint);
         paint.setColor(SCREEN);
         c.drawRoundRect(screen, r, r, paint);
-        // What is above the words: the page turned to, and its neighbour while the pages move.
+        // What is above the words: the pages, side by side, moving as the real ones do.
         float top = screen.top + Ui.uf(24);
         float room = caption.getTop() - Ui.uf(12) - top;
         float side = Ui.uf(26);
         if (room > Ui.uf(40)) {
+            c.save();
+            c.clipRect(screen);
             for (int p = 0; p < PAGES; p++) {
-                float ink = 1f - 2f * Math.abs(page - p);
-                if (ink <= 0f) continue;
+                if (Math.abs(page - p) >= 1f) continue;
+                // The search dims them while it is up.
+                float ink = 1f - 0.72f * bar.get();
                 box.set(screen.left + side, top, screen.right - side, top + room);
+                box.offset((p - page) * screen.width(), 0f);
                 if (p == 0) drawFrames(c, ink);
                 else if (mode == WIDGETS && p == PAGES - 1) drawWidgets(c, ink);
                 else drawTiles(c, ink, p >= 2 ? 5 : 0);
             }
+            c.restore();
         }
         if (!tried && !touching) drawRings(c);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Ui.uf(4));
         paint.setColor(INK);
         c.drawRoundRect(screen, r, r, paint);
+    }
+
+    // Over the marks, which are a view of their own: the search bar, up from under the edge.
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        if (bar.get() <= 0f || screen.width() <= 0f) return;
+        float tall = Ui.uf(64);
+        float gap = Ui.uf(16);
+        float b = screen.bottom - gap + (tall + 2f * gap) * (1f - bar.get());
+        c.save();
+        c.clipRect(screen.left, screen.top, screen.right, screen.bottom - Ui.uf(2));
+        card(c, screen.left + gap, b - tall, screen.right - gap, b, tall / 2f, PAPER, 1f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(INK);
+        float s = Ui.uf(30);
+        float x = screen.left + gap + Ui.uf(22);
+        Glyph.draw(c, Glyph.SEARCH, x, b - (tall + s) / 2f, s, paint, 0f, path);
+        paint.setTypeface(Ui.regular);
+        paint.setTextSize(Ui.uf(26));
+        paint.setTextAlign(Paint.Align.LEFT);
+        c.drawText(getContext().getString(R.string.search_hint), x + s + Ui.uf(14), b - tall / 2f + Ui.uf(9), paint);
+        c.restore();
     }
 
     /** A flat shape with its outline, in the given part of its ink. */

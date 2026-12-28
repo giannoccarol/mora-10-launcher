@@ -82,10 +82,22 @@ final class Bubbles extends BaseAdapter {
      * @param at the time of a message to bring into view, or 0 for the newest
      */
     void set(HubItem it, List<HubItem.Msg> list, long newAfter, long at) {
-        // One more message in the conversation that is open: its bubble swells into place.
+        // One more message in the conversation that is open: its bubble clears in its place.
         final boolean grew = it == shownFor && list.size() == msgs.size() + 1 && !msgs.isEmpty();
         // The same messages again (something else in the Hub changed): the reader stays where he is.
         final boolean same = it == shownFor && list.size() == msgs.size() && at == 0;
+        // Where the lowest message in sight stood, to move them all up from there.
+        long lastTime = 0;
+        int lastTop = 0;
+        for (int i = this.list.getChildCount() - 1; grew && i >= 0; i--) {
+            int at0 = this.list.getFirstVisiblePosition() + i;
+            if (at0 >= lines.size() || lines.get(at0).type != MSG) continue;
+            lastTime = lines.get(at0).msg.time;
+            lastTop = this.list.getChildAt(i).getTop();
+            break;
+        }
+        final long stoodTime = lastTime;
+        final int stoodTop = lastTop;
         shownFor = it;
         item = it;
         msgs = list;
@@ -143,14 +155,21 @@ final class Bubbles extends BaseAdapter {
             Motion.beforeDraw(lv, () -> {
                 View row = lv.getChildAt(lv.getChildCount() - 1);
                 if (row == null || msgs.isEmpty()) return;
-                boolean out = msgs.get(msgs.size() - 1).outgoing;
-                row.setPivotX(out ? row.getWidth() : 0);
-                row.setPivotY(row.getHeight());
-                row.setScaleX(0.6f);
-                row.setScaleY(0.6f);
+                // The place opens and the bubble clears in it: those above go up together.
+                float up = 0f;
+                for (int i = lv.getChildCount() - 1; stoodTime > 0 && i >= 0; i--) {
+                    Line l = lines.get(Math.min(lines.size() - 1, lv.getFirstVisiblePosition() + i));
+                    if (l.type != MSG || l.msg.time != stoodTime || lv.getChildAt(i) == row) continue;
+                    up = Math.max(0f, stoodTop - lv.getChildAt(i).getTop());
+                    break;
+                }
+                for (int i = 0; i < lv.getChildCount(); i++) {
+                    View v = lv.getChildAt(i);
+                    v.setTranslationY(up);
+                    v.animate().translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+                }
                 row.setAlpha(0f);
-                row.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.SETTLE)
-                        .setInterpolator(Motion.SPRING).start();
+                row.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
             });
         });
     }

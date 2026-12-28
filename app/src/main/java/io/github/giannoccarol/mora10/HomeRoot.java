@@ -50,41 +50,35 @@ public final class HomeRoot extends FrameLayout {
     private long movedAt;
     private static final int STILL_MS = 100;
     private List<Accounts.Account> peek = new ArrayList<>();
-    /** True from a drag that started with the Hub closed until the Hub has come to rest. */
-    private boolean peeking;
     private Look peekLook;
     /** Width of the strip of the peek. */
     private final float peekWidth = Ui.uf(92);
+    /** How much of the strip a drag of the Hub has brought in, in pixels, and how much it may. */
+    private float strip;
+    private float room;
     private int mode = NONE;
     private float downX;
     private float downY;
-    private float startProgress;
+    /** How far in the Hub and its strip were as the finger took hold of them, in pixels. */
+    private float startReach;
 
     // The swipe up that is held. Until the finger rests or bends it may still be a swipe.
     /** How long the finger lies still, after going up, before it is holding and no longer swiping. */
     private static final int REST_MS = 150;
-    /** How much smaller the page gets under a finger that goes on rising, at the most. */
-    private static final float GIVE = 0.22f;
-    /** The travel of the finger at which the page has given half of that. */
+    /** How far the home rises under a finger that goes on rising, at the most. */
+    private final float give = Ui.uf(34);
+    /** The travel of the finger at which the home has given half of that. */
     private final float reach = Ui.uf(160);
-    /** Under this much of itself a strip that is leaving has left: a pixel or two of it. */
-    private static final float GONE = 0.02f;
-    /** The page that steps back under the finger, from the swipe up until all is back in place. */
-    private View page;
-    /** How far the page has stepped back, 0 to 1: it follows the finger, and springs back after it. */
+    /** How far the home has risen, 0 to 1: it follows the finger, and goes back after it. */
     private float lift;
     /** How much of the strip a hold has brought in, 0 to 1, whatever the Hub then does. */
     private float shown;
-    /** Milliseconds since the hold began, on the clock of the animations: what arrives is timed by it. */
-    private float since;
     /** The finger of a swipe up has rested or bent: letting go no longer runs the swipe's action. */
     private boolean holding;
     /** The finger has bent to the right, and the Hub follows it. */
     private boolean bent;
     /** The Hub is far enough in for letting go to open it. */
     private boolean far;
-    /** The marks of the strip come in one after the other (a hold), not all on it (a drag from the edge). */
-    private boolean staggered;
     private boolean resting;
     private float riseY;
     private float cornerX;
@@ -92,6 +86,8 @@ public final class HomeRoot extends FrameLayout {
     private float bendX;
     private float restX;
     private float restY;
+    private float aside;
+    private final Paint behind = new Paint();
     private ValueAnimator arrive;
     private ValueAnimator back;
     private final Runnable held = () -> {
@@ -205,10 +201,10 @@ public final class HomeRoot extends FrameLayout {
                 downX = e.getX();
                 downY = e.getY();
                 mode = NONE;
-                startProgress = home.hubProgress();
+                startReach = hubReach();
                 track(e);
                 // A touch while the Hub is half way takes hold of it.
-                if (startProgress > 0f && startProgress < 1f) {
+                if (home.hubMoving() || (home.hubProgress() > 0f && home.hubProgress() < 1f)) {
                     home.cancelHubAnimation();
                     mode = HUB;
                     return true;
@@ -244,9 +240,10 @@ public final class HomeRoot extends FrameLayout {
                     if (horizontal && dx > 0 && (fromEdge || home.pagerAtFirstPage())) {
                         mode = HUB;
                         peek = home.peekAccounts();
-                        peeking = true;
-                        staggered = false;
                         peekLook = Look.get(getContext());
+                        takeStrip();
+                        if (!peek.isEmpty()) room = peekWidth;
+                        startReach = hubReach();
                         downX = e.getX();
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
@@ -305,14 +302,13 @@ public final class HomeRoot extends FrameLayout {
                 if (mode == NONE) {
                     downX = e.getX();
                     downY = e.getY();
-                    startProgress = home.hubProgress();
+                    startReach = hubReach();
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (mode == NONE && !home.overlayOpen()) detect(e);
                 if (mode == HUB) {
-                    float p = startProgress + (e.getX() - downX) / Math.max(1, getWidth());
-                    home.setHubProgress(Math.max(0f, Math.min(1f, p)));
+                    followHub(e);
                 } else if (mode == RISE) {
                     rise(e);
                 }
@@ -327,13 +323,14 @@ public final class HomeRoot extends FrameLayout {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (mode == HUB) {
+                    if (action == MotionEvent.ACTION_UP) followHub(e);
                     float v = speed(e);
-                    float p = home.hubProgress();
+                    boolean wasOpen = startReach > hubWay() / 2f;
                     boolean open;
-                    if (action == MotionEvent.ACTION_CANCEL) open = startProgress > 0.5f;
+                    if (action == MotionEvent.ACTION_CANCEL) open = wasOpen;
                     else if (Math.abs(v) > Ui.u(500)) open = v > 0;
-                    else open = p > (startProgress > 0.5f ? 1f - OPEN_AT : OPEN_AT);
-                    home.settleHub(open, false);
+                    else open = hubReach() > hubWay() * (wasOpen ? 1f - OPEN_AT : OPEN_AT);
+                    home.settleHub(open, false, v);
                 } else if (mode == RISE) {
                     endRise(e, action == MotionEvent.ACTION_UP);
                 }
@@ -345,6 +342,11 @@ public final class HomeRoot extends FrameLayout {
             default:
                 return true;
         }
+    }
+
+    /** The Hub, its strip and the home are where the finger has them. */
+    private void followHub(MotionEvent e) {
+        placeHub(Math.max(0f, Math.min(hubWay(), startReach + e.getX() - downX)));
     }
 
     private void track(MotionEvent e) {
@@ -373,6 +375,30 @@ public final class HomeRoot extends FrameLayout {
         }
     }
 
+    /** The menu from the right is this far in, 0 to 1: what is behind it steps aside to the left. */
+    void stepAside(float in) {
+        if (in == aside) return;
+        aside = in;
+        invalidate();
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (aside == 0f || child instanceof SideMenu) return super.drawChild(canvas, child, drawingTime);
+        float x = aside * SideMenu.ASIDE * getWidth();
+        int saved = canvas.save();
+        canvas.translate(-x, 0f);
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        // What covers the whole screen (the Hub, the veil of a folder) goes on under the menu.
+        android.graphics.drawable.Drawable ground = child.getBackground();
+        if (ground instanceof android.graphics.drawable.ColorDrawable && child.getTranslationX() == 0f) {
+            behind.setColor(((android.graphics.drawable.ColorDrawable) ground).getColor());
+            canvas.drawRect(getWidth(), 0f, getWidth() + x, getHeight(), behind);
+        }
+        canvas.restoreToCount(saved);
+        return more;
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
@@ -386,9 +412,10 @@ public final class HomeRoot extends FrameLayout {
      * the frame its app opens in. Both rectangles are in screen coordinates.
      *
      * @param fade true when nothing waits for it where it lands, so it clears as it arrives
+     * @param landed run once it is there
      */
-    public void fly(Bitmap sprite, Rect from, Rect to, boolean fade, int millis) {
-        send(sprite, from, to, fade, millis);
+    public void fly(Bitmap sprite, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
+        send(sprite, from, to, fade, millis, landed);
     }
 
     /**
@@ -396,22 +423,26 @@ public final class HomeRoot extends FrameLayout {
      * is opened from, so that it is not simply cut off the screen.
      */
     public void leave(Bitmap picture, Rect at, int millis) {
-        send(picture, at, at, true, millis);
+        send(picture, at, at, true, millis, null);
     }
 
-    private void send(Bitmap sprite, Rect from, Rect to, boolean fade, int millis) {
-        if (sprite == null || !Motion.on()) return;
+    private void send(Bitmap sprite, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
+        if (sprite == null || !Motion.on()) {
+            if (landed != null) landed.run();
+            return;
+        }
         int[] at = new int[2];
         getLocationOnScreen(at);
         final Flight f = new Flight(sprite, from, to, fade, at[0], at[1]);
         flights.add(f);
         f.run.setDuration(millis);
-        f.run.setInterpolator(f.still ? Motion.IN : Motion.MOVE_CURVE);
+        f.run.setInterpolator(Motion.CURVE);
         f.run.addUpdateListener(a -> invalidate());
         f.run.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
                 flights.remove(f);
+                if (landed != null) landed.run();
                 invalidate();
             }
         });
@@ -448,10 +479,8 @@ public final class HomeRoot extends FrameLayout {
                 paint.setAlpha(255);
                 return;
             }
-            // A low arc instead of a straight line: it leaves upwards and comes down on its place.
-            float lift = (float) Math.sin(t * Math.PI) * Ui.uf(26);
-            rect.set(from.left + (to.left - from.left) * t, from.top + (to.top - from.top) * t - lift,
-                    from.right + (to.right - from.right) * t, from.bottom + (to.bottom - from.bottom) * t - lift);
+            rect.set(from.left + (to.left - from.left) * t, from.top + (to.top - from.top) * t,
+                    from.right + (to.right - from.right) * t, from.bottom + (to.bottom - from.bottom) * t);
             paint.setColor(0xFFFFFFFF);
             paint.setAlpha(fade ? Math.round(255 * (1f - t * t * t)) : 255);
             paint.setFilterBitmap(true);
@@ -465,15 +494,15 @@ public final class HomeRoot extends FrameLayout {
     /**
      * A swipe up has begun on a page. It is not yet known what it is: a finger that goes up and
      * leaves is the swipe of the settings, and its action runs as it leaves; a finger that goes
-     * up and rests, or bends to the right, is the BB10 peek. Until then the page under it steps
-     * back as far as the finger has gone, and springs back if it was a swipe.
+     * up and rests, or bends to the right, is the BB10 peek. Until then the home rises a little
+     * with the finger, and goes back if it was a swipe.
      */
     private void beginRise(MotionEvent e) {
         mode = RISE;
         holding = false;
         bent = false;
         far = false;
-        // A page still on its way back from the last time goes on from where it is.
+        // A home still on its way back from the last time goes on from where it is.
         float gone = lift > 0f && lift < 1f ? reach * lift / (1f - lift) : 0f;
         riseY = e.getY() + gone;
         cornerX = restX = e.getX();
@@ -493,9 +522,6 @@ public final class HomeRoot extends FrameLayout {
     private void rise(MotionEvent e) {
         float x = e.getX();
         float y = e.getY();
-        // The page in front is asked for now, not when the swipe began: the pager has been told
-        // meanwhile that the touch is not its own, and has chosen the page it settles on.
-        if (page == null) page = home.pager().currentView();
         if (!holding && Math.hypot(x - restX, y - restY) > slop / 2f) {
             restX = x;
             restY = y;
@@ -528,7 +554,7 @@ public final class HomeRoot extends FrameLayout {
             }
             home.setHubProgress(p);
         } else {
-            // With animations off the page does not move with the finger: it only makes room.
+            // With animations off the home does not move with the finger: it only makes room.
             float gone = Math.max(0f, riseY - y);
             lift = Motion.on() ? gone / (gone + reach) : 0f;
             place();
@@ -543,7 +569,7 @@ public final class HomeRoot extends FrameLayout {
 
     /**
      * The finger has rested after going up, or has bent: this is the peek. The strip of unread
-     * counts comes in at the left, its marks one after the other, and the home makes room for it.
+     * counts comes in at the left with the home attached to it: the two move as one.
      */
     private void hold() {
         holding = true;
@@ -552,48 +578,27 @@ public final class HomeRoot extends FrameLayout {
         removeCallbacks(rested);
         removeCallbacks(held);
         cornerX = restX;
-        if (page == null) page = home.pager().currentView();
         if (back != null) back.cancel();
-        // A strip that was on its way out comes back from where it is, as it is. One that is
-        // not there, or that has all but left, is asked of the Hub and comes in from the start.
-        boolean there = shown >= GONE;
-        if (!there) {
+        // A strip that was on its way out comes back from where it is, as it is.
+        if (lead() <= 0f) {
             peek = home.peekAccounts();
             peekLook = Look.get(getContext());
-            since = 0f;
         }
-        peeking = true;
-        staggered = true;
-        final float total = Motion.ENTER + Motion.STEP * marks();
+        if (arrive != null) arrive.cancel();
         if (!Motion.on()) {
             shown = 1f;
-            since = total;
             moved();
             return;
         }
-        // Not there, it is brought in by the clock alone.
-        final float from = there ? shown : 1f;
-        final float start = since;
-        shown = from;
-        if (arrive != null) arrive.cancel();
-        final ValueAnimator a = ValueAnimator.ofFloat(0f, Math.max(total - start, Motion.ENTER));
-        a.setDuration((long) Math.max(total - start, Motion.ENTER));
-        // A clock, not a movement: each thing that arrives takes its own curve from it.
-        a.setInterpolator(null);
+        final ValueAnimator a = ValueAnimator.ofFloat(shown, 1f);
+        a.setDuration(Motion.OPEN);
+        a.setInterpolator(Motion.CURVE);
         a.addUpdateListener(x -> {
-            float t = (float) x.getAnimatedValue();
-            since = Math.min(total, start + t);
-            shown = from + (1f - from) * Motion.OUT.getInterpolation(Math.min(1f, t / Motion.ENTER));
+            shown = (float) x.getAnimatedValue();
             moved();
         });
         arrive = a;
         a.start();
-    }
-
-    /** How far something that set out so many milliseconds after the hold has come, 0 to 1. */
-    private float arrived(float after) {
-        float t = (since - after) / Motion.ENTER;
-        return t <= 0f ? 0f : t >= 1f ? 1f : Motion.OUT.getInterpolation(t);
     }
 
     /**
@@ -610,15 +615,15 @@ public final class HomeRoot extends FrameLayout {
         if (bent && p > 0f) {
             float v = speed(e);
             boolean open = lifted && (Math.abs(v) > Ui.u(500) ? v > 0 : p > OPEN_AT);
-            // Opening, the strip slips under the Hub and all comes to rest behind it: hubMoved().
-            if (!open) letGo();
-            home.settleHub(open, false);
-            hubMoved();
+            // From here on the strip is the Hub's: they go in, or out, with the home as one.
+            takeStrip();
+            letGo(open ? Motion.OPEN : Motion.CLOSE);
+            home.settleHub(open, false, v);
             return;
         }
         // Never rested, never bent, and still above where it set out: the swipe of the settings.
         boolean swipe = lifted && !holding && downY - e.getY() >= slop * 2f;
-        letGo();
+        letGo(Motion.CLOSE);
         if (swipe && home.hasGesture(Prefs.GESTURE_UP)) {
             // Felt as it is taken, like the swipe down.
             Haptics.threshold(this, true);
@@ -627,7 +632,7 @@ public final class HomeRoot extends FrameLayout {
     }
 
     /** Everything the held swipe moved goes back to its place, as one thing let go. */
-    private void letGo() {
+    private void letGo(int millis) {
         holding = false;
         bent = false;
         far = false;
@@ -640,12 +645,12 @@ public final class HomeRoot extends FrameLayout {
             return;
         }
         final ValueAnimator a = ValueAnimator.ofFloat(1f, 0f);
-        a.setDuration(Motion.SETTLE);
-        a.setInterpolator(Motion.SPRING);
+        a.setDuration(millis);
+        a.setInterpolator(Motion.CURVE);
         a.addUpdateListener(x -> {
             float left = (float) x.getAnimatedValue();
-            shown = Math.max(0f, shown0 * left);
-            // A finger that has come back meanwhile has the page again.
+            shown = shown0 * left;
+            // A finger that has come back meanwhile has the home again.
             if (mode != RISE) lift = lift0 * left;
             moved();
         });
@@ -663,7 +668,6 @@ public final class HomeRoot extends FrameLayout {
                 if (cancelled) return;
                 if (mode == RISE) {
                     shown = 0f;
-                    since = 0f;
                     moved();
                 } else {
                     atRest();
@@ -681,23 +685,12 @@ public final class HomeRoot extends FrameLayout {
         arrive = null;
         back = null;
         shown = 0f;
-        since = 0f;
         lift = 0f;
         holding = false;
-        if (page != null) {
-            page.setScaleX(1f);
-            page.setScaleY(1f);
-            page = null;
-            View all = home.content();
-            all.setScaleX(1f);
-            all.setScaleY(1f);
-            all.setTranslationX(home.hubProgress() * Math.max(1, getWidth()));
-        }
-        invalidate();
-        home.onPeekMoved();
+        moved();
     }
 
-    /** The strip or the page of a held swipe has moved: the home, the bars and the drawing follow. */
+    /** The strip or the home of a held swipe has moved: the home, the bars and the drawing follow. */
     private void moved() {
         place();
         invalidate();
@@ -705,37 +698,64 @@ public final class HomeRoot extends FrameLayout {
     }
 
     /**
-     * Puts the home where the strip and a held swipe have it. The whole of it, pages and dock,
-     * makes room for the strip, whether a hold brought it in or the Hub dragged from the edge
-     * pushes it ahead: it grows smaller and moves aside by just as much, so that its left edge
-     * stays on the strip's and nothing of it lies under the strip. The strip has no ground of
-     * its own: what is under it is the wallpaper, never an icon. In the home, the page gives as
-     * far as the finger of a held swipe has gone up.
+     * Puts the home where the Hub, the strip and a held swipe have it. The three stand side by
+     * side and move as one: the home's left edge is always on the strip's right one, at its own
+     * size, and what does not fit goes off the screen. The strip has no ground of its own: what
+     * is under it is the wallpaper, never an icon.
      */
     private void place() {
-        float w = Math.max(1, getWidth());
-        float lead = lead(true);
-        float fit = 1f - lead / w;
+        float p = home.hubProgress();
         View all = home.content();
-        all.setScaleX(fit);
-        all.setScaleY(fit);
-        all.setTranslationX(home.hubProgress() * w + lead / 2f);
-        if (page == null) return;
-        float give = 1f - GIVE * lift;
-        page.setScaleX(give);
-        page.setScaleY(give);
+        all.setTranslationX(p * Math.max(1, getWidth()) + lead());
+        // Level with the Hub as that comes in beside it.
+        all.setTranslationY(-give * lift * (1f - p));
     }
 
     /** The Hub has moved, under a finger or by itself: what a held swipe brought goes with it. */
     void hubMoved() {
         float p = home.hubProgress();
-        if (mode != RISE && back == null && (shown > 0f || page != null)) {
+        if (mode != RISE && back == null && (shown > 0f || lift > 0f)) {
             // Open, the Hub covers it all: nothing is seen coming to rest. Closed again without
             // the finger of the swipe (the Hub was caught on its way in), it goes back.
             if (p >= 1f) atRest();
-            else if (p <= 0f && mode != HUB) letGo();
+            else if (p <= 0f && mode != HUB) letGo(Motion.CLOSE);
         }
         place();
+    }
+
+    // ---- the Hub, its strip and the home, side by side ---------------------------------------
+
+    /** How far to the right the Hub and its strip have pushed the home, in pixels. */
+    float hubReach() {
+        return home.hubProgress() * Math.max(1, getWidth()) + lead();
+    }
+
+    /** How far that is with the Hub open. */
+    float hubWay() {
+        return Math.max(1, getWidth()) + room;
+    }
+
+    /** Pushes the home this far to the right: the strip comes in first, and the Hub behind it. */
+    void placeHub(float far) {
+        strip = Math.min(far, room);
+        home.setHubProgress(Math.max(0f, Math.min(1f, (far - strip) / Math.max(1, getWidth()))));
+    }
+
+    /** The Hub has come to rest, open or closed: its strip is not wanted any more. */
+    void hubRests() {
+        strip = 0f;
+        room = 0f;
+        place();
+        invalidate();
+    }
+
+    /** What a hold has brought in of the strip goes on with the Hub, from where it is. */
+    void takeStrip() {
+        float out = lead();
+        if (arrive != null) arrive.cancel();
+        shown = 0f;
+        strip = out;
+        room = Math.max(room, out);
     }
 
     /** The home is no longer in view: whatever a held swipe had moved is put back at once. */
@@ -749,39 +769,14 @@ public final class HomeRoot extends FrameLayout {
     // ---- the strip of the peek -------------------------------------------------------------
 
     /**
-     * A strip that shows which accounts have something new: the BB10 "peek". It runs ahead of
-     * the Hub's edge. While the Hub is dragged in it comes out from under that edge as the drag
-     * begins, and goes back under it as the Hub opens further. A swipe up that is held brings
-     * the same strip in alone, at the left of the screen, before the Hub moves at all. It has no
-     * ground: its marks stand on the wallpaper, white with a shadow as the names of the icons
-     * are, and the home makes room for it (place()), so nothing of the home shows through it.
-     *
-     * @return how far the strip reaches past the Hub's edge now, in pixels
+     * How much of the strip is in, in pixels. It shows which accounts have something new: the BB10
+     * "peek". It stands between the Hub and the home, attached to both: dragged in from the edge
+     * it comes first and the Hub after it, and a swipe up that is held brings it in alone. It has
+     * no ground: its marks stand on the wallpaper, white with a shadow as the names of the icons are.
      */
-    public float peekLead() {
-        return lead(true);
-    }
-
-    /**
-     * @param dragged false to leave out what the drag of the Hub alone has brought out: what is
-     *     left is what a hold brought in, which is what the home makes room for
-     */
-    private float lead(boolean dragged) {
-        float p = home.hubProgress();
-        if ((p <= 0f || p >= 1f) && shown <= 0f) {
-            if (mode != HUB && mode != RISE) peeking = false;
-            return 0f;
-        }
-        if (!peeking || peek.isEmpty() || p >= 1f) return 0f;
-        // Out by the hold or by the drag, whichever has brought it further; back in by the drag alone.
-        float out = shown * arrived(0f);
-        if (dragged) out = Math.max(out, smooth(Math.min(1f, p / 0.10f)));
-        float in = p <= 0.30f ? 1f : smooth(Math.max(0f, 1f - (p - 0.30f) / 0.25f));
-        return peekWidth * Math.min(out, in);
-    }
-
-    private static float smooth(float a) {
-        return a * a * (3f - 2f * a);
+    private float lead() {
+        if (peek.isEmpty() || home.hubProgress() >= 1f) return 0f;
+        return Math.max(strip, peekWidth * shown);
     }
 
     /** How many marks the strip has room for. */
@@ -790,12 +785,10 @@ public final class HomeRoot extends FrameLayout {
     }
 
     private void drawPeek(Canvas c) {
-        float lead = peekLead();
+        float lead = lead();
         if (lead <= 0f || peekLook == null) return;
         float edge = home.hubProgress() * getWidth();
         float right = edge + lead;
-        // The Hub lies over what of the strip is still behind its edge: the marks come out from
-        // under it.
         c.save();
         c.clipRect(edge, 0, right, getHeight());
         paint.setStyle(Paint.Style.FILL);
@@ -806,23 +799,19 @@ public final class HomeRoot extends FrameLayout {
         float top = (getHeight() - n * step) / 2f;
         float s = Ui.uf(46);
         for (int i = 0; i < n; i++) {
-            // Dragged in with the Hub the marks ride on the strip. After a hold they follow it
-            // in from the left, one after the other, and leave on it.
-            float in = staggered ? arrived(Motion.STEP * (i + 1)) : 1f;
-            if (in <= 0f) continue;
             Accounts.Account a = peek.get(i);
-            float cx = right - peekWidth / 2f - Ui.uf(34) * (1f - in);
+            float cx = right - peekWidth / 2f;
             float cy = top + i * step + step / 2f;
             if (a.icon != null) {
                 rect.set(cx - s / 2, cy - s / 2 - Ui.uf(10), cx + s / 2, cy + s / 2 - Ui.uf(10));
-                paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
+                paint.setColor(0xFFFFFFFF);
                 c.drawBitmap(a.icon, null, rect, paint);
             } else if (a.glyph != null) {
-                paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
+                paint.setColor(0xFFFFFFFF);
                 Glyph.draw(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(10), s, paint, 1.8f, scratch);
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
+            paint.setColor(0xFFFFFFFF);
             paint.setTypeface(Ui.semibold);
             paint.setTextSize(Ui.uf(23));
             paint.setTextAlign(Paint.Align.CENTER);

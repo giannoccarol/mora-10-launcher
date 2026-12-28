@@ -80,7 +80,7 @@ all the apps and, when it is turned on and holds something, the page of widgets.
 - **A page indicator that is alive.** The marks swell while pages move. Lay a finger on them and
   they work as a lens: the mark under the finger grows, rises above it and shows its number, its
   neighbours make room, and sliding along the row flicks through the pages. Hold the finger still
-  and the marks gather into a search field.
+  and the search comes up in their place.
 - **Unread counts** on icons, taken from the Hub.
 - **The whole screen**: the status bar can be hidden on the home (Settings, Home, Screen), for
   the room it takes on a small screen. A swipe down still opens the notifications, and the bar
@@ -177,12 +177,11 @@ closes them, and closing one only empties its frame, which is still there to ope
   into the Hub: it reads them again when they change.
 - **Peek.** Dragging the Hub in from the left edge first shows a strip of unread counts running
   ahead of its edge: the accounts' marks and their counts on the wallpaper, with no ground of
-  their own, and the home steps aside for them. Let go to stay on the home, keep going and the
-  strip slips back under the Hub as it opens.
+  their own. Hub, strip and home stand side by side and move as one. Let go to stay on the home,
+  keep going and the Hub opens.
   The same strip comes with BB10's own gesture, from any page of the home: swipe up and keep the
   finger down. The page steps back under the finger as far as it goes, and once the finger
-  rests the strip comes in at the left, its counts one after the other, while the home makes
-  room for it. Bend to the right without lifting and the Hub follows the finger in as a drawer;
+  rests the strip comes in at the left and moves the home over by its own width. Bend to the right without lifting and the Hub follows the finger in as a drawer;
   back to the left it goes away again. Let go with it more than a quarter of the way in and it
   opens, before that everything goes back where it was. A swipe up that is let go while the
   finger still moves stays the swipe of the settings.
@@ -303,11 +302,13 @@ theme, or can be fixed in the settings. Everything is written in the phone's own
 theme or a font pack gives the rest of Android; the launcher's own, Source Sans 3, is a choice in
 the settings.
 
-Nothing jumps. Icons and keys give under the finger and spring back; a dragged icon is lifted,
-carried and lands in its place; a folder opens out of its icon and goes back into it; the icon of
-an app that is opened flies into its frame; rows of the Hub slide to make room for what arrives;
-the search closes into a ball that drops back among the page marks. Durations and curves are the
-same everywhere (`Motion`). The hand is told what matters and nothing else (`Haptics`): a thing
+Nothing jumps, and nothing bounces. Everything moves as one block, with the same curve and three
+times: 300 ms for what opens or changes place, 220 for what leaves, 160 for what answers a touch
+(`Motion`). Icons and keys give under the finger; a dragged icon is lifted, carried and lands in
+its place; a folder opens out of its icon and goes back into it; the icon of an app that is opened
+flies into its frame; rows of the Hub slide to make room for what arrives; the search and the
+answer in a conversation ride on the on-screen keyboard. What a finger lets go of goes on at the
+finger's own speed. The hand is told what matters and nothing else (`Haptics`): a thing
 picked up or set down, a step, a switch, the point where letting go sends a panel away.
 
 ## Keyboard and trackpad
@@ -452,6 +453,11 @@ Version 0.7.15 speaks eight more languages, in the interface and in what the sea
 Spanish, French, Portuguese, German, Dutch, Polish, Turkish and Indonesian:
 [0.7.15](docs/release/release-0.7.15.md). Checked on an emulator, not on a phone; sent for review
 to the closed test on Google Play on 28 December 2026.
+
+Version 0.7.16 makes every movement one of a kind: whole blocks instead of parts that set off one
+after the other, three times instead of a dozen, one curve and no springs. The search and the
+answer in a conversation now ride on the on-screen keyboard:
+[0.7.16](docs/release/release-0.7.16.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

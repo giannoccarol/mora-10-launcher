@@ -64,6 +64,7 @@ public final class Sheet extends Dialog {
     private final Look look;
     private final FrameLayout root;
     private final ColorDrawable scrim;
+    private final Motion.Slide slide = new Motion.Slide(this::place);
     private final LinearLayout panel;
     private final LinearLayout head;
     private final LinearLayout body;
@@ -395,35 +396,30 @@ public final class Sheet extends Dialog {
         return super.dispatchKeyEvent(e);
     }
 
+    /** The whole way of the panel, from under the edge of the screen to its place, in pixels. */
+    private float travel() {
+        return Math.max(1, root.getHeight() - panel.getTop() + Ui.u(20));
+    }
+
+    /** The panel and the veil, with the panel this far in. */
+    private void place(float in) {
+        panel.setTranslationY(travel() * (1f - in));
+        scrim.setAlpha(Math.round(255 * in));
+    }
+
     @Override
     public void show() {
         super.show();
         scrim.setAlpha(0);
         panel.setAlpha(0f);
         panel.post(() -> {
-            float travel = wide ? Ui.uf(40) : panel.getHeight() + Ui.uf(30);
-            panel.setTranslationY(travel);
-            panel.setAlpha(wide ? 0f : 1f);
-            panel.animate().translationY(0).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(0, 255);
-            a.setDuration(Motion.MOVE);
-            a.addUpdateListener(v -> scrim.setAlpha((int) v.getAnimatedValue()));
-            a.start();
+            panel.setAlpha(1f);
+            if (!closing) {
+                slide.hold(0f);
+                slide.open();
+            }
             if (chosen != null && chosen.getParent() == body) {
                 scroll.scrollTo(0, Math.max(0, chosen.getTop() - scroll.getHeight() / 2 + chosen.getHeight() / 2));
-            }
-            // What there is to choose from arrives a moment after the panel, one after the other.
-            if (!wide && Motion.on()) {
-                int n = 0;
-                int from = scroll.getScrollY();
-                for (int i = 0; i < body.getChildCount() && n < 10; i++) {
-                    View child = body.getChildAt(i);
-                    if (child.getBottom() < from || child.getTop() > from + scroll.getHeight()) continue;
-                    child.setAlpha(0f);
-                    child.setTranslationY(Ui.uf(22));
-                    child.animate().alpha(1f).translationY(0f).setStartDelay(50 + (long) Motion.STEP * n++)
-                            .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-                }
             }
             View to = chosen != null ? chosen : first;
             if (to != null && (to instanceof EditText || !root.isInTouchMode())) to.requestFocus();
@@ -432,28 +428,27 @@ public final class Sheet extends Dialog {
 
     @Override
     public void dismiss() {
+        dismiss(0f);
+    }
+
+    private void dismiss(float speed) {
         if (closing) return;
         closing = true;
-        float travel = wide ? Ui.uf(40) : panel.getHeight() + Ui.uf(30);
-        final int from = scrim.getAlpha();
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(from, 0);
-        a.setDuration(Motion.EXIT);
-        a.addUpdateListener(v -> scrim.setAlpha((int) v.getAnimatedValue()));
-        a.start();
-        panel.animate().translationY(travel).alpha(wide ? 0f : 1f).setDuration(Motion.EXIT)
-                .setInterpolator(Motion.IN).withEndAction(() -> {
+        slide.letGo(false, speed, travel(), () -> {
             try {
                 Sheet.super.dismiss();
             } catch (RuntimeException e) {
                 // The activity behind went first and took the window with it.
             }
             if (onClosed != null) onClosed.run();
-        }).start();
+        });
     }
 
     /** The top of the panel under the finger: it follows down, and leaves when let go far enough. */
     private final class Push implements View.OnTouchListener {
         private float downY;
+        /** How far down the panel was when the finger took hold of it. */
+        private float from;
         private boolean armed;
         private VelocityTracker speed;
 
@@ -464,23 +459,25 @@ public final class Sheet extends Dialog {
                     downY = e.getRawY();
                     armed = false;
                     speed = VelocityTracker.obtain();
-                    panel.animate().cancel();
+                    if (closing) return true;
+                    from = panel.getTranslationY();
+                    slide.hold(slide.get());
                     return true;
                 case MotionEvent.ACTION_MOVE: {
+                    if (closing) return true;
                     if (speed != null) speed.addMovement(e);
-                    float d = Math.max(0f, e.getRawY() - downY);
+                    float d = Math.max(0f, from + e.getRawY() - downY);
                     boolean far = d > panel.getHeight() * 0.28f;
                     if (far != armed) {
                         armed = far;
                         Haptics.threshold(panel, far);
                     }
-                    panel.setTranslationY(d);
-                    scrim.setAlpha(Math.round(255 * Math.max(0f, 1f - d / Math.max(1, panel.getHeight()))));
+                    slide.hold(Math.max(0f, 1f - d / travel()));
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
-                    float d = Math.max(0f, e.getRawY() - downY);
+                    float d = Math.max(0f, from + e.getRawY() - downY);
                     float vy = 0f;
                     if (speed != null) {
                         speed.addMovement(e);
@@ -491,11 +488,9 @@ public final class Sheet extends Dialog {
                     }
                     if (e.getActionMasked() == MotionEvent.ACTION_UP
                             && (d > panel.getHeight() * 0.28f || vy > Ui.uf(1400))) {
-                        dismiss();
-                    } else {
-                        scrim.setAlpha(255);
-                        panel.animate().translationY(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING)
-                                .start();
+                        dismiss(vy);
+                    } else if (!closing) {
+                        slide.letGo(true, -vy, travel(), null);
                     }
                     return true;
                 }
@@ -519,7 +514,7 @@ public final class Sheet extends Dialog {
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
         private final Rect src = new Rect();
-        private final Motion.Level glow = Motion.Level.glow(this);
+        private final Motion.Level glow = Motion.Level.press(this);
         private final Motion.Level knob = Motion.Level.press(this);
 
         Row(Context c, Look look, String glyph, Bitmap icon, CharSequence label, CharSequence sub) {

@@ -152,7 +152,7 @@ public final class Dock extends LinearLayout {
         }
 
         private final Motion.Level press = Motion.Level.press(this);
-        private final Motion.Level glow = Motion.Level.lift(this);
+        private final Motion.Level glow = Motion.Level.state(this);
 
         public Button size(float units) {
             size = units;
@@ -213,7 +213,7 @@ public final class Dock extends LinearLayout {
                 paint.setColor(Ui.withAlpha(active, lit));
                 c.drawRect(0, 0, w, Ui.u(5), paint);
             }
-            // The icon gives under the finger and springs back.
+            // The icon gives under the finger.
             // On the wallpaper there is no highlight: with the trackpad on it the icon grows.
             float sink = (1f - 0.1f * press.get()) * (onWallpaper ? 1f + 0.26f * glow.get() : 1f);
             c.save();

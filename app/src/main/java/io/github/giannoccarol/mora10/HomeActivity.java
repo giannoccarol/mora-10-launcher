@@ -4,9 +4,6 @@
  */
 package io.github.giannoccarol.mora10;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
@@ -139,7 +136,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private FrameInfo launchingFrame;
     private float hubProgress;
     private boolean hubOpen;
-    private ValueAnimator hubAnimator;
+    /** The Hub, its strip and the home on their way, in pixels: see {@link HomeRoot#placeHub}. */
+    private final Motion.Slide hubSlide = new Motion.Slide(far -> root.placeHub(far));
     private float pagerPosition;
     private int cols;
     private int rows;
@@ -193,7 +191,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         });
 
         buildHub();
-        setContentView(Bars.wrap(this, root));
+        setContentView(Bars.wrap(this, new Keyboard(this, root)));
         applyLook();
 
         apps.addListener(this);
@@ -692,7 +690,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (pager.getAlpha() < 1f) {
                 pager.setScaleX(0.95f);
                 pager.setScaleY(0.95f);
-                pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT)
+                pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
                         .start();
             }
         }
@@ -1304,7 +1302,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             return;
         }
         if (launchingFrame != null) return;
-        if (search != null) closeSearch(false);
+        if (search != null) closeSearch();
         if (editMode) setEditMode(false);
         if (hubProgress > 0) settleHub(false, false);
         launched(app);
@@ -1365,12 +1363,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (hole) ((IconView) source).setHole(false);
         }
         showFramesNow();
-        framesPage.bind(shown, true);
+        // Out of sight they changed place already: coming into sight they only light up.
+        framesPage.bind(shown, wasOnFrames);
         if (!wasOnFrames && Motion.on()) {
             framesPage.animate().cancel();
             framesPage.setAlpha(0f);
-            framesPage.animate().alpha(1f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
-            if (leaving != null) root.leave(leaving, leavingAt, Motion.QUICK);
+            framesPage.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+            if (leaving != null) root.leave(leaving, leavingAt, Motion.CLOSE);
         }
         if (sprite != null && framesPage.getWidth() > 0) {
             Rect slot = new Rect();
@@ -1381,9 +1380,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             boolean picture = target.thumb != null;
             String line = picture ? null : hubSnippetFor(target);
             FrameView.artIn(slot, picture, line, to);
-            root.fly(sprite, from, to, picture, wasOnFrames ? Motion.MOVE : Motion.ENTER);
+            FrameView waits = picture ? null : framesPage.viewFor(target.key());
+            if (waits != null) waits.setAwaiting(true);
+            root.fly(sprite, from, to, picture, Motion.OPEN, () -> {
+                if (waits != null) waits.setAwaiting(false);
+            });
         }
-        // Long enough to see the frame arrive, short enough not to feel like waiting.
+        // Long enough to see the frame all but arrive, short enough not to feel like waiting.
         root.postDelayed(() -> {
             if (launchingFrame != target) return;
             FrameView v = framesPage.viewFor(target.key());
@@ -1391,7 +1394,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 launchingFrame = null;
                 tasks.refresh();
             }
-        }, wasOnFrames ? 220 : 320);
+        }, Motion.CLOSE);
     }
 
     /** Starts an app in the profile it belongs to: its own, or the work profile. */
@@ -1518,7 +1521,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /**
      * Unprivileged stand-in for the minimise animation: the frame of the app just left starts as
-     * large as the page and settles into its slot. The window itself is animated by the system.
+     * large as the page and goes to its slot, while the others light up around it. The window
+     * itself is animated by the system.
      */
     private void growIntoPlace(FrameView v) {
         if (v.getWidth() == 0) return;
@@ -1532,8 +1536,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         v.setTranslationY(-v.getTop());
         v.setTranslationZ(Ui.u(8));
         v.setAlpha(0.6f);
-        v.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).alpha(1f).setDuration(Motion.ENTER + 40)
-                .setInterpolator(Motion.OUT).withEndAction(() -> v.setTranslationZ(0)).start();
+        v.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).alpha(1f).setDuration(Motion.OPEN)
+                .setInterpolator(Motion.CURVE).withEndAction(() -> v.setTranslationZ(0)).start();
+        framesPage.lightAround(v);
     }
 
     public void openFrame(FrameView v) {
@@ -1580,11 +1585,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         Haptics.tick(v);
         if (f.pinned) {
             // A pinned app is closed and its frame stays where it is, empty.
-            v.animate().alpha(0.4f).setDuration(Motion.QUICK).setInterpolator(Motion.IN)
+            v.animate().alpha(0.4f).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE)
                     .withEndAction(() -> tasks.close(f)).start();
             return;
         }
-        v.animate().scaleX(0.82f).scaleY(0.82f).alpha(0f).setDuration(Motion.QUICK).setInterpolator(Motion.IN)
+        v.animate().scaleX(0.86f).scaleY(0.86f).alpha(0f).setDuration(Motion.CLOSE).setInterpolator(Motion.CURVE)
                 .withEndAction(() -> tasks.close(f)).start();
     }
 
@@ -1645,8 +1650,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public Rect prepareHome(int taskId) {
         closeTransient();
-        if (hubAnimator != null) hubAnimator.cancel();
+        hubSlide.stop();
         setHubProgress(0f);
+        root.hubRests();
         setHubOpen(false);
         showFramesNow();
         // The app that is being left becomes the first frame after the pinned ones, or goes back
@@ -1687,8 +1693,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         int w = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
         hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
         hub.setTranslationX((p - 1f) * w);
-        content.setTranslationX(p * w);
-        // What a held swipe up has brought in (HomeRoot) goes with the Hub.
+        // The home, and what a held swipe up has brought in (HomeRoot), go with the Hub.
         root.hubMoved();
         tintStatusBar(p);
         indicator.setPosition(pagerPosition - p);
@@ -1696,7 +1701,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void cancelHubAnimation() {
-        if (hubAnimator != null) hubAnimator.cancel();
+        hubSlide.stop();
+    }
+
+    /** The Hub is on its way in or out by itself. */
+    boolean hubMoving() {
+        return hubSlide.running();
     }
 
     /** The strip of the peek has moved while the Hub has not: the strips of the bars follow it. */
@@ -1713,33 +1723,23 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         settleHub(false, fromKeys);
     }
 
-    public void settleHub(final boolean open, final boolean fromKeys) {
-        if (hubAnimator != null) hubAnimator.cancel();
-        float target = open ? 1f : 0f;
-        if (hubProgress == target) {
+    public void settleHub(boolean open, boolean fromKeys) {
+        settleHub(open, fromKeys, 0f);
+    }
+
+    /** @param speed of the finger that lets the Hub go, in pixels a second to the right */
+    void settleHub(final boolean open, final boolean fromKeys, float speed) {
+        float own = hubSlide.speed();
+        root.takeStrip();
+        float target = open ? root.hubWay() : 0f;
+        if (root.hubReach() == target || (open && hubProgress == 1f)) {
+            hubSlide.stop();
             finishHub(open, fromKeys);
             return;
         }
-        ValueAnimator va = ValueAnimator.ofFloat(hubProgress, target);
-        va.setDuration(Math.max(140, Math.round(Motion.ENTER * 1.1f * Math.abs(target - hubProgress))));
-        va.setInterpolator(Motion.OUT);
-        va.addUpdateListener(a -> setHubProgress((float) a.getAnimatedValue()));
-        va.addListener(new AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                cancelled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                hubAnimator = null;
-                if (!cancelled) finishHub(open, fromKeys);
-            }
-        });
-        hubAnimator = va;
-        va.start();
+        hubSlide.hold(root.hubReach());
+        hubSlide.to(target, open ? Motion.OPEN : Motion.CLOSE, speed != 0f ? speed : own,
+                () -> finishHub(open, fromKeys));
     }
 
     /** The Hub covers the home while it is open: nothing of the home takes the focus from under it. */
@@ -1751,6 +1751,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private void finishHub(boolean open, boolean fromKeys) {
         boolean was = hubOpen;
         setHubOpen(open);
+        root.hubRests();
         if (open) {
             hub.onShown(fromKeys);
         } else if (was || hub.hasFocus()) {
@@ -1772,36 +1773,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     // ---- search --------------------------------------------------------------------------
 
     public void openSearch(String initial) {
-        openSearch(initial, null);
-    }
-
-    /**
-     * @param field where the page indicator has already drawn the search field under a held
-     *     finger, or null for a search started from the keyboard or a menu
-     */
-    private void openSearch(String initial, Rect field) {
         if (search == null) {
             closeTransient();
-            // However the search starts, it comes out of the page indicator: its marks gather into
-            // the search field, and the search bar takes its place there. From the keyboard the
-            // field has still to grow, so the bar waits a moment for it; typing goes on meanwhile,
-            // into a bar that is not shown yet.
-            // Typed, the search has to be there at once. Opened by a swipe or a key it is
-            // watched as it comes: the marks gather, the field grows and the bar widens over
-            // about half a second, as long as the system takes to open a screen.
-            boolean typed = !initial.isEmpty();
-            long wait = 0;
-            if (field == null && hubProgress == 0f && indicator.getWidth() > 0 && indicator.isShown()) {
-                field = indicator.startSearch(!typed);
-                wait = typed ? 130 : 200;
-            }
             pinContent();
+            // However the search starts, it comes in the same way: its bar rises from under the
+            // edge at its full width, with the keyboard, while the marks of the pages clear and
+            // the pages dim. What is typed meanwhile goes into it.
+            indicator.startSearch();
+            dimPages(true);
             search = new SearchOverlay(this);
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
-            search.setAlpha(0f);
-            search.animate().alpha(1f).setStartDelay(wait).setDuration(typed ? Motion.QUICK : Motion.MOVE).start();
-            if (field != null) search.flyFrom(field, wait, typed ? Motion.ENTER : Motion.SETTLE + 40);
+            search.enter();
         }
         search.open(initial);
         // A search that was not started by typing asks for the on-screen keyboard. With a physical
@@ -1812,32 +1795,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
     }
 
+    /** The search goes back under the edge, all of it together, and the home lights up again. */
     public void closeSearch() {
-        closeSearch(true);
-    }
-
-    /**
-     * @param back true to see the search go back where it came from: its bar closes into a ball
-     *     that drops onto the page marks, which spread out again. False when something else is
-     *     about to take the screen (an app that the search opens), and it should simply clear.
-     */
-    private void closeSearch(boolean back) {
         if (search == null) return;
         final SearchOverlay s = search;
         search = null;
         armedKey = 0;
         tintStatusBar(hubProgress);
-        onSearchCards(false);
+        dimPages(false);
         hideKeyboard(s);
         s.release();
-        if (back && Motion.on() && hubProgress == 0f && indicator.isShown() && s.getWidth() > 0) {
-            indicator.hideField();
-            s.leave(indicator.markOnScreen(), indicator::endSearch, () -> root.removeView(s));
-        } else {
-            indicator.endSearch();
-            s.animate().alpha(0f).translationY(Ui.uf(18)).setStartDelay(0).setDuration(Motion.QUICK)
-                    .setInterpolator(Motion.IN).withEndAction(() -> root.removeView(s)).start();
-        }
+        indicator.endSearch();
+        s.leave(() -> root.removeView(s));
         if (!root.isInTouchMode()) focusCurrentPage();
         // The home takes its own size again once the keyboard has gone; at the latest, soon.
         if (root.getHeight() >= content.getHeight()) unpinContent();
@@ -1845,13 +1814,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     /**
-     * The search has found something, or has nothing to show any more. Its cards float over the
-     * home with nothing behind them: the pages step back while they are up, so that icons do not
-     * show through between one card and the next. The wallpaper is left as it is.
+     * The search has nothing behind it: the pages step back while it is up, so that icons do not
+     * show through between its bar and its cards. The wallpaper is left as it is.
      */
-    public void onSearchCards(boolean shown) {
-        pager.animate().alpha(shown ? 0.28f : 1f).setDuration(shown ? Motion.MOVE : Motion.EXIT).setInterpolator(Motion.OUT)
-                .start();
+    private void dimPages(boolean dim) {
+        pager.animate().alpha(dim ? 0.28f : 1f).setDuration(dim ? Motion.OPEN : Motion.CLOSE)
+                .setInterpolator(Motion.CURVE).start();
     }
 
     /**
@@ -1914,16 +1882,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onIndicatorScrub(int position) {
         if (hubProgress > 0) settleHub(false, false);
-        pager.setCurrent(position, true, 200);
+        pager.setCurrent(position, true);
     }
 
     @Override
-    public void onIndicatorHold(Rect field) {
-        if (search != null || editMode || drag.active()) {
-            indicator.endSearch();
-            return;
-        }
-        openSearch("", field);
+    public void onIndicatorHold() {
+        if (search == null && !editMode && !drag.active()) openSearch("");
     }
 
     @Override

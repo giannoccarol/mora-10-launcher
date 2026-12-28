@@ -7,6 +7,7 @@ package io.github.giannoccarol.mora10.hub;
 import android.content.Context;
 import android.text.format.DateUtils;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.net.Uri;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
@@ -110,6 +111,9 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private Accounts.Account account;
     private String filter = "";
     private boolean conversationOpen;
+    private final Motion.Slide talk = new Motion.Slide(this::placeConversation);
+    /** How much of its light the Hub has lost under a conversation. */
+    private float dim;
     private final KeyButton tidyKey;
     private final Runnable onStoreChanged = this::refresh;
 
@@ -394,6 +398,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             }
 
             @Override
+            public void drawerMoved(float in) {
+                moveMain(SideMenu.ASIDE * in, 0f);
+            }
+
+            @Override
             public void rules(Accounts.Account a) {
                 AccountRules.show(home, store, a, HubPanel.this::refresh);
             }
@@ -620,8 +629,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         conversationOpen = true;
         conversation.show(it, focusReply, at);
         conversation.setVisibility(VISIBLE);
-        conversation.setTranslationX(getWidth());
-        conversation.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+        if (talk.get() == 0f) talk.hold(0f);
+        talk.open();
         store.setRead(it, true);
     }
 
@@ -634,32 +643,57 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     @Override
     public void closeConversation() {
+        closeConversation(0f);
+    }
+
+    private void closeConversation(float speed) {
         if (!conversationOpen) return;
         conversationOpen = false;
         conversation.leaving();
         home.hideKeyboard(conversation);
-        conversation.animate().translationX(getWidth()).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
-                .withEndAction(() -> conversation.setVisibility(GONE)).start();
+        talk.letGo(false, speed, getWidth(), () -> conversation.setVisibility(GONE));
         focusList();
     }
 
-    /**
-     * The conversation moved: {@code away} is 1 when it is off to the right and 0 when it covers
-     * the list, which shifts a little to the left and dims as it is covered.
-     */
     @Override
-    public void onConversationMoved(float away) {
-        float in = 1f - Math.max(0f, Math.min(1f, away));
-        main.setTranslationX(-0.2f * getWidth() * in);
-        main.setAlpha(1f - 0.5f * in);
+    public void dragConversation(float distance) {
+        talk.hold(1f - Math.min(1f, distance / Math.max(1, getWidth())));
+    }
+
+    @Override
+    public void releaseConversation(boolean close, float speed) {
+        if (close) closeConversation(speed);
+        else talk.letGo(true, speed, getWidth(), null);
+    }
+
+    /** The conversation this far over the list, which steps aside to the left and dims under it. */
+    private void placeConversation(float in) {
+        conversation.setTranslationX(getWidth() * (1f - in));
+        moveMain(-0.3f * in, 0.35f * in);
+    }
+
+    /** The Hub itself, moved aside by a part of its width and dimmed by a part of its light. */
+    private void moveMain(float aside, float dim) {
+        main.setTranslationX(aside * getWidth());
+        undoBar.setTranslationX(aside * getWidth());
+        if (dim == this.dim) return;
+        this.dim = dim;
+        invalidate();
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        // The ground's own colour over it: the same as making it fainter, without a layer to draw it in.
+        if (child == main && dim > 0f) canvas.drawColor(Ui.withAlpha(look.base, dim));
+        return more;
     }
 
     private void closeConversationNow() {
         conversationOpen = false;
         conversation.leaving();
-        conversation.animate().cancel();
+        talk.hold(0f);
         conversation.setVisibility(GONE);
-        onConversationMoved(1f);
         home.hideKeyboard(conversation);
     }
 
@@ -817,12 +851,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             Motion.beforeDraw(listBox, () -> {
                 listBox.animate().cancel();
                 listBox.setTranslationY(was - listBox.getTop());
-                listBox.animate().translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+                listBox.animate().translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
             });
             if (on) {
                 search.setAlpha(0f);
-                search.setTranslationY(-Ui.uf(20));
-                search.animate().alpha(1f).translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+                search.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
             }
         }
         if (on) {
@@ -935,15 +968,12 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private void pullAgenda(float distance) {
         if (agenda.getVisibility() != VISIBLE) {
             agenda.reload();
-            agenda.animate().cancel();
             agenda.setVisibility(VISIBLE);
             agendaVeil.setVisibility(VISIBLE);
         }
         float h = Math.max(1, agenda.getHeight());
-        // It comes in as far as it is tall; past that it gives a little, like a thing at the end of its run.
-        float y = distance <= h ? distance - h : (distance - h) * 0.25f;
-        agenda.setTranslationY(y);
-        agendaVeil.setAlpha(Math.min(1f, distance / h));
+        // It comes in as far as it is tall, with its veil, and stops there.
+        fall.hold(Math.min(1f, distance / h));
         boolean armed = distance > Ui.uf(AGENDA_LATCH);
         if (armed != agendaArmed) {
             agendaArmed = armed;
@@ -951,40 +981,38 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         }
     }
 
+    /** The agenda this far down over the list, 0 to 1, and its veil with it. */
+    private final Motion.Slide fall = new Motion.Slide(this::placeAgenda);
+
+    private void placeAgenda(float in) {
+        // Out, it is far enough up for its shadow to be out too.
+        agenda.setTranslationY(-(Math.max(1, agenda.getHeight()) + Ui.uf(30)) * (1f - in));
+        agendaVeil.setAlpha(in);
+    }
+
     private void setAgenda(boolean open, boolean animate) {
         agendaArmed = false;
         if (!open && !agendaOpen && agenda.getVisibility() != VISIBLE) return;
         boolean was = agendaOpen;
         agendaOpen = open;
-        float h = Math.max(1, agenda.getHeight());
-        agenda.animate().cancel();
-        agendaVeil.animate().cancel();
         if (open) {
             if (agenda.getVisibility() != VISIBLE) {
                 agenda.reload();
                 agenda.setVisibility(VISIBLE);
                 agendaVeil.setVisibility(VISIBLE);
-                agenda.setTranslationY(-h);
-                agendaVeil.setAlpha(0f);
+                fall.hold(0f);
             }
-            if (animate && Motion.on()) {
-                agenda.animate().translationY(0f).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING)
-                        .withEndAction(null).start();
-                agendaVeil.animate().alpha(1f).setDuration(Motion.MOVE).withEndAction(null).start();
-            } else {
-                agenda.setTranslationY(0f);
-                agendaVeil.setAlpha(1f);
-            }
+            if (animate && Motion.on()) fall.open();
+            else fall.hold(1f);
         } else {
             Runnable gone = () -> {
                 agenda.setVisibility(INVISIBLE);
                 agendaVeil.setVisibility(GONE);
             };
             if (animate && Motion.on()) {
-                agenda.animate().translationY(-h - Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
-                        .withEndAction(gone).start();
-                agendaVeil.animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(null).start();
+                fall.close(gone);
             } else {
+                fall.hold(0f);
                 gone.run();
             }
             if (was && !list.isInTouchMode()) focusList();
@@ -1121,7 +1149,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         pickBar.setVisibility(picking ? VISIBLE : GONE);
         bar.setVisibility(picking ? GONE : VISIBLE);
         tidyKey.setVisibility(picking ? INVISIBLE : VISIBLE);
-        if (Motion.on()) Motion.rise(picking ? pickBar : bar, 0);
+        if (Motion.on()) Motion.rise(picking ? pickBar : bar);
         refresh();
     }
 
@@ -1164,10 +1192,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             undoBar.setVisibility(VISIBLE);
             undoBar.setAlpha(0f);
             undoBar.setTranslationY(Ui.uf(30));
-            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT)
+            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
                     .withEndAction(null).start();
         } else {
-            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.CLOSE).setInterpolator(Motion.CURVE)
                     .withEndAction(() -> undoBar.setVisibility(GONE)).start();
         }
     }

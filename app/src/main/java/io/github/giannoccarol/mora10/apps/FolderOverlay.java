@@ -103,6 +103,12 @@ public final class FolderOverlay extends FrameLayout {
         return folder;
     }
 
+    /** The size of the panel as it comes and goes, against its own. */
+    private static final float SMALL = 0.86f;
+
+    private final Motion.Slide slide = new Motion.Slide(this::place);
+    private boolean leaving;
+
     /** Sets the panel's pivot on the centre of the folder's icon, given in the root's coordinates. */
     private void pivotOn(Rect icon) {
         if (icon == null) {
@@ -114,49 +120,37 @@ public final class FolderOverlay extends FrameLayout {
         }
     }
 
-    private void fade(int from, int to, int millis) {
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(from, to);
-        a.setDuration(millis);
-        a.addUpdateListener(v -> scrim.setAlpha((int) v.getAnimatedValue()));
-        a.start();
+    /** The panel and the veil, with the folder this far open. */
+    private void place(float in) {
+        float s = SMALL + (1f - SMALL) * in;
+        panel.setScaleX(s);
+        panel.setScaleY(s);
+        panel.setAlpha(in);
+        scrim.setAlpha(Math.round(255 * in));
     }
 
-    /** The folder opens out of its icon: the panel grows from there while the home dims. */
+    /** The folder opens over its icon, with all it holds: it grows from there while the home dims. */
     public void enter(final Rect icon) {
         if (!Motion.on()) return;
-        scrim.setAlpha(0);
-        panel.setAlpha(0f);
+        slide.hold(0f);
         post(() -> {
+            if (leaving) return;
             pivotOn(icon);
-            panel.setScaleX(0.22f);
-            panel.setScaleY(0.22f);
-            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-            fade(0, 255, Motion.MOVE);
-            // What it holds follows, one after the other.
-            for (int i = 0; i < cells.getChildCount(); i++) {
-                View v = cells.getChildAt(i);
-                v.setAlpha(0f);
-                v.setScaleX(0.7f);
-                v.setScaleY(0.7f);
-                v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(70 + 22L * Math.min(i, 11))
-                        .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-            }
+            slide.open();
         });
     }
 
-    /** The folder goes back into its icon; {@code then} runs when it is gone. */
+    /** The folder goes back the way it came; {@code then} runs when it is gone. */
     public void leave(Rect icon, Runnable then) {
         if (!Motion.on()) {
             then.run();
             return;
         }
+        leaving = true;
+        // With no icon in sight to go back to (its app is opening) it steps back where it is.
         pivotOn(icon);
         setOnClickListener(null);
-        fade(scrim.getAlpha(), 0, Motion.EXIT);
-        // With no icon in sight to go back into (its app is opening) it simply steps back.
-        float small = icon == null ? 0.9f : 0.22f;
-        panel.animate().scaleX(small).scaleY(small).alpha(0f).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
-                .withEndAction(then).start();
+        slide.close(then);
     }
 
     private void focusFirstApp() {

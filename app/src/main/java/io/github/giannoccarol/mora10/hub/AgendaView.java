@@ -183,7 +183,6 @@ final class AgendaView extends LinearLayout {
                 rows.addView(r, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(TextUtils.isEmpty(e.place) ? 74 : 88)));
             }
         }
-        if (Motion.on() && isShown() && events != null) Motion.riseAll(rows);
         if (focused) focusFirst();
     }
 
@@ -204,7 +203,7 @@ final class AgendaView extends LinearLayout {
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path scratch = new Path();
-        private final Motion.Level lit = Motion.Level.glow(this);
+        private final Motion.Level lit = Motion.Level.press(this);
         private final String glyph;
         private final int color;
         private final String from;

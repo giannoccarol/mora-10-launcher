@@ -71,14 +71,14 @@ public final class IconView extends View {
 
     /** How far the icon is pressed, lifted (under the trackpad) and marked (picked up with it). */
     private final Motion.Level press = Motion.Level.press(this);
-    private final Motion.Level glow = Motion.Level.lift(this);
-    private final Motion.Level mark = Motion.Level.lift(this);
+    private final Motion.Level glow = Motion.Level.state(this);
+    private final Motion.Level mark = Motion.Level.state(this);
     /** How much this icon is where a carried one would join it. */
     private final Motion.Level aim = Motion.Level.press(this);
     /** The badge and the bin of edit mode pop in and out. */
-    private final Motion.Level badgeIn = Motion.Level.pop(this);
-    private final Motion.Level binIn = Motion.Level.pop(this);
-    private final Motion.Level pinIn = Motion.Level.pop(this);
+    private final Motion.Level badgeIn = Motion.Level.state(this);
+    private final Motion.Level binIn = Motion.Level.state(this);
+    private final Motion.Level pinIn = Motion.Level.state(this);
     private int badgeShown;
 
     private final Runnable longPress = new Runnable() {
@@ -345,7 +345,7 @@ public final class IconView extends View {
 
         if (hole) return;
 
-        // The artwork gives under the finger and springs back; in edit mode it breathes.
+        // The artwork gives under the finger; in edit mode it breathes.
         // No highlight of any colour. Under a finger the icon gives; with the trackpad on it, it
         // grows, and more when it has been picked up to be moved; an icon that a carried one
         // would join grows to take it.

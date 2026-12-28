@@ -5,7 +5,6 @@
 package io.github.giannoccarol.mora10.setup;
 
 import android.Manifest;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
@@ -355,8 +354,8 @@ public final class SetupActivity extends Activity {
         // The cards slide past each other like pages, each in its own colour.
         float shift = (stage.getWidth() + Ui.uf(24)) * dir;
         next.setTranslationX(shift);
-        next.animate().translationX(0f).setDuration(Motion.SETTLE).setInterpolator(Motion.OUT);
-        old.animate().translationX(-shift).setDuration(Motion.SETTLE).setInterpolator(Motion.OUT)
+        next.animate().translationX(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE);
+        old.animate().translationX(-shift).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
                 .withEndAction(() -> stage.removeView(old));
     }
 
@@ -582,11 +581,11 @@ public final class SetupActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Ui.u(18);
         col.addView(row, lp);
-        row.setScaleX(0.7f);
-        row.setScaleY(0.7f);
+        row.setScaleX(0.86f);
+        row.setScaleY(0.86f);
         row.setAlpha(0f);
-        row.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(150).setDuration(Motion.SETTLE)
-                .setInterpolator(Motion.BOUNCE);
+        row.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.OPEN)
+                .setInterpolator(Motion.CURVE);
     }
 
     /** An optional access on paper: its sign, name and why, and a key that asks for it or a check. */
@@ -683,9 +682,8 @@ public final class SetupActivity extends Activity {
 
     /**
      * The picture of a step, in three layers drawn once into bitmaps: the dot screens at the back,
-     * the subject, and the small things around it. The subject lands with a bounce, the small
-     * things pop in after it and keep bobbing, the back drifts the other way. A tap makes the
-     * subject jump. A done step gets a check stamped on its corner.
+     * the subject, and the small things around it. It comes in whole, and at rest the layers drift a
+     * little against each other. A done step gets a check stamped on its corner.
      */
 
     /** A sign on an ink disc; mint with a check once its access is given. */

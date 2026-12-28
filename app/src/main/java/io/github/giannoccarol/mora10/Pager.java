@@ -16,8 +16,6 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
-import android.view.animation.Interpolator;
-import android.widget.Scroller;
 
 import java.util.ArrayList;
 
@@ -30,12 +28,11 @@ public final class Pager extends ViewGroup {
         void onPageSelected(int page);
     }
 
-    private static final Interpolator EASE = t -> {
-        t -= 1f;
-        return t * t * t * t * t + 1f;
-    };
-
-    private final Scroller scroller;
+    /** The pages on their way, in pixels scrolled. */
+    private final Motion.Slide turn = new Motion.Slide(x -> {
+        scrollTo(Math.round(x), 0);
+        tell();
+    });
     private final int slop;
     private final int minFling;
     private VelocityTracker velocity;
@@ -50,7 +47,6 @@ public final class Pager extends ViewGroup {
 
     public Pager(Context context) {
         super(context);
-        scroller = new Scroller(context, EASE);
         ViewConfiguration vc = ViewConfiguration.get(context);
         slop = vc.getScaledPagingTouchSlop();
         minFling = vc.getScaledMinimumFlingVelocity() * 4;
@@ -69,7 +65,7 @@ public final class Pager extends ViewGroup {
     }
 
     public boolean settled() {
-        return !dragging && scroller.isFinished();
+        return !dragging && !turn.running();
     }
 
     public View currentView() {
@@ -77,24 +73,29 @@ public final class Pager extends ViewGroup {
     }
 
     public void setCurrent(int page, boolean animate) {
-        setCurrent(page, animate, 380);
+        // Sent to another page on its way to one, it goes on from the speed it has.
+        turnTo(page, animate, turn.speed());
     }
 
-    public void setCurrent(int page, boolean animate, int millis) {
+    /** @param speed the pages set off at, in pixels a second, positive towards the last page */
+    private void turnTo(int page, boolean animate, float speed) {
         page = Math.max(0, Math.min(getChildCount() - 1, page));
         boolean changed = page != current;
         current = page;
         int target = page * getWidth();
         if (!laidOut || !animate) {
-            scroller.abortAnimation();
+            turn.stop();
             scrollTo(target, 0);
             if (listener != null) listener.onPagerScroll(page);
         } else {
-            int dx = target - getScrollX();
-            scroller.startScroll(getScrollX(), 0, dx, 0, millis);
-            postInvalidateOnAnimation();
+            turn.hold(getScrollX());
+            turn.to(target, Motion.OPEN, speed, null);
         }
         if (changed && listener != null) listener.onPageSelected(page);
+    }
+
+    private void tell() {
+        if (listener != null && getWidth() > 0) listener.onPagerScroll(getScrollX() / (float) getWidth());
     }
 
     // Pages turned by what scrolls for the user, as a finger turns them: TalkBack, and keyboards
@@ -206,18 +207,9 @@ public final class Pager extends ViewGroup {
         if (current >= getChildCount()) current = Math.max(0, getChildCount() - 1);
         if (!laidOut || changed) {
             laidOut = true;
-            scroller.abortAnimation();
+            turn.stop();
             scrollTo(current * w, 0);
             if (listener != null) listener.onPagerScroll(current);
-        }
-    }
-
-    @Override
-    public void computeScroll() {
-        if (scroller.computeScrollOffset()) {
-            scrollTo(scroller.getCurrX(), 0);
-            if (listener != null && getWidth() > 0) listener.onPagerScroll(getScrollX() / (float) getWidth());
-            postInvalidateOnAnimation();
         }
     }
 
@@ -227,8 +219,8 @@ public final class Pager extends ViewGroup {
             case MotionEvent.ACTION_DOWN:
                 downX = lastX = e.getX();
                 downY = e.getY();
-                dragging = !scroller.isFinished();
-                if (dragging) scroller.abortAnimation();
+                dragging = turn.running();
+                turn.stop();
                 track(e);
                 break;
             case MotionEvent.ACTION_MOVE: {
@@ -279,7 +271,7 @@ public final class Pager extends ViewGroup {
                     if (next > max) next = getScrollX() + delta * 0.35f;
                     if (next < 0) next = 0;
                     scrollTo(Math.round(next), 0);
-                    if (listener != null && getWidth() > 0) listener.onPagerScroll(getScrollX() / (float) getWidth());
+                    tell();
                 }
                 return true;
             }
@@ -314,10 +306,7 @@ public final class Pager extends ViewGroup {
         // One page per gesture.
         target = Math.max(current - 1, Math.min(current + 1, target));
         target = Math.max(0, Math.min(getChildCount() - 1, target));
-        // The further there is still to go, the longer it takes: a page let go near its place
-        // settles at once, one thrown from the far side crosses the screen.
-        float left = Math.abs(target - pos);
-        setCurrent(target, true, Math.round(220 + 200 * Math.min(1f, left)));
+        turnTo(target, true, -velocityX);
     }
 
     private void track(MotionEvent e) {

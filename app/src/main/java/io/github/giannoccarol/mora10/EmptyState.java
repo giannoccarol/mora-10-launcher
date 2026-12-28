@@ -92,8 +92,13 @@ public final class EmptyState extends LinearLayout {
     protected void onMeasure(int widthSpec, int heightSpec) {
         // The words and the key take what they need; the picture gets the rest, up to its size,
         // and steps aside when the rest is too little to draw in.
+        // Where not even the words have room, on a small screen with large type, the title and
+        // the key are what stays.
         LayoutParams plp = (LayoutParams) picture.getLayoutParams();
         int full = Ui.u(310);
+        LayoutParams xlp = (LayoutParams) text.getLayoutParams();
+        xlp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        xlp.topMargin = Ui.u(8);
         if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
             plp.width = 0;
             plp.height = 0;
@@ -104,6 +109,10 @@ public final class EmptyState extends LinearLayout {
             if (side < Ui.u(140)) side = 0;
             plp.width = side;
             plp.height = side;
+            if (room < 0 && key.getVisibility() == VISIBLE) {
+                xlp.height = 0;
+                xlp.topMargin = 0;
+            }
         } else {
             plp.width = full;
             plp.height = full;

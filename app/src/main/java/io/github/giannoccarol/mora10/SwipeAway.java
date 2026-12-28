@@ -23,8 +23,12 @@ public final class SwipeAway {
         /** The panel's size along that direction. */
         float extent();
 
-        /** The finger was lifted: leave (true) or go back into place (false). */
-        void onRelease(boolean dismiss);
+        /**
+         * The finger was lifted: leave (true) or go back into place (false).
+         *
+         * @param speed of the finger, in pixels a second along the way the panel now goes
+         */
+        void onRelease(boolean dismiss, float speed);
     }
 
     public static final int TO_RIGHT = 1;
@@ -115,7 +119,7 @@ public final class SwipeAway {
                         && (v > minFling || (distance > panel.extent() * 0.33f && v > -minFling));
                 dragging = false;
                 recycle();
-                panel.onRelease(dismiss);
+                panel.onRelease(dismiss, dismiss ? v : -v);
                 return true;
             }
             default:

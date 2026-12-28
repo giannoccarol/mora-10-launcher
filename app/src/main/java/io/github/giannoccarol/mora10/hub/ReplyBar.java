@@ -277,7 +277,7 @@ final class ReplyBar extends LinearLayout {
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
         private final Motion.Level press = Motion.Level.press(this);
-        private final Motion.Level glow = Motion.Level.glow(this);
+        private final Motion.Level glow = Motion.Level.press(this);
         private final String shown;
 
         Ghost(Context c, String text) {

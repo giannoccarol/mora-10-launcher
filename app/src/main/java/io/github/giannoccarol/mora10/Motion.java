@@ -9,7 +9,6 @@ import android.animation.PropertyValuesHolder;
 import android.animation.StateListAnimator;
 import android.animation.ValueAnimator;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
@@ -17,39 +16,42 @@ import android.view.animation.PathInterpolator;
  * How things move in the launcher, in one place, so that a panel, a key and an icon all move like
  * parts of the same thing.
  *
- * The rules: what arrives starts fast and lands softly ({@link #OUT}); what leaves is quicker
- * than it came and gathers speed ({@link #IN}); what changes place eases at both ends
- * ({@link #MOVE}); what is let go or lands under the finger settles like a spring
- * ({@link #SPRING}, {@link #BOUNCE}). Nothing the user is waiting for takes longer than
- * {@link #ENTER}. The system's animation scale applies to all of it, "remove animations" included.
+ * The rules: a thing moves as one solid piece, all of it together, and comes to rest without going
+ * past its place. There are three times and one curve ({@link #CURVE}) for everything: what
+ * opens, arrives or changes place takes {@link #OPEN}, what leaves {@link #CLOSE}, what answers a
+ * touch {@link #TOUCH}. What a finger lets go of goes on from the finger's own speed
+ * ({@link #from}), in the same time. The system's animation scale applies to all of it, "remove
+ * animations" included.
  */
 public final class Motion {
     private Motion() {}
 
-    /** A press sinking in. */
-    public static final int TAP = 90;
-    /** Small things: a fade, a tint, a mark. */
-    public static final int QUICK = 150;
+    /** Opening, arriving, changing place. */
+    public static final int OPEN = 300;
     /** Leaving. */
-    public static final int EXIT = 190;
-    /** Changing place, and coming back after a press. */
-    public static final int MOVE = 260;
-    /** Arriving. */
-    public static final int ENTER = 300;
-    /** A spring coming to rest. */
-    public static final int SETTLE = 420;
-    /** One thing after another in a list: the wait between two of them. */
-    public static final int STEP = 28;
+    public static final int CLOSE = 220;
+    /** Answering a touch: a press, a light, a mark, a word that clears. */
+    public static final int TOUCH = 160;
 
-    public static final Interpolator OUT = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
-    public static final Interpolator IN = new PathInterpolator(0.4f, 0f, 0.9f, 0.45f);
-    public static final Interpolator MOVE_CURVE = new PathInterpolator(0.3f, 0f, 0.1f, 1f);
-    /** Goes a few hundredths past the end and comes back: for things let go. */
-    public static final Interpolator SPRING = t -> t >= 1f ? 1f
-            : 1f - (float) (Math.exp(-7.5f * t) * Math.cos(7f * t));
-    /** Goes clearly past the end and comes back: for small things that pop in. */
-    public static final Interpolator BOUNCE = t -> t >= 1f ? 1f
-            : 1f - (float) (Math.exp(-6f * t) * Math.cos(10f * t));
+    /** Sets off softly, does most of its way early and slows down to its place. The keyboard of Android moves on it too. */
+    public static final Interpolator CURVE = new PathInterpolator(0.2f, 0f, 0f, 1f);
+
+    /**
+     * The curve of a thing that a finger has let go: it sets off at the speed the finger had and
+     * slows down to its place, never past it. A finger that was still, or going the other way,
+     * leaves it to {@link #CURVE}.
+     *
+     * @param speed of the finger, in pixels a second
+     * @param left what there is still to go, in pixels, with the sign of the same direction
+     * @param millis how long the thing takes
+     */
+    public static Interpolator from(float speed, float left, int millis) {
+        float first = left == 0f ? 0f : speed / left * millis / 1000f;
+        if (first <= 0f) return CURVE;
+        // Faster than this it would have to go past its place and come back.
+        final float v = Math.min(3f, first);
+        return t -> t * t * (3f - 2f * t) + v * t * (1f - t) * (1f - t);
+    }
 
     /** True unless the user turned animations off in the system. */
     public static boolean on() {
@@ -78,38 +80,28 @@ public final class Motion {
         return scale;
     }
 
-    /**
-     * Makes an ordinary view give under the finger: it shrinks a little when pressed and springs
-     * back when let go.
-     */
+    /** Makes an ordinary view give under the finger: it shrinks a little while it is pressed. */
     public static void pressable(View v, float pressedScale) {
         StateListAnimator a = new StateListAnimator();
-        ObjectAnimator down = ObjectAnimator.ofPropertyValuesHolder(v,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, pressedScale),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, pressedScale));
-        down.setDuration(TAP);
-        down.setInterpolator(OUT);
-        a.addState(new int[] {android.R.attr.state_pressed}, down);
-        ObjectAnimator up = ObjectAnimator.ofPropertyValuesHolder(v,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f));
-        up.setDuration(SETTLE);
-        up.setInterpolator(SPRING);
-        a.addState(new int[] {}, up);
+        a.addState(new int[] {android.R.attr.state_pressed}, scaled(v, pressedScale));
+        a.addState(new int[] {}, scaled(v, 1f));
         v.setStateListAnimator(a);
     }
 
-    /** A view that arrives: it rises a little into place and clears, after {@code delay} ms. */
-    public static void rise(View v, long delay) {
+    private static ObjectAnimator scaled(View v, float to) {
+        ObjectAnimator a = ObjectAnimator.ofPropertyValuesHolder(v,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, to), PropertyValuesHolder.ofFloat(View.SCALE_Y, to));
+        a.setDuration(TOUCH);
+        a.setInterpolator(CURVE);
+        return a;
+    }
+
+    /** A view that arrives: it rises a little into place and clears, with all it holds. */
+    public static void rise(View v) {
         if (!on()) return;
         v.setAlpha(0f);
         v.setTranslationY(Ui.uf(26));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(ENTER).setInterpolator(OUT)
-                .withEndAction(() -> v.animate().setStartDelay(0)).start();
-    }
-
-    /** The children of a column arriving one after another, the first at once. */
-    public static void riseAll(ViewGroup column) {
-        for (int i = 0; i < column.getChildCount(); i++) rise(column.getChildAt(i), (long) STEP * Math.min(i, 9));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(0).setDuration(OPEN).setInterpolator(CURVE).start();
     }
 
     /**
@@ -128,13 +120,119 @@ public final class Motion {
         v.invalidate();
     }
 
-    /** A small thing that has just changed: it swells and settles. */
+    /** A small thing that has just changed: it grows into its size again. */
     public static void pop(View v) {
         if (!on()) return;
         v.animate().cancel();
         v.setScaleX(0.6f);
         v.setScaleY(0.6f);
-        v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(SETTLE).setInterpolator(BOUNCE).start();
+        v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(TOUCH).setInterpolator(CURVE).start();
+    }
+
+    /**
+     * The one number a whole movement hangs on: how far a panel is in, 0 to 1, or how many pixels
+     * the pages have gone. All that moves with it (its place, the veil, what steps aside behind
+     * it) is set from this number, so that it moves as one piece, and a finger takes it over and
+     * lets it go by the same number.
+     */
+    public static final class Slide {
+        /** Puts everything where it belongs with the number at this value. */
+        public interface Place {
+            void at(float value);
+        }
+
+        private final Place place;
+        private float at;
+        private ValueAnimator anim;
+        private long clock;
+        private float rate;
+
+        public Slide(Place place) {
+            this.place = place;
+        }
+
+        public float get() {
+            return at;
+        }
+
+        public boolean running() {
+            return anim != null;
+        }
+
+        /** How fast it is moving by itself, in its own units a second; 0 at rest. */
+        public float speed() {
+            return anim == null ? 0f : rate;
+        }
+
+        public void stop() {
+            ValueAnimator a = anim;
+            anim = null;
+            if (a != null) a.cancel();
+        }
+
+        /** There at once: where a movement starts from, or where the finger holds it. */
+        public void hold(float value) {
+            stop();
+            at = value;
+            place.at(value);
+        }
+
+        /**
+         * On to the end of a movement.
+         *
+         * @param speed it sets off at, in its own units a second: the finger's that let it go, or
+         *     its own when it is sent somewhere else on its way
+         * @param then runs once it is there, unless something took hold of it before
+         */
+        public void to(float end, int millis, float speed, final Runnable then) {
+            stop();
+            final ValueAnimator a = ValueAnimator.ofFloat(at, end);
+            a.setDuration(millis);
+            a.setInterpolator(from(speed, end - at, millis));
+            clock = 0;
+            rate = 0f;
+            a.addUpdateListener(x -> {
+                float value = (float) x.getAnimatedValue();
+                long t = x.getCurrentPlayTime();
+                if (t > clock) {
+                    rate = (value - at) * 1000f / (t - clock);
+                    clock = t;
+                }
+                at = value;
+                place.at(value);
+            });
+            a.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    if (anim != a) return;
+                    anim = null;
+                    if (then != null) then.run();
+                }
+            });
+            anim = a;
+            a.start();
+        }
+
+        /** For a panel: all the way in. */
+        public void open() {
+            to(1f, OPEN, speed(), null);
+        }
+
+        /** For a panel: all the way out. */
+        public void close(Runnable then) {
+            to(0f, CLOSE, speed(), then);
+        }
+
+        /**
+         * For a panel that the finger lets go.
+         *
+         * @param speed of the finger in pixels a second, positive towards the end the panel goes to
+         * @param travel the whole way of the panel, in pixels
+         */
+        public void letGo(boolean open, float speed, float travel, Runnable then) {
+            if (open) to(1f, OPEN, speed / travel, then);
+            else to(0f, CLOSE, -speed / travel, then);
+        }
     }
 
     /**
@@ -143,44 +241,26 @@ public final class Motion {
      */
     public static final class Level {
         private final View view;
-        private final int inMillis;
-        private final int outMillis;
-        private final Interpolator inCurve;
-        private final Interpolator outCurve;
+        /** Seen whole even when it is let go before that: a quick tap sinks, then comes back. */
         private final boolean patient;
         private float value;
         private float target;
         private ValueAnimator anim;
         private boolean owed;
 
-        /** For a press: sinks in at once, springs back. */
+        /** For a press, and for the light of a key: a quick tap is still seen. */
         public static Level press(View v) {
-            return new Level(v, TAP, OUT, SETTLE, SPRING);
+            return new Level(v, true);
         }
 
-        /** For a light: on at once, fades away. */
-        public static Level glow(View v) {
-            return new Level(v, TAP, OUT, MOVE, OUT);
+        /** For a thing that is or is not: one that has the focus, a mark, a count. */
+        public static Level state(View v) {
+            return new Level(v, false);
         }
 
-        /** For a thing that stands out while it has the focus: it swells with a spring, and eases back. */
-        public static Level lift(View v) {
-            return new Level(v, SETTLE, SPRING, MOVE, OUT);
-        }
-
-        /** For a small thing that appears: it pops in past its size and settles; it leaves quickly. */
-        public static Level pop(View v) {
-            return new Level(v, SETTLE, BOUNCE, QUICK, IN);
-        }
-
-        private Level(View v, int inMillis, Interpolator inCurve, int outMillis, Interpolator outCurve) {
+        private Level(View v, boolean patient) {
             view = v;
-            this.inMillis = inMillis;
-            this.inCurve = inCurve;
-            this.outMillis = outMillis;
-            this.outCurve = outCurve;
-            // A thing that pops in is seen whole even when it is told to go at once.
-            this.patient = inMillis <= TAP;
+            this.patient = patient;
         }
 
         public float get() {
@@ -216,8 +296,8 @@ public final class Motion {
             if (anim != null) anim.cancel();
             owed = false;
             final ValueAnimator a = ValueAnimator.ofFloat(value, to);
-            a.setDuration(to > 0.5f ? inMillis : outMillis);
-            a.setInterpolator(to > 0.5f ? inCurve : outCurve);
+            a.setDuration(TOUCH);
+            a.setInterpolator(CURVE);
             a.addUpdateListener(x -> {
                 value = (float) x.getAnimatedValue();
                 view.invalidate();

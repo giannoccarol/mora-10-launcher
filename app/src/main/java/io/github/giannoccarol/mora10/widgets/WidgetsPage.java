@@ -7,6 +7,9 @@ package io.github.giannoccarol.mora10.widgets;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -192,7 +195,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         if (on) {
             empty.setVisibility(VISIBLE);
             empty.setAlpha(0f);
-            empty.animate().alpha(1f).setDuration(Motion.ENTER).start();
+            empty.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
         } else {
             empty.setVisibility(GONE);
         }
@@ -325,7 +328,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
             cards.add(card);
             showEmpty();
             wake(card, shown);
-            if (Motion.on()) Motion.rise(card, 0);
+            if (Motion.on()) Motion.rise(card);
             // It comes in sight in its outline, ready to be given another size, as a widget
             // just set down on Android's home.
             scroll.post(() -> {
@@ -387,7 +390,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
                 v.setTranslationY(0f);
                 v.setVisibility(VISIBLE);
                 v.setAlpha(0f);
-                v.animate().alpha(1f).setDuration(Motion.QUICK).start();
+                v.animate().alpha(1f).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE).start();
             }
             reveal(card);
         }
@@ -529,7 +532,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         Haptics.threshold(removeTarget, over);
         removeTarget.tone(over ? look.danger : look.dangerTonal, over ? 0xFFFFFFFF : look.danger);
         removeTarget.invalidate();
-        removeTarget.animate().scaleX(over ? 1.08f : 1f).scaleY(over ? 1.08f : 1f).setDuration(Motion.QUICK).start();
+        removeTarget.animate().scaleX(over ? 1.08f : 1f).scaleY(over ? 1.08f : 1f).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE).start();
         if (dragCard != null) dragCard.setLeaving(over);
     }
 
@@ -542,9 +545,9 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
             removeTarget.setVisibility(VISIBLE);
             removeTarget.setAlpha(0f);
             removeTarget.setTranslationY(-Ui.uf(40));
-            removeTarget.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            removeTarget.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
         } else if (removeTarget.getVisibility() == VISIBLE) {
-            removeTarget.animate().alpha(0f).translationY(-Ui.uf(40)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+            removeTarget.animate().alpha(0f).translationY(-Ui.uf(40)).setDuration(Motion.CLOSE).setInterpolator(Motion.CURVE)
                     .withEndAction(() -> removeTarget.setVisibility(GONE)).start();
         }
     }
@@ -635,9 +638,16 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
             if (liftedFrom >= 0) removedAt = liftedFrom;
             return;
         }
+        float dx = card.getTranslationX();
+        float dy = card.getTranslationY();
         card.setLifted(false);
         Haptics.drop(card);
         choose(card);
+        if (Motion.on()) {
+            // Its outline and its keys land with it.
+            slide(frame, dx, dy);
+            slide(keys, dx, dy);
+        }
     }
 
     @Override
@@ -671,6 +681,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         forgetRemoved();
         final HashMap<View, float[]> from = positions();
         if (chosen == card) choose(null);
+        clearAway(card);
         boolean focused = card.hasFocus();
         wake(card, false);
         removedAt = cards.indexOf(card);
@@ -685,6 +696,29 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         showUndo(true);
         App.MAIN.removeCallbacks(forget);
         App.MAIN.postDelayed(forget, UNDO_MS);
+    }
+
+    /** Its picture clears where it was, or where the finger left it, while the others close over it. */
+    private void clearAway(WidgetCard card) {
+        if (!Motion.on() || !card.isShown() || card.getWidth() == 0 || card.getHeight() == 0) return;
+        try {
+            Bitmap picture = Bitmap.createBitmap(card.getWidth(), card.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(picture);
+            Path round = new Path();
+            float r = Ui.uf(Look.R_PANEL);
+            round.addRoundRect(0f, 0f, card.getWidth(), card.getHeight(), r, r, Path.Direction.CW);
+            c.clipPath(round);
+            c.saveLayerAlpha(null, Math.round(255 * card.getAlpha()));
+            card.draw(c);
+            c.restore();
+            int[] place = new int[2];
+            card.getLocationOnScreen(place);
+            Rect where = new Rect(place[0], place[1], place[0] + Math.round(card.getWidth() * card.getScaleX()),
+                    place[1] + Math.round(card.getHeight() * card.getScaleY()));
+            home.root().leave(picture, where, Motion.CLOSE);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            // A widget that only the graphics card can draw: it goes without a picture.
+        }
     }
 
     private void undoRemove() {
@@ -709,7 +743,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         wake(card, shown);
         showUndo(false);
         settle(from);
-        if (Motion.on()) Motion.rise(card, 0);
+        if (Motion.on()) Motion.rise(card);
         reveal(card);
     }
 
@@ -731,9 +765,9 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
             undoBar.setVisibility(VISIBLE);
             undoBar.setAlpha(0f);
             undoBar.setTranslationY(Ui.uf(30));
-            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+            undoBar.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
         } else {
-            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.EXIT).setInterpolator(Motion.IN)
+            undoBar.animate().alpha(0f).translationY(Ui.uf(30)).setDuration(Motion.CLOSE).setInterpolator(Motion.CURVE)
                     .withEndAction(() -> undoBar.setVisibility(GONE)).start();
         }
     }
@@ -768,7 +802,7 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
     private static void slide(View v, float dx, float dy) {
         v.setTranslationX(dx);
         v.setTranslationY(dy);
-        v.animate().translationX(0f).translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+        v.animate().translationX(0f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
     }
 
     /** Lays the cards out row by row in their order, each in the first place where it fits. */

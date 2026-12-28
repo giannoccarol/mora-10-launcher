@@ -39,8 +39,11 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
 
         void pick(Accounts.Account a);
 
-        /** The list has gone: the focus returns to the entries. */
+        /** The list goes: the focus returns to the entries. */
         void drawerClosed();
+
+        /** How far the list is in, 0 to 1: the Hub behind steps aside for it. */
+        void drawerMoved(float in);
 
         /** An account was held: what the user decides for it. */
         void rules(Accounts.Account a);
@@ -55,6 +58,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     private final LinearLayout drawer;
     private final LinearLayout rows;
     private final SwipeAway swipe;
+    private final Motion.Slide slide = new Motion.Slide(this::place);
     private boolean open;
 
     AccountsDrawer(Context c, Look look, HubStore store, Host host) {
@@ -101,25 +105,11 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     void set(boolean show) {
         if (open == show) return;
         open = show;
-        int w = width() + Ui.u(40);
         if (show) {
             rebuild();
-            scrim.setAlpha(255);
             setVisibility(VISIBLE);
-            setAlpha(0f);
-            animate().alpha(1f).setDuration(Motion.QUICK).withEndAction(null).start();
-            drawer.setTranslationX(-w);
-            drawer.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-            // The accounts follow the panel in, one after the other.
-            if (Motion.on()) {
-                for (int i = 0; i < rows.getChildCount(); i++) {
-                    View r = rows.getChildAt(i);
-                    r.setAlpha(0f);
-                    r.setTranslationX(-Ui.uf(34));
-                    r.animate().alpha(1f).translationX(0f).setStartDelay(40 + (long) Motion.STEP * Math.min(i, 8))
-                            .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-                }
-            }
+            if (slide.get() == 0f) slide.hold(0f);
+            slide.open();
             post(() -> {
                 if (isInTouchMode()) return;
                 for (int i = 0; i < rows.getChildCount(); i++) {
@@ -131,10 +121,25 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
                 }
             });
         } else {
-            drawer.animate().translationX(-w).setDuration(Motion.EXIT).setInterpolator(Motion.IN).start();
-            animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(() -> setVisibility(GONE)).start();
-            host.drawerClosed();
+            close(0f);
         }
+    }
+
+    private void close(float speed) {
+        open = false;
+        slide.letGo(false, speed, travel(), () -> setVisibility(GONE));
+        host.drawerClosed();
+    }
+
+    /** The whole way of the panel, from outside the left edge to its place, in pixels. */
+    private static float travel() {
+        return width() + Ui.u(SIDE + 20);
+    }
+
+    private void place(float in) {
+        drawer.setTranslationX(-travel() * (1f - in));
+        scrim.setAlpha(Math.round(255 * in));
+        host.drawerMoved(in);
     }
 
     /** Builds the rows again, for counts that changed while the list is in sight. */
@@ -162,9 +167,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
 
     @Override
     public void onDrag(float distance) {
-        drawer.animate().cancel();
-        drawer.setTranslationX(-distance);
-        scrim.setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
+        slide.hold(Math.max(0f, 1f - distance / travel()));
     }
 
     @Override
@@ -173,13 +176,9 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     }
 
     @Override
-    public void onRelease(boolean dismiss) {
-        if (dismiss) {
-            set(false);
-        } else {
-            scrim.setAlpha(255);
-            drawer.animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
-        }
+    public void onRelease(boolean dismiss, float speed) {
+        if (dismiss) close(speed);
+        else slide.letGo(true, speed, travel(), null);
     }
 
     @Override

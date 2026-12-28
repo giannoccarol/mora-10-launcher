@@ -96,29 +96,29 @@ final class WidgetCard extends FrameLayout {
     protected void onFocusChanged(boolean gain, int direction, android.graphics.Rect previous) {
         super.onFocusChanged(gain, direction, previous);
         // The trackpad on a card: it grows a little, as an icon of the home does.
-        if (!held) grow(gain ? 1.02f : 1f, 0f, Motion.MOVE);
+        if (!held) grow(gain ? 1.02f : 1f, 0f);
     }
 
-    private void grow(float scale, float z, int millis) {
-        animate().scaleX(scale).scaleY(scale).translationZ(z).setDuration(millis)
-                .setInterpolator(millis == Motion.MOVE ? Motion.OUT : Motion.SPRING).start();
+    private void grow(float scale, float z) {
+        animate().scaleX(scale).scaleY(scale).translationZ(z).setDuration(Motion.TOUCH)
+                .setInterpolator(Motion.CURVE).start();
     }
 
     /** In the hand, a little larger and above the others; set down, back in its place. */
     void setLifted(boolean on) {
         if (on) {
-            grow(1.05f, Ui.uf(16), Motion.SETTLE);
+            grow(1.05f, Ui.uf(16));
         } else {
             animate().scaleX(isFocused() ? 1.02f : 1f).scaleY(isFocused() ? 1.02f : 1f).alpha(1f)
                     .translationX(0f).translationY(0f).translationZ(0f)
-                    .setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
+                    .setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
         }
     }
 
     /** Over the place that takes it off the page it shrinks and fades: letting go there removes it. */
     void setLeaving(boolean on) {
         animate().scaleX(on ? 0.9f : 1.05f).scaleY(on ? 0.9f : 1.05f).alpha(on ? 0.6f : 1f)
-                .setDuration(Motion.QUICK).setInterpolator(Motion.OUT).start();
+                .setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE).start();
     }
 
     /** Arranged with the keys: the arrows move it instead of the focus. */

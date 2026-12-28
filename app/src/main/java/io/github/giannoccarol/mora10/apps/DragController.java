@@ -77,11 +77,11 @@ public final class DragController {
 
     public DragController(HomeActivity home) {
         this.home = home;
-        lift.setDuration(Motion.SETTLE);
-        lift.setInterpolator(Motion.SPRING);
+        lift.setDuration(Motion.TOUCH);
+        lift.setInterpolator(Motion.CURVE);
         lift.addUpdateListener(a -> home.root().invalidate());
-        carry.setDuration(Motion.MOVE);
-        carry.setInterpolator(Motion.OUT);
+        carry.setDuration(Motion.TOUCH);
+        carry.setInterpolator(Motion.CURVE);
         carry.addUpdateListener(a -> home.root().invalidate());
     }
 
@@ -396,8 +396,8 @@ public final class DragController {
             this.toY = toY;
             this.intoFolder = intoFolder;
             this.target = target;
-            fly.setDuration(intoFolder ? Motion.MOVE : Motion.ENTER);
-            fly.setInterpolator(Motion.OUT);
+            fly.setDuration(Motion.OPEN);
+            fly.setInterpolator(Motion.CURVE);
             fly.addUpdateListener(a -> home.root().invalidate());
             fly.addListener(new android.animation.AnimatorListenerAdapter() {
                 @Override
@@ -445,7 +445,7 @@ public final class DragController {
             return;
         }
         if (!active || ghost == null) return;
-        // Lifted: it grows a little, with a spring, and comes from its place to the finger.
+        // Lifted: it grows a little, and comes from its place to the finger.
         float up = lift.isRunning() ? (float) lift.getAnimatedValue() : 1f;
         float k = carryNow();
         float s = ghost.getWidth() * (1f + 0.12f * up);

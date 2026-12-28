@@ -159,7 +159,7 @@ margins) is worked out from the size of the view, never from a device name.
   is found. The demo apps keep such lines: `tools/store/scene.sh ways "Luca Moretti"` writes
   them (once a contact), and `logcat -s demo.msg` says what an app was opened with.
 - Touches injected on a slow emulator: `input swipe` over less than half the width may reach
-  the pager with no speed, and the page springs back, so swipe further or tap the page's mark.
+  the pager with no speed, and the page goes back, so swipe further or tap the page's mark.
   A drag needs `input motionevent DOWN/MOVE/UP` with a first move of about 30 px (more is taken
   by the pager as a page turn) and a pause on the place the icon should take.
 - When the search closes, its field must tell the keyboard it is done (`SearchOverlay.release`):
@@ -185,15 +185,17 @@ margins) is worked out from the size of the view, never from a device name.
   over an icon, a frame or a widget, and the page gives under it (`lift`). Let go while it
   still moves, it is the swipe of the settings, whose action now runs as the finger leaves.
   Still for `REST_MS`, or turned to the right, it is the peek (`hold`): the strip of the edge
-  drag comes in alone (`shown`, `since`), its marks one after the other, and the pages and the
-  dock make room for the strip (`place`). Turned to the right, the Hub
-  follows the finger through `setHubProgress`, which tells the root each time (`hubMoved`): the
-  strip is a function of both, `peekLead`. Whatever is added there has to end in `atRest`, also
-  when the Hub is caught half way by another touch, or the home stays small. The strip has no
-  ground: it is its marks on the wallpaper, white with a shadow (`drawPeek`). That only reads
-  because nothing of the home is ever under it, so `place` makes room for all of `peekLead`,
-  in the drag from the edge as in the peek, and the system bars' strips end at the Hub's edge
-  (`tintStatusBar`), not at the strip's.
+  drag comes in alone and whole (`shown`), with the home attached to it: Hub, strip and home stand
+  side by side and move as one, at their own size, and what does not fit goes off the screen
+  (`place`). One number says how far they have gone, `hubReach` out of `hubWay`; a finger or
+  `HomeActivity.settleHub` moves it through `placeHub`, which brings the strip in first and the
+  Hub behind it. Turned to the right, what the hold has brought in of the strip goes on with the
+  Hub (`takeStrip`), so that nothing jumps. The Hub tells the root each time it moves
+  (`hubMoved`); whatever is added there has to end in `atRest`, also when the Hub is caught half
+  way by another touch, or the home stays aside. The strip has no ground: it is its marks on the
+  wallpaper, white with a shadow (`drawPeek`). That only reads because nothing of the home is
+  ever under it, so the home's left edge is always at `lead`, in the drag from the edge as in the
+  peek, and the system bars' strips end at the Hub's edge (`tintStatusBar`), not at the strip's.
 - A page that scrolls holds a `PageScroll`, not a `ScrollView`: a ScrollView touched between its
   things takes every drag up or down after a few pixels, also with nothing to scroll, and the
   swipes of the home were never seen from an empty place of Active Frames or of the widgets.
@@ -294,15 +296,26 @@ margins) is worked out from the size of the view, never from a device name.
 
 Nothing changes place, appears or leaves without moving, and it all moves the same way.
 
-- Durations and curves come from `Motion`, never from numbers written where they are used: what
-  arrives uses `Motion.OUT`, what leaves is quicker and uses `Motion.IN`, what is let go settles
-  with `Motion.SPRING`, a small thing that appears pops with `Motion.BOUNCE`.
+- There are three times and one curve, in `Motion`, and no numbers written where they are used:
+  what opens, arrives or changes place takes `OPEN` (300 ms), what leaves takes `CLOSE` (220),
+  what answers a touch takes `TOUCH` (160), all on `CURVE`. Nothing goes past its place and comes
+  back: no springs. What passes between two screens is in `res/anim`, with the same times and
+  `@interpolator/motion`, which is the same curve: change them together.
+- A movement is one block. All that moves with a panel (its place, the veil, what steps aside
+  behind it) hangs on one number, a `Motion.Slide`; rows, keys or marks do not set off one after
+  the other. A finger takes the number over (`hold`) and lets it go with its own speed (`letGo`,
+  `to`), in the same time.
 - A view that is drawn by hand follows its state with `Motion.Level` (how far it is pressed, how
-  much it is lit) instead of testing `isPressed()` when it draws; an ordinary view takes
-  `Motion.pressable`. A list that changes moves its rows from where they were (`Motion.beforeDraw`).
+  much it is lit) instead of testing `isPressed()` when it draws: `Level.press` for a touch,
+  `Level.state` for what stays. An ordinary view takes `Motion.pressable`. A list that changes
+  moves its rows from where they were (`Motion.beforeDraw`), all together.
 - A panel leaves the way it came, and can be pushed away with the finger.
-- On the home nothing is marked with a colour: what is touched gives and springs back, and
-  what has the trackpad's focus grows (`Motion.Level.lift`). The accent is for the keys and rows
+- The home stands in a `Keyboard`, which keeps its lower edge on the on-screen keyboard while that
+  moves: Android makes room for the keyboard in one step and only then slides it in. A field at
+  the bottom of the home needs nothing of its own for that. Try it with `settings put secure
+  show_ime_with_hard_keyboard 1` on both emulators: the search, and the answer in a conversation.
+- On the home nothing is marked with a colour: what is touched gives, and what has the trackpad's
+  focus grows. The accent is for the keys and rows
   of panels. Every view that can take the focus calls `setDefaultFocusHighlightEnabled(false)`
   and shows the focus itself.
 - What follows a finger follows it from where it is: no state begins with a jump. When the
@@ -312,6 +325,9 @@ Nothing changes place, appears or leaves without moving, and it all moves the sa
   thing picked up or set down, a step among several values, a switch, a gesture reaching the
   point where letting go does it, a thing done or refused. A tap that only opens something is
   silent.
+- To look at a movement, slow it down: `settings put global animator_duration_scale 5`, record
+  with `screenrecord` and go through the frames; then once at 1 and once at 0, where everything
+  has to be in its place at once. Put it back with `settings delete global animator_duration_scale`.
 - The emulator has no graphics card and no vibrator: it shows that things move in the right order,
   not how smooth they are or how they feel. Say so when reporting.
 

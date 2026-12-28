@@ -28,7 +28,6 @@ import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
-import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SwipeAway;
 import io.github.giannoccarol.mora10.Ui;
@@ -45,8 +44,11 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
     public interface Host {
         void closeConversation();
 
-        /** How far the conversation is from covering the list: 1 away to the right, 0 over it. */
-        void onConversationMoved(float away);
+        /** The finger holds the conversation this far to the right of its place, in pixels. */
+        void dragConversation(float distance);
+
+        /** The finger let go of it: it leaves, or goes back over the list; see {@link SwipeAway}. */
+        void releaseConversation(boolean close, float speed);
 
         void openInApp(HubItem item);
 
@@ -106,8 +108,7 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
             @Override
             public void onDrag(float distance) {
-                animate().cancel();
-                setTranslationX(distance);
+                host.dragConversation(distance);
             }
 
             @Override
@@ -116,9 +117,8 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
             }
 
             @Override
-            public void onRelease(boolean dismiss) {
-                if (dismiss) host.closeConversation();
-                else animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
+            public void onRelease(boolean dismiss, float speed) {
+                host.releaseConversation(dismiss, speed);
             }
         }).feel(this);
 
@@ -295,18 +295,6 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
             if (actions.getChildCount() > 0) actions.getChildAt(0).requestFocus();
             else replyBar.focusFirstChip();
         }
-    }
-
-    @Override
-    public void setTranslationX(float x) {
-        super.setTranslationX(x);
-        host.onConversationMoved(getWidth() > 0 ? x / getWidth() : (x > 0 ? 1f : 0f));
-    }
-
-    @Override
-    public void setVisibility(int visibility) {
-        super.setVisibility(visibility);
-        if (visibility != VISIBLE) host.onConversationMoved(1f);
     }
 
     /** Re-reads the entry after the Hub changed. */

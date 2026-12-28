@@ -49,8 +49,12 @@ public final class SideMenu extends FrameLayout {
 
     private static SideMenu current;
 
+    /** How far what is behind a panel from the side steps aside for it, in parts of the width. */
+    public static final float ASIDE = 0.15f;
+
     private final LinearLayout panel;
-    private final LinearLayout rows;
+    private final ViewGroup root;
+    private final Motion.Slide slide = new Motion.Slide(this::place);
     private final View restoreFocus;
     private final SwipeAway swipe;
     private final ColorDrawable scrim;
@@ -63,16 +67,18 @@ public final class SideMenu extends FrameLayout {
 
     public static SideMenu show(ViewGroup root, CharSequence title, List<Action> actions) {
         if (current != null) current.dismiss();
-        SideMenu m = new SideMenu(root.getContext(), title, actions, root.findFocus());
+        SideMenu m = new SideMenu(root, title, actions);
         root.addView(m, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         current = m;
         m.enter();
         return m;
     }
 
-    private SideMenu(Context c, CharSequence title, List<Action> actions, View restoreFocus) {
-        super(c);
-        this.restoreFocus = restoreFocus;
+    private SideMenu(ViewGroup root, CharSequence title, List<Action> actions) {
+        super(root.getContext());
+        final Context c = getContext();
+        this.root = root;
+        restoreFocus = root.findFocus();
         final Look look = Look.get(c);
         scrim = new ColorDrawable(look.scrim);
         setBackground(scrim);
@@ -100,7 +106,7 @@ public final class SideMenu extends FrameLayout {
             Ui.pad(t, 28, 16, 24, 10);
             panel.addView(t, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
-        rows = new LinearLayout(c);
+        LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
         for (final Action a : actions) {
             Row r = new Row(c, a, look);
@@ -124,9 +130,7 @@ public final class SideMenu extends FrameLayout {
         swipe = new SwipeAway(c, SwipeAway.TO_RIGHT, new SwipeAway.Panel() {
             @Override
             public void onDrag(float distance) {
-                panel.animate().cancel();
-                panel.setTranslationX(distance);
-                scrim.setAlpha(Math.round(255 * Math.max(0f, 1f - distance / extent())));
+                slide.hold(Math.max(0f, 1f - distance / travel));
             }
 
             @Override
@@ -135,33 +139,24 @@ public final class SideMenu extends FrameLayout {
             }
 
             @Override
-            public void onRelease(boolean dismiss) {
-                if (dismiss) {
-                    dismiss();
-                } else {
-                    scrim.setAlpha(255);
-                    panel.animate().translationX(0).setDuration(Motion.SETTLE).setInterpolator(Motion.SPRING).start();
-                }
+            public void onRelease(boolean dismiss, float speed) {
+                if (dismiss) dismiss(speed);
+                else slide.letGo(true, speed, travel, null);
             }
         });
     }
 
+    /** The panel, the veil and what is behind, with the menu this far in. */
+    private void place(float in) {
+        panel.setTranslationX(travel * (1f - in));
+        scrim.setAlpha(Math.round(255 * in));
+        if (root instanceof HomeRoot && (current == this || current == null)) ((HomeRoot) root).stepAside(in);
+    }
+
     private void enter() {
         swipe.feel(this);
-        setAlpha(0f);
-        animate().alpha(1f).setDuration(Motion.QUICK).start();
-        panel.setTranslationX(travel);
-        panel.animate().translationX(0).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-        // The actions follow the panel in, one after the other.
-        if (Motion.on()) {
-            for (int i = 0; i < rows.getChildCount(); i++) {
-                View r = rows.getChildAt(i);
-                r.setAlpha(0f);
-                r.setTranslationX(Ui.uf(34));
-                r.animate().alpha(1f).translationX(0f).setStartDelay(40 + (long) Motion.STEP * Math.min(i, 8))
-                        .setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
-            }
-        }
+        slide.hold(0f);
+        slide.open();
         post(() -> {
             ArrayList<View> f = new ArrayList<>();
             panel.addFocusables(f, FOCUS_DOWN);
@@ -170,17 +165,20 @@ public final class SideMenu extends FrameLayout {
     }
 
     public void dismiss() {
+        dismiss(0f);
+    }
+
+    private void dismiss(float speed) {
         if (closing) return;
         closing = true;
         if (current == this) current = null;
-        panel.animate().translationX(travel).setDuration(Motion.EXIT).setInterpolator(Motion.IN).start();
-        animate().alpha(0f).setDuration(Motion.EXIT).withEndAction(() -> {
+        slide.letGo(false, speed, travel, () -> {
             ViewGroup p = (ViewGroup) getParent();
             if (p != null) p.removeView(this);
             if (restoreFocus != null && restoreFocus.isAttachedToWindow() && !restoreFocus.isInTouchMode()) {
                 restoreFocus.requestFocus();
             }
-        }).start();
+        });
     }
 
     @Override
@@ -241,7 +239,7 @@ public final class SideMenu extends FrameLayout {
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
-        private final Motion.Level glow = Motion.Level.glow(this);
+        private final Motion.Level glow = Motion.Level.press(this);
 
         Row(Context c, Action a, Look look) {
             super(c);

@@ -29,6 +29,7 @@ the listing; Italian is the translation.
 | [release-0.7.13.md](release-0.7.13.md) | A swipe down that always starts, swipes that are felt, the page of widgets there as soon as it is turned on |
 | [release-0.7.14.md](release-0.7.14.md) | The strip of the peek on the wallpaper, without a ground; the berry beside the Hub's title |
 | [release-0.7.15.md](release-0.7.15.md) | Eight more languages, in the interface and in the search |
+| [release-0.7.16.md](release-0.7.16.md) | Every movement as one block, three times, no springs |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

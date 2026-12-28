@@ -31,8 +31,8 @@ public final class KeyButton extends View {
     private int toneInk;
     private float glyphUnits = 30;
     private final Motion.Level press = Motion.Level.press(this);
-    private final Motion.Level glow = Motion.Level.glow(this);
-    private final Motion.Level chosen = Motion.Level.glow(this);
+    private final Motion.Level glow = Motion.Level.press(this);
+    private final Motion.Level chosen = Motion.Level.press(this);
 
     public KeyButton(Context c, Look look, String glyph) {
         super(c);

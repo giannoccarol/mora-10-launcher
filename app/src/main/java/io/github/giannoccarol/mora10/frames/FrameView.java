@@ -131,6 +131,14 @@ public final class FrameView extends View {
         out.set(slot.left + (slot.width() - s) / 2, slot.top + top, slot.left + (slot.width() + s) / 2, slot.top + top + s);
     }
 
+    /** Its icon is still on the way here from the page it was touched on: it is not drawn twice. */
+    public void setAwaiting(boolean on) {
+        awaiting = on;
+        invalidate();
+    }
+
+    private boolean awaiting;
+
     public void bind(FrameInfo f) {
         info = f;
         setContentDescription(f.label);
@@ -161,7 +169,7 @@ public final class FrameView extends View {
     }
 
     private final Motion.Level press = Motion.Level.press(this);
-    private final Motion.Level glow = Motion.Level.lift(this);
+    private final Motion.Level glow = Motion.Level.state(this);
 
     @Override
     protected void drawableStateChanged() {
@@ -238,7 +246,7 @@ public final class FrameView extends View {
             int n = roomForText(body) ? lines(snippet) : 0;
             int s = artSize(body, n > 0);
             float top = artTop(body, s, n);
-            if (info.app != null && info.app.icon != null) {
+            if (!awaiting && info.app != null && info.app.icon != null) {
                 Bitmap icon = info.app.icon;
                 src.set(0, 0, icon.getWidth(), icon.getHeight());
                 dst.set((w - s) / 2f, top, (w + s) / 2f, top + s);

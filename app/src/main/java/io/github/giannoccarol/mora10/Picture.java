@@ -12,14 +12,13 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 /**
  * One of the launcher's pictures (tools/setup_art.py). A picture is three vector layers: what is
  * behind, the subject, and the small things around it. They are drawn once into bitmaps, off the
- * main thread, and then moved against each other: the subject lands with a bounce, the small
- * things pop in and bob, and a tap makes the subject jump.
+ * main thread. The picture comes in whole, as everything else in the launcher does; then its
+ * layers drift a little against each other, and it gives under a tap.
  */
 public final class Picture extends View {
     /** The ink of every outline. */
@@ -58,13 +57,14 @@ public final class Picture extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path scratch = new Path();
     private final Bitmap[] layers = new Bitmap[3];
-    private final ValueAnimator enter = ValueAnimator.ofFloat(0f, 1f);
+    private final Motion.Slide enter = new Motion.Slide(in -> invalidate());
     private final ValueAnimator loop = ValueAnimator.ofFloat(0f, 1f);
-    private final ValueAnimator pop = ValueAnimator.ofFloat(0f, 1f);
+    /** The check of a step that is done, once the picture is there. */
+    private final Motion.Level check = Motion.Level.state(this);
+    private final Motion.Level press = Motion.Level.press(this);
     private int[] art;
     private boolean stamp;
     private int minHeight;
-    private float tap;
     private float side;
     private int generation;
     private boolean shown;
@@ -73,24 +73,18 @@ public final class Picture extends View {
     public Picture(Context c, int[] art) {
         super(c);
         this.art = art;
-        enter.setDuration(1000);
-        enter.setInterpolator(new LinearInterpolator());
-        enter.addUpdateListener(a -> invalidate());
         loop.setDuration(3600);
         loop.setRepeatCount(ValueAnimator.INFINITE);
         loop.setInterpolator(new LinearInterpolator());
         loop.addUpdateListener(a -> invalidate());
-        pop.setDuration(520);
-        pop.setStartDelay(350);
-        pop.setInterpolator(new LinearInterpolator());
-        pop.addUpdateListener(a -> invalidate());
-        setOnClickListener(v -> jump());
+        setOnClickListener(v -> give());
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     /** A check stamped on the picture: what it asks for is done. */
     public Picture stamp(boolean on) {
         stamp = on;
+        if (entered && !enter.running()) check.set(on);
         return this;
     }
 
@@ -114,7 +108,7 @@ public final class Picture extends View {
         if (next == art) return;
         art = next;
         entered = false;
-        enter.cancel();
+        enter.stop();
         loop.cancel();
         render();
     }
@@ -172,24 +166,17 @@ public final class Picture extends View {
     /** The picture is ready and on screen: let it in. */
     private void begin() {
         entered = true;
-        enter.cancel();
         loop.cancel();
-        pop.cancel();
-        enter.start();
+        check.jump(false);
+        enter.hold(0f);
+        enter.to(1f, Motion.OPEN, 0f, () -> check.set(stamp));
         loop.start();
-        if (stamp) pop.start();
     }
 
-    private void jump() {
+    private void give() {
         Haptics.tap(this);
-        ValueAnimator b = ValueAnimator.ofFloat(1f, 0f);
-        b.setDuration(700);
-        b.setInterpolator(new DecelerateInterpolator());
-        b.addUpdateListener(a -> {
-            tap = (float) a.getAnimatedValue();
-            invalidate();
-        });
-        b.start();
+        press.set(true);
+        press.set(false);
         if (!loop.isRunning()) loop.start();
     }
 
@@ -203,9 +190,8 @@ public final class Picture extends View {
         } else {
             // Out of sight: nothing left running, and it comes in again when it is back.
             entered = false;
-            enter.cancel();
+            enter.stop();
             loop.cancel();
-            pop.cancel();
         }
     }
 
@@ -213,86 +199,51 @@ public final class Picture extends View {
     protected void onDetachedFromWindow() {
         shown = false;
         entered = false;
-        enter.cancel();
+        enter.stop();
         loop.cancel();
-        pop.cancel();
         super.onDetachedFromWindow();
-    }
-
-    private static float clamp(float v) {
-        return Math.max(0f, Math.min(1f, v));
-    }
-
-    /** Goes a little past 1 and settles, for things that land. */
-    private static float spring(float t) {
-        if (t <= 0f) return 0f;
-        if (t >= 1f) return 1f;
-        return 1f - (float) (Math.exp(-6.5f * t) * Math.cos(11f * t));
     }
 
     @Override
     protected void onDraw(Canvas c) {
         if (layers[1] == null || !entered) return;
-        float e = enter.isRunning() ? (float) enter.getAnimatedValue() : 1f;
+        float in = enter.get();
         float phase = loop.isRunning() ? (float) loop.getAnimatedValue() : 0f;
         float wave = (float) Math.sin(phase * 2 * Math.PI);
         float left = (getWidth() - side) / 2f;
-        float top = (getHeight() - side) / 2f;
+        float top = (getHeight() - side) / 2f + Ui.uf(26) * (1f - in);
         float cx = left + side / 2f;
-
-        // Back: fades in and drifts a little against the rest.
-        float eb = clamp(e * 2.2f);
-        paint.setAlpha(Math.round(255 * eb));
+        float cy = top + side / 2f;
+        paint.setAlpha(Math.round(255 * in));
         c.save();
-        c.translate(0, -wave * side * 0.006f);
-        c.scale(0.9f + 0.1f * eb, 0.9f + 0.1f * eb, cx, top + side / 2f);
-        c.drawBitmap(layers[0], left, top, paint);
-        c.restore();
-
-        // The subject: grows from its foot with a bounce; a tap squashes it and lets it wobble.
-        float em = spring(clamp(e * 1.5f));
-        float squash = (float) Math.sin(tap * Math.PI) * 0.1f;
-        paint.setAlpha(Math.round(255 * clamp(e * 5f)));
+        float s = 1f - 0.05f * press.get();
+        c.scale(s, s, cx, cy);
+        // At rest the three layers drift: the back against the subject, the small things the most.
+        c.drawBitmap(layers[0], left, top - wave * side * 0.006f, paint);
+        c.drawBitmap(layers[1], left, top + wave * side * 0.008f, paint);
         c.save();
-        c.translate(0, wave * side * 0.008f);
-        c.rotate((1f - em) * -9f + (float) Math.sin(tap * Math.PI * 3) * 5f * tap, cx, top + side * 0.85f);
-        c.scale((0.55f + 0.45f * em) * (1f + squash), (0.55f + 0.45f * em) * (1f - squash), cx, top + side * 0.85f);
-        c.drawBitmap(layers[1], left, top, paint);
+        c.rotate(wave * 1.6f, cx, cy);
+        c.drawBitmap(layers[2], left, top - wave * side * 0.02f, paint);
         c.restore();
-
-        // The small things: pop in after the subject, then bob.
-        float ef = spring(clamp((e - 0.3f) * 1.9f));
-        if (ef > 0f) {
-            paint.setAlpha(Math.round(255 * clamp((e - 0.3f) * 6f)));
-            c.save();
-            c.translate(0, -wave * side * 0.02f - tap * side * 0.03f);
-            c.rotate(wave * 1.6f, cx, top + side / 2f);
-            c.scale(0.7f + 0.3f * ef, 0.7f + 0.3f * ef, cx, top + side / 2f);
-            c.drawBitmap(layers[2], left, top, paint);
-            c.restore();
-        }
         paint.setAlpha(255);
 
-        if (stamp) {
+        if (stamp && check.get() > 0f) {
             // The stamp: a check on a mint disc, with the pictures' outline and hard shadow.
-            float p = spring(clamp(pop.isStarted() ? (float) pop.getAnimatedValue() : 1f));
-            if (p > 0f) {
-                float r = side * 0.105f * p;
-                float bx = left + side * 0.83f;
-                float by = top + side * 0.8f;
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(INK);
-                c.drawCircle(bx + side * 0.012f, by + side * 0.016f, r, paint);
-                paint.setColor(0xFF4FD1A1);
-                c.drawCircle(bx, by, r, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(side * 0.0135f);
-                paint.setColor(INK);
-                c.drawCircle(bx, by, r, paint);
-                paint.setStyle(Paint.Style.FILL);
-                float g = r * 1.25f;
-                Glyph.draw(c, Glyph.CHECK, bx - g / 2f, by - g / 2f, g, paint, 3.2f, scratch);
-            }
+            float r = side * 0.105f * check.get();
+            float bx = left + side * 0.83f;
+            float by = top + side * 0.8f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(INK);
+            c.drawCircle(bx + side * 0.012f, by + side * 0.016f, r, paint);
+            paint.setColor(0xFF4FD1A1);
+            c.drawCircle(bx, by, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(side * 0.0135f);
+            paint.setColor(INK);
+            c.drawCircle(bx, by, r, paint);
+            paint.setStyle(Paint.Style.FILL);
+            float g = r * 1.25f;
+            Glyph.draw(c, Glyph.CHECK, bx - g / 2f, by - g / 2f, g, paint, 3.2f, scratch);
         }
     }
 }

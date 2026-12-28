@@ -20,9 +20,9 @@ import android.view.RemoteAnimationDefinition;
 import android.view.RemoteAnimationTarget;
 import android.view.SurfaceControl;
 import android.view.WindowManager;
-import android.view.animation.PathInterpolator;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.Motion;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -44,8 +44,6 @@ public final class RemoteAnim {
     private static final int MODE_CLOSING = 1;
     /** Layer offset that lifts the moving window above everything else in the transition. */
     private static final int Z_BOOST = 800570000;
-    private static final long HOME_MS = 420;
-    private static final long LAUNCH_MS = 380;
 
     /** The launcher side of the "go home" animation. */
     public interface HomeTarget {
@@ -112,7 +110,7 @@ public final class RemoteAnim {
             }
             RemoteAnimationDefinition def = new RemoteAnimationDefinition();
             def.addRemoteAnimation(transit, 1 /* ACTIVITY_TYPE_STANDARD */,
-                    new RemoteAnimationAdapter(new Runner(target, null), HOME_MS, 0));
+                    new RemoteAnimationAdapter(new Runner(target, null), Motion.OPEN, 0));
             Activity.class.getMethod("registerRemoteAnimations", RemoteAnimationDefinition.class)
                     .invoke(activity, def);
             return true;
@@ -127,7 +125,7 @@ public final class RemoteAnim {
         if (!reflect()) return null;
         try {
             RemoteAnimationAdapter adapter =
-                    new RemoteAnimationAdapter(new Runner(null, new Rect(from)), LAUNCH_MS, 0);
+                    new RemoteAnimationAdapter(new Runner(null, new Rect(from)), Motion.OPEN, 0);
             ActivityOptions o = (ActivityOptions) ActivityOptions.class
                     .getMethod("makeRemoteAnimation", RemoteAnimationAdapter.class).invoke(null, adapter);
             return o.toBundle();
@@ -246,8 +244,8 @@ public final class RemoteAnim {
             final float[] v = new float[9];
             final Rect crop = new Rect();
             ValueAnimator va = ValueAnimator.ofFloat(0f, 1f);
-            va.setDuration(toHome ? HOME_MS : LAUNCH_MS);
-            va.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+            va.setDuration(Motion.OPEN);
+            va.setInterpolator(Motion.CURVE);
             va.addUpdateListener(a -> {
                 float f = (float) a.getAnimatedValue();
                 float p = toHome ? 1f - f : f;

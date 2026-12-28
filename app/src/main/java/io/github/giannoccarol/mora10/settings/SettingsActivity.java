@@ -94,7 +94,6 @@ public final class SettingsActivity extends Activity {
     private final ArrayList<View> rows = new ArrayList<>();
     /** The value each row showed when the page was last built, by the row's name. */
     private final java.util.HashMap<String, String> shown = new java.util.HashMap<>();
-    private boolean arrived;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -206,11 +205,6 @@ public final class SettingsActivity extends Activity {
             }
         }
         if (focused >= 0 && focused < rows.size()) rows.get(focused).requestFocus();
-        if (!arrived) {
-            arrived = true;
-            // The index comes in piece by piece; a page of it slides in whole (see openSection).
-            if (section == null) Motion.riseAll(list);
-        }
     }
 
     // A keyboard that feels the finger moves the focus here too (see Touchpad).
@@ -356,7 +350,7 @@ public final class SettingsActivity extends Activity {
         made[0].addView(sw, lp);
     }
 
-    /** A switch: the knob crosses with a small spring and the track takes the accent as it goes. */
+    /** A switch: the knob crosses and the track takes the accent as it goes. */
     private static final class Switch extends View {
         private final Look look;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

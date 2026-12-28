@@ -82,8 +82,8 @@ public final class GridPage extends ViewGroup {
                 if (from != null && (from[0] != v.getLeft() || from[1] != v.getTop())) {
                     v.setTranslationX(from[0] - v.getLeft());
                     v.setTranslationY(from[1] - v.getTop());
-                    v.animate().translationX(0).translationY(0).setDuration(Motion.MOVE)
-                            .setInterpolator(Motion.OUT).start();
+                    v.animate().translationX(0).translationY(0).setDuration(Motion.OPEN)
+                            .setInterpolator(Motion.CURVE).start();
                 }
             }
             if (it == focused) v.requestFocus();

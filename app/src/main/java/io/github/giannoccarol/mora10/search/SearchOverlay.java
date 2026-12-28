@@ -5,12 +5,10 @@
 package io.github.giannoccarol.mora10.search;
 
 import android.Manifest;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.Editable;
@@ -22,7 +20,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -101,7 +98,13 @@ public final class SearchOverlay extends FrameLayout {
     private boolean cardsShown;
     private boolean enterDown;
     private int lastHeight;
+    /** How long after its last step the keyboard is taken to be at rest. */
+    private static final int REFIT_MS = 60;
+    private final Runnable refit = this::refit;
     private boolean leaving;
+    /** What it left from: how clear the cards were, and how far down all of it stood. */
+    private float clearFrom;
+    private float downFrom;
 
     public SearchOverlay(Context c) {
         super(c);
@@ -303,114 +306,44 @@ public final class SearchOverlay extends FrameLayout {
         if (show && Motion.on()) Motion.pop(scopeKey);
     }
 
-    /**
-     * Opens out of the search field that the page indicator has turned into: the bar starts over
-     * it, as wide as it is, and widens to its own size where it stands.
-     *
-     * @param wait milliseconds before it sets off, while that field is still growing
-     */
-    public void flyFrom(final Rect from, final long wait, final int millis) {
-        final LayoutParams lp = (LayoutParams) bar.getLayoutParams();
-        final int restLeft = lp.leftMargin;
-        final int restRight = lp.rightMargin;
-        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                getViewTreeObserver().removeOnPreDrawListener(this);
-                if (getWidth() == 0) return true;
-                int[] at = new int[2];
-                getLocationOnScreen(at);
-                final int startLeft = Math.max(0, from.left - at[0]);
-                final int startRight = Math.max(0, at[0] + getWidth() - from.right);
-                ValueAnimator widen = ValueAnimator.ofFloat(0f, 1f);
-                widen.setStartDelay(wait);
-                widen.setDuration(millis);
-                widen.setInterpolator(Motion.OUT);
-                widen.addUpdateListener(a -> {
-                    float t = (float) a.getAnimatedValue();
-                    lp.leftMargin = Math.round(startLeft + (restLeft - startLeft) * t);
-                    lp.rightMargin = Math.round(startRight + (restRight - startRight) * t);
-                    bar.setLayoutParams(lp);
-                });
-                lp.leftMargin = startLeft;
-                lp.rightMargin = startRight;
-                bar.setLayoutParams(lp);
-                widen.start();
-                // Not this frame: the bar is drawn once it has been laid out where it starts.
-                return false;
-            }
-        });
+    /** How far down the bar is when it is just under the edge, in pixels. */
+    private static float below() {
+        return Ui.u(BAR_H + MARGIN * 2);
     }
 
     /**
-     * Leaves the way it came. What it found clears away; the bar closes into a ball where it
-     * stands, and the ball drops onto the page marks it once grew out of, taking their size and
-     * their white as it lands.
+     * The bar and what is found stand this many pixels under their place: they move as one, up
+     * from under the edge as the search comes in, down again as it leaves.
+     */
+    private final Motion.Slide ride = new Motion.Slide(this::place);
+
+    private void place(float down) {
+        bar.setTranslationY(down);
+        scroll.setTranslationY(down);
+        // What was found is taller than the way down: it clears on it.
+        if (leaving) scroll.setAlpha(clearFrom * Math.max(0f, Math.min(1f, 1f - (down - downFrom) / Math.max(1f, below() - downFrom))));
+    }
+
+    /** The bar rises from under the edge, with the keyboard if one comes. */
+    public void enter() {
+        ride.hold(below());
+        ride.to(0f, Motion.OPEN, 0f, null);
+    }
+
+    /**
+     * Goes back under the edge, bar and cards together.
      *
-     * @param mark where the marks are gathered, on the screen
-     * @param arrived run as the ball comes down on the marks: they spread out again from there
      * @param gone run when there is nothing left to show
      */
-    public void leave(final Rect mark, final Runnable arrived, final Runnable gone) {
+    public void leave(final Runnable gone) {
         leaving = true;
+        clearFrom = scroll.getAlpha();
+        downFrom = ride.get();
         setOnClickListener(null);
         setClickable(false);
         field.clearFocus();
         field.setCursorVisible(false);
-        scroll.animate().cancel();
-        scroll.animate().alpha(0f).translationYBy(Ui.uf(26)).setDuration(Motion.QUICK).setInterpolator(Motion.IN).start();
-        for (int i = 0; i < bar.getChildCount(); i++) {
-            bar.getChildAt(i).animate().alpha(0f).setDuration(Motion.TAP).start();
-        }
-        bar.animate().cancel();
-        final LayoutParams lp = (LayoutParams) bar.getLayoutParams();
-        final int fromLeft = lp.leftMargin;
-        final int fromRight = lp.rightMargin;
-        final int[] at = new int[2];
-        getLocationOnScreen(at);
-        final float h = Math.max(1, bar.getHeight());
-        final float tx = mark.exactCenterX() - at[0];
-        final int toLeft = Math.round(tx - h / 2f);
-        final int toRight = Math.round(getWidth() - (tx + h / 2f));
-        final float startY = at[1] + bar.getTop() + bar.getTranslationY() + h / 2f;
-        final float endY = mark.exactCenterY();
-        final float endScale = mark.width() / h;
-        final android.graphics.drawable.GradientDrawable cap = look.keycap(look.key, BAR_H / 2f);
-        bar.setBackground(cap);
-        final boolean[] told = {false};
-        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(Motion.SETTLE + 40);
-        a.setInterpolator(new android.view.animation.LinearInterpolator());
-        a.addUpdateListener(v -> {
-            float t = (float) v.getAnimatedValue();
-            // First it closes into a ball, then (a little before it has) the ball drops.
-            float close = Motion.MOVE_CURVE.getInterpolation(Math.min(1f, t / 0.58f));
-            float drop = Motion.MOVE_CURVE.getInterpolation(Math.max(0f, (t - 0.32f) / 0.68f));
-            lp.leftMargin = Math.round(fromLeft + (toLeft - fromLeft) * close);
-            lp.rightMargin = Math.round(fromRight + (toRight - fromRight) * close);
-            bar.setLayoutParams(lp);
-            // The window grows back as the keyboard goes: the ball keeps to its own way down.
-            int[] now = new int[2];
-            getLocationOnScreen(now);
-            float want = startY + (endY - startY) * drop;
-            bar.setTranslationY(want - (now[1] + bar.getTop() + h / 2f));
-            float size = 1f + (endScale - 1f) * drop;
-            bar.setScaleX(size);
-            bar.setScaleY(size);
-            cap.setColor(Ui.blend(look.key, 0xFFFFFFFF, drop));
-            if (!told[0] && drop > 0.8f) {
-                told[0] = true;
-                arrived.run();
-            }
-        });
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (!told[0]) arrived.run();
-                gone.run();
-            }
-        });
-        a.start();
+        ride.to(below(), Motion.CLOSE, 0f, gone);
     }
 
     /**
@@ -429,20 +362,15 @@ public final class SearchOverlay extends FrameLayout {
         return !leaving && super.dispatchTouchEvent(e);
     }
 
-    // The on-screen keyboard resizes the window in one step while it slides in over a few frames:
-    // the bar and the cards ride up with it instead of jumping.
+    // The overlay's lower edge stands on the on-screen keyboard: see Keyboard. With more or less
+    // room above the bar other results fit, once the keyboard has come to rest.
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         int height = bottom - top;
         if (lastHeight != 0 && height != lastHeight && !leaving) {
-            float shift = lastHeight - height;
-            for (View v : new View[] {bar, scroll}) {
-                v.setTranslationY(v.getTranslationY() + shift);
-                v.animate().translationY(0f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
-            }
-            // More or less room above the bar: other results fit now.
-            if (!found.isEmpty()) post(this::fit);
+            removeCallbacks(refit);
+            postDelayed(refit, REFIT_MS);
         }
         lastHeight = height;
     }
@@ -457,6 +385,10 @@ public final class SearchOverlay extends FrameLayout {
         return field;
     }
 
+    private void refit() {
+        if (!leaving && !found.isEmpty()) fit();
+    }
+
     /**
      * Chooses what is shown of the results: a few of each kind, kinds in the order they were
      * found, and no more than stands above the bar without scrolling. More typing narrows it.
@@ -467,6 +399,8 @@ public final class SearchOverlay extends FrameLayout {
         int whole = getHeight() > 0 ? getHeight() : home.root().getHeight();
         int room = whole - Ui.u(BAR_H + MARGIN + CARD_PAD);
         room -= cards.getPaddingTop() + cards.getPaddingBottom();
+        // A square screen with the on-screen keyboard up has hardly any: the best answer is still shown.
+        room = Math.max(room, Ui.u(ROW_H));
         rows.clear();
         headers.clear();
         if (picking) {
@@ -520,7 +454,7 @@ public final class SearchOverlay extends FrameLayout {
             if (inSection >= most || (!everything && room < Ui.u(ROW_H) + keep)) continue;
             // The last place of a kind that cannot be shown whole says how many more there are.
             boolean last = inSection == most - 1 || (!everything && room < Ui.u(ROW_H * 2));
-            if (!everything && last && left - inSection > 1 && kind != SearchEngine.ACTION && kind != SearchEngine.WEB
+            if (!everything && last && !rows.isEmpty() && left - inSection > 1 && kind != SearchEngine.ACTION && kind != SearchEngine.WEB
                     && kind != SearchEngine.REACH) {
                 SearchEngine.Result more = new SearchEngine.Result();
                 more.type = r.type;
@@ -603,10 +537,9 @@ public final class SearchOverlay extends FrameLayout {
             if (!cardsShown) {
                 card.setAlpha(0f);
                 card.setTranslationY(Ui.uf(36));
-                card.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+                card.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
             }
         }
-        if (cardsShown != (card != null)) home.onSearchCards(card != null);
         cardsShown = card != null;
         // Keep the foot of the card, the best match, in view.
         scroll.post(() -> scroll.scrollTo(0, cards.getHeight()));
@@ -881,7 +814,7 @@ public final class SearchOverlay extends FrameLayout {
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
         private final Motion.Level press = Motion.Level.press(this);
-        private final Motion.Level glow = Motion.Level.glow(this);
+        private final Motion.Level glow = Motion.Level.press(this);
         private String label = "";
         private boolean narrowed;
 

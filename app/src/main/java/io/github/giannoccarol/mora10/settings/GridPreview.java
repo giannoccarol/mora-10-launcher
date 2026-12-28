@@ -36,8 +36,8 @@ final class GridPreview extends View {
 
     GridPreview(Context c) {
         super(c);
-        pulse.setDuration(Motion.SETTLE);
-        pulse.setInterpolator(Motion.SPRING);
+        pulse.setDuration(Motion.TOUCH);
+        pulse.setInterpolator(Motion.CURVE);
         pulse.addUpdateListener(a -> invalidate());
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }

@@ -4,7 +4,6 @@
  */
 package io.github.giannoccarol.mora10.hub;
 
-import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -14,6 +13,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
 import android.service.notification.StatusBarNotification;
@@ -23,6 +23,7 @@ import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -233,6 +234,8 @@ final class HubList extends ListView {
     @Override
     protected void onDetachedFromWindow() {
         store.faces().removeListener(facesChanged);
+        if (velocity != null) velocity.recycle();
+        velocity = null;
         super.onDetachedFromWindow();
     }
 
@@ -443,16 +446,32 @@ final class HubList extends ListView {
         if (open == null) return;
         ItemRow r = open;
         open = null;
-        if (animate) r.settleTo(0f, null);
+        if (animate) r.settleTo(0f, 0f, null);
         else r.setPull(0f);
+    }
+
+    private VelocityTracker velocity;
+
+    private void track(MotionEvent e) {
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) velocity.clear();
+        velocity.addMovement(e);
+    }
+
+    /** How fast the finger goes to the left, in pixels a second. */
+    private float fingerSpeed() {
+        if (velocity == null) return 0f;
+        velocity.computeCurrentVelocity(1000);
+        return -velocity.getXVelocity();
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         lastTouchX = e.getX();
+        track(e);
         pinch.onTouchEvent(e);
         if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && dragged != null) {
-            dragged.settleTo(0f, null);
+            dragged.settleTo(0f, 0f, null);
             dragged = null;
         }
         if (pinching) {
@@ -578,11 +597,11 @@ final class HubList extends ListView {
                     return true;
                 case MotionEvent.ACTION_UP:
                     dragged = null;
-                    r.release();
+                    r.release(fingerSpeed());
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     dragged = null;
-                    r.settleTo(0f, null);
+                    r.settleTo(0f, 0f, null);
                     return true;
                 default:
                     return true;
@@ -595,26 +614,40 @@ final class HubList extends ListView {
 
     /**
      * Called before the list is told its content changed: once it is laid out again, every row
-     * that stays slides from where it was to where it is, and a row that is new comes in from
-     * above. A removed row leaves the others to close over it. Another list altogether (an
-     * account, a search) simply clears in.
+     * that stays slides from where it was to where it is, and a new row clears in the place that
+     * opens for it. A removed row clears while the others close over it. Another list altogether
+     * (an account, a search) simply clears in.
      */
     private void settleRows(boolean otherList) {
+        leaving.clear();
+        fade.stop();
         if (!Motion.on() || !isShown() || getWidth() == 0) return;
         if (otherList) {
             setAlpha(0f);
-            animate().alpha(1f).setDuration(Motion.MOVE).setInterpolator(Motion.OUT).start();
+            animate().alpha(1f).setDuration(Motion.TOUCH).setInterpolator(Motion.CURVE).start();
             return;
         }
+        final HashSet<String> stay = new HashSet<>();
+        for (Entry e : entries) stay.add(same(e.item));
         final HashMap<String, Integer> before = new HashMap<>();
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            if (v instanceof ItemRow && ((ItemRow) v).item != null) {
-                before.put(same(((ItemRow) v).item), ((ItemRow) v).entryTop() + Math.round(v.getTranslationY()));
-            }
+            if (!(v instanceof ItemRow) || ((ItemRow) v).item == null) continue;
+            ItemRow row = (ItemRow) v;
+            int top = row.entryTop() + Math.round(v.getTranslationY());
+            String key = same(row.item);
+            before.put(key, top);
+            if (!stay.contains(key)) leaving.add(new Leaving(row, top));
         }
         if (before.isEmpty()) return;
+        final boolean removed = !leaving.isEmpty();
+        if (removed) {
+            fade.hold(1f);
+            fade.to(0f, Motion.CLOSE, 0f, leaving::clear);
+        }
         Motion.beforeDraw(this, () -> {
+            // Rows that only close over one that is gone take the time it takes to go.
+            int millis = removed ? Motion.CLOSE : Motion.OPEN;
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 if (!(v instanceof ItemRow) || ((ItemRow) v).item == null) continue;
@@ -628,17 +661,57 @@ final class HubList extends ListView {
                     if (dy != 0) {
                         // A conversation that comes back to the top passes over the rows it overtakes.
                         final View row = v;
-                        if (dy > v.getHeight() / 2) v.setTranslationZ(Ui.uf(6));
-                        v.animate().translationY(0f).setDuration(dy > v.getHeight() / 2 ? Motion.ENTER : Motion.MOVE)
-                                .setInterpolator(Motion.OUT).withEndAction(() -> row.setTranslationZ(0f)).start();
+                        if (dy > v.getHeight() / 2 && !removed) v.setTranslationZ(Ui.uf(6));
+                        v.animate().translationY(0f).setDuration(millis).setInterpolator(Motion.CURVE)
+                                .withEndAction(() -> row.setTranslationZ(0f)).start();
                     }
+                } else if (removed) {
+                    // Come up from under the edge as the others closed: it moves with them.
+                    v.setTranslationY(leaving.isEmpty() ? 0f : leaving.get(0).height);
+                    v.animate().translationY(0f).setDuration(millis).setInterpolator(Motion.CURVE).start();
                 } else {
                     v.setAlpha(0f);
-                    v.setTranslationY(-v.getHeight() * 0.4f);
-                    v.animate().alpha(1f).translationY(0f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT).start();
+                    v.setTranslationY(0f);
+                    v.animate().alpha(1f).setDuration(millis).setInterpolator(Motion.CURVE).start();
                 }
             }
         });
+    }
+
+    /** Rows that are gone, as they were, clearing in the place they had while the others close over them. */
+    private final ArrayList<Leaving> leaving = new ArrayList<>();
+    private final Motion.Slide fade = new Motion.Slide(a -> invalidate());
+
+    private static final class Leaving {
+        final RenderNode picture = new RenderNode("row");
+        final int top;
+        final int height;
+
+        Leaving(ItemRow row, int top) {
+            this.top = top;
+            int head = row.entryTop() - row.getTop();
+            height = Math.max(0, row.getHeight() - head);
+            picture.setPosition(0, 0, row.getWidth(), height);
+            Canvas c = picture.beginRecording();
+            // Without the name of the day over it, which goes to the next row.
+            c.translate(0f, -head);
+            row.draw(c);
+            picture.endRecording();
+        }
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (canvas.isHardwareAccelerated()) {
+            for (Leaving l : leaving) {
+                l.picture.setAlpha(fade.get());
+                int saved = canvas.save();
+                canvas.translate(0f, l.top);
+                canvas.drawRenderNode(l.picture);
+                canvas.restoreToCount(saved);
+            }
+        }
+        super.dispatchDraw(canvas);
     }
 
     /** What makes two entries the same row across a change: the conversation, or else the entry. */
@@ -729,7 +802,10 @@ final class HubList extends ListView {
         /** How far the row is dragged aside, and whether letting go now does the full action. */
         private float pull;
         private boolean armed;
-        private ValueAnimator settle;
+        private final Motion.Slide settle = new Motion.Slide(x -> {
+            pull = x;
+            invalidate();
+        });
 
         ItemRow(Context c) {
             super(c);
@@ -811,16 +887,14 @@ final class HubList extends ListView {
         // ---- dragged aside ---------------------------------------------------------------
 
         void setPull(float p) {
-            if (settle != null) settle.cancel();
-            settle = null;
+            settle.stop();
             pull = p;
             armed = false;
             invalidate();
         }
 
         void beginDrag() {
-            if (settle != null) settle.cancel();
-            settle = null;
+            settle.stop();
             if (open != null && open != this) closeOpen(true);
             open = null;
             setPressed(false);
@@ -845,31 +919,33 @@ final class HubList extends ListView {
             invalidate();
         }
 
-        void release() {
+        /** @param speed of the finger to the left, in pixels a second */
+        void release(float speed) {
             if (armed) {
                 final int action = fullAction();
                 final List<HubItem> items = entry.all();
                 Haptics.done(this);
                 if (action == ACT_FLAG) {
-                    settleTo(0f, null);
+                    settleTo(0f, speed, null);
                     host.act(action, items);
                 } else {
                     // It leaves by the side it was pushed to; then the list closes over it.
-                    settleTo(getWidth(), () -> host.act(action, items));
+                    settleTo(getWidth(), speed, () -> host.act(action, items));
                 }
                 return;
             }
             // One key's worth of drag is enough to mean it, however many keys there are.
             if (pull > Ui.uf(KEY_W) * 0.8f) {
                 open = this;
-                settleTo(keysWidth(), null);
+                settleTo(keysWidth(), speed, null);
             } else {
-                settleTo(0f, null);
+                settleTo(0f, speed, null);
             }
         }
 
-        void settleTo(final float to, final Runnable then) {
-            if (settle != null) settle.cancel();
+        /** Moves the row this far aside, on from the speed the finger left it with. */
+        void settleTo(float to, float speed, Runnable then) {
+            settle.stop();
             armed = armed && to > keysWidth();
             if (!Motion.on() || !isAttachedToWindow()) {
                 pull = to;
@@ -877,29 +953,8 @@ final class HubList extends ListView {
                 if (then != null) then.run();
                 return;
             }
-            final ValueAnimator a = ValueAnimator.ofFloat(pull, to);
-            boolean leaving = to > keysWidth() + 1;
-            a.setDuration(leaving ? Motion.EXIT : Motion.SETTLE);
-            a.setInterpolator(leaving ? Motion.IN : Motion.SPRING);
-            a.addUpdateListener(x -> {
-                pull = Math.max(0f, (float) x.getAnimatedValue());
-                invalidate();
-            });
-            a.addListener(new android.animation.AnimatorListenerAdapter() {
-                private boolean cancelled;
-
-                @Override
-                public void onAnimationCancel(android.animation.Animator animation) {
-                    cancelled = true;
-                }
-
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    if (!cancelled && then != null) then.run();
-                }
-            });
-            settle = a;
-            a.start();
+            settle.hold(pull);
+            settle.to(to, to > keysWidth() + 1 ? Motion.CLOSE : Motion.OPEN, speed, then);
         }
 
         /** The action of the key under x while the row is open, or -1. */
@@ -1001,6 +1056,10 @@ final class HubList extends ListView {
             boolean last = entry.last;
             int band = header != null ? Ui.u(DAY_H) : 0;
             if (header != null) {
+                // On the ground of the page: while the rows move it passes over one that clears.
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(look.base);
+                c.drawRect(0, 0, w, band, paint);
                 tp.setTypeface(Ui.regular);
                 tp.setTextSize(Ui.uf(23));
                 tp.setColor(look.textDim);

@@ -25,13 +25,18 @@ import java.util.List;
  * kept is never dropped because the launcher was updated.
  */
 final class HubDb extends SQLiteOpenHelper {
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     private static final String[] ITEM_COLS = {"id", "nkey", "pkg", "kind", "conv", "title", "body", "time", "unread",
-            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout", "seen"};
+            "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout", "seen",
+            "held"};
     private static final String[] MSG_COLS = {"sender", "body", "time", "outgoing", "face", "pic", "state"};
 
-    /** What the user decided for one app ("p:" and its package) or one conversation ("c:" and its id). */
+    /**
+     * What the user decided for one app ("p:" and its package, with "|" and the address for one of
+     * its mailboxes), one of the fixed accounts ("a:" and its type), one conversation ("c:" and its
+     * id) or one sender ("s:").
+     */
     static final class Rule {
         boolean hidden;
         boolean muted;
@@ -40,9 +45,26 @@ final class HubDb extends SQLiteOpenHelper {
         int kind = -1;
         /** Place among the accounts, -1 for the usual order. */
         int pos = -1;
+        /** An account's colour, 1 and up in Look.MARKS; 0 for none. */
+        int colour;
+        /** Where an account is seen: one of Accounts.BOTH, IN_HUB, ALONE. */
+        int place;
 
         boolean plain() {
-            return !hidden && !muted && !priority && kind == -1 && pos == -1;
+            return !hidden && !muted && !priority && kind == -1 && pos == -1 && colour == 0 && place == 0;
+        }
+
+        /** As it is now, to be written while this one goes on changing. */
+        Rule copy() {
+            Rule r = new Rule();
+            r.hidden = hidden;
+            r.muted = muted;
+            r.priority = priority;
+            r.kind = kind;
+            r.pos = pos;
+            r.colour = colour;
+            r.place = place;
+            return r;
         }
     }
 
@@ -60,17 +82,19 @@ final class HubDb extends SQLiteOpenHelper {
                 + " body TEXT, time INTEGER NOT NULL, outgoing INTEGER NOT NULL)");
         d.execSQL("CREATE INDEX messages_conv ON messages(conv, time)");
         toVersion2(d);
+        toVersion3(d);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase d, int oldVersion, int newVersion) {
         if (oldVersion < 2) toVersion2(d);
+        if (oldVersion < 3) toVersion3(d);
     }
 
     /** An older launcher installed over a newer one cannot read its database: it starts afresh. */
     @Override
     public void onDowngrade(SQLiteDatabase d, int oldVersion, int newVersion) {
-        for (String table : new String[] {"items", "messages", "rules", "drafts"}) {
+        for (String table : new String[] {"items", "messages", "rules", "drafts", "words"}) {
             d.execSQL("DROP TABLE IF EXISTS " + table);
         }
         onCreate(d);
@@ -106,6 +130,13 @@ final class HubDb extends SQLiteOpenHelper {
                 d.update("messages", v, "id=?", new String[] {c.getString(0)});
             }
         }
+    }
+
+    private static void toVersion3(SQLiteDatabase d) {
+        d.execSQL("ALTER TABLE rules ADD COLUMN colour INTEGER NOT NULL DEFAULT 0");
+        d.execSQL("ALTER TABLE rules ADD COLUMN place INTEGER NOT NULL DEFAULT 0");
+        d.execSQL("ALTER TABLE items ADD COLUMN held INTEGER NOT NULL DEFAULT 0");
+        d.execSQL("CREATE TABLE words (id INTEGER PRIMARY KEY, words TEXT, sender TEXT, pkg TEXT)");
     }
 
     /** Text as the search compares it: lower case, without accents. */
@@ -146,6 +177,7 @@ final class HubDb extends SQLiteOpenHelper {
                 it.pic = c.getString(18);
                 it.lastOut = c.getInt(19) != 0;
                 it.seen = c.getLong(20);
+                it.held = c.getInt(21) != 0;
                 out.add(it);
             }
         }
@@ -175,6 +207,7 @@ final class HubDb extends SQLiteOpenHelper {
         v.put("pic", it.pic);
         v.put("lastout", it.lastOut ? 1 : 0);
         v.put("seen", it.seen);
+        v.put("held", it.held ? 1 : 0);
         v.put("fold", fold(it.title, it.text));
         return v;
     }
@@ -287,28 +320,31 @@ final class HubDb extends SQLiteOpenHelper {
         long item;
         /** The conversation, for a message found in it. */
         String conv;
+        /** Who wrote the message, or the row's title. */
         String sender;
         String line;
         long time;
     }
 
-    /** Rows and messages that hold the folded words, the newest first. */
-    List<Hit> search(String folded, int max) {
+    /** Rows and messages of that time or later that hold the folded words, the newest first. */
+    List<Hit> search(String folded, int max, long since) {
         ArrayList<Hit> out = new ArrayList<>();
         String like = "%" + folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         SQLiteDatabase r = getReadableDatabase();
-        try (Cursor c = r.rawQuery("SELECT id, body, time FROM items WHERE fold LIKE ? ESCAPE '\\' ORDER BY time DESC"
-                + " LIMIT " + max, new String[] {like})) {
+        String[] asked = {like, String.valueOf(since)};
+        try (Cursor c = r.rawQuery("SELECT id, body, time, title FROM items WHERE fold LIKE ? ESCAPE '\\' AND time>=?"
+                + " ORDER BY time DESC LIMIT " + max, asked)) {
             while (c.moveToNext()) {
                 Hit h = new Hit();
                 h.item = c.getLong(0);
                 h.line = c.getString(1);
                 h.time = c.getLong(2);
+                h.sender = c.getString(3);
                 out.add(h);
             }
         }
         try (Cursor c = r.rawQuery("SELECT conv, sender, body, time FROM messages WHERE fold LIKE ? ESCAPE '\\'"
-                + " ORDER BY time DESC LIMIT " + max, new String[] {like})) {
+                + " AND time>=? ORDER BY time DESC LIMIT " + max, asked)) {
             while (c.moveToNext()) {
                 Hit h = new Hit();
                 h.conv = c.getString(0);
@@ -317,6 +353,16 @@ final class HubDb extends SQLiteOpenHelper {
                 h.time = c.getLong(3);
                 out.add(h);
             }
+        }
+        return out;
+    }
+
+    /** The conversations in which a picture was sent since that time. */
+    java.util.HashSet<String> withPictures(long since) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT DISTINCT conv FROM messages WHERE pic IS NOT NULL"
+                + " AND time>=?", new String[] {String.valueOf(since)})) {
+            while (c.moveToNext()) out.add(c.getString(0));
         }
         return out;
     }
@@ -364,7 +410,7 @@ final class HubDb extends SQLiteOpenHelper {
     HashMap<String, Rule> rules() {
         HashMap<String, Rule> out = new HashMap<>();
         try (Cursor c = getReadableDatabase().query("rules",
-                new String[] {"rkey", "hidden", "muted", "priority", "kind", "pos"}, null, null, null, null, null)) {
+                new String[] {"rkey", "hidden", "muted", "priority", "kind", "pos", "colour", "place"}, null, null, null, null, null)) {
             while (c.moveToNext()) {
                 Rule r = new Rule();
                 r.hidden = c.getInt(1) != 0;
@@ -372,26 +418,60 @@ final class HubDb extends SQLiteOpenHelper {
                 r.priority = c.getInt(3) != 0;
                 r.kind = c.getInt(4);
                 r.pos = c.getInt(5);
+                r.colour = c.getInt(6);
+                r.place = c.getInt(7);
                 out.put(c.getString(0), r);
             }
         }
         return out;
     }
 
-    /** Writes a rule; one that says nothing any more is removed. Values are copied by the caller. */
-    void saveRule(String key, boolean hidden, boolean muted, boolean priority, int kind, int pos) {
+    /** Writes a rule; one that says nothing any more is removed. */
+    void saveRule(String key, Rule r) {
         SQLiteDatabase w = getWritableDatabase();
-        if (!hidden && !muted && !priority && kind == -1 && pos == -1) {
+        if (r.plain()) {
             w.delete("rules", "rkey=?", new String[] {key});
             return;
         }
         ContentValues v = new ContentValues();
         v.put("rkey", key);
-        v.put("hidden", hidden ? 1 : 0);
-        v.put("muted", muted ? 1 : 0);
-        v.put("priority", priority ? 1 : 0);
-        v.put("kind", kind);
-        v.put("pos", pos);
+        v.put("hidden", r.hidden ? 1 : 0);
+        v.put("muted", r.muted ? 1 : 0);
+        v.put("priority", r.priority ? 1 : 0);
+        v.put("kind", r.kind);
+        v.put("pos", r.pos);
+        v.put("colour", r.colour);
+        v.put("place", r.place);
         w.insertWithOnConflict("rules", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    // ---- what makes a message a priority by its words ---------------------------------------
+
+    ArrayList<WordRule> wordRules() {
+        ArrayList<WordRule> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().query("words", new String[] {"words", "sender", "pkg"}, null, null, null,
+                null, "id")) {
+            while (c.moveToNext()) out.add(new WordRule(c.getString(0), c.getString(1), c.getString(2)));
+        }
+        return out;
+    }
+
+    /** Writes them all, in the place of those that were there. */
+    void saveWordRules(List<WordRule> rules) {
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            w.delete("words", null, null);
+            for (WordRule r : rules) {
+                ContentValues v = new ContentValues();
+                v.put("words", r.words);
+                v.put("sender", r.sender);
+                v.put("pkg", r.pkg);
+                w.insert("words", null, v);
+            }
+            w.setTransactionSuccessful();
+        } finally {
+            w.endTransaction();
+        }
     }
 }

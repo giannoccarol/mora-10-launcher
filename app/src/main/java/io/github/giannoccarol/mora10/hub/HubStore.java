@@ -77,6 +77,9 @@ public final class HubStore {
     private android.database.ContentObserver phoneObserver;
     private HashMap<String, HubDb.Rule> rules = new HashMap<>();
     private Set<String> hidden = new HashSet<>();
+    /** What makes a message a priority by its words; the number goes up when they change. */
+    private List<WordRule> wordRules = new ArrayList<>();
+    private int wordsVersion = 1;
     private String smsPackage;
     private String dialerPackage;
 
@@ -247,20 +250,71 @@ public final class HubStore {
         void onFound(List<Found> found);
     }
 
-    /** Looks through rows and through every message kept; answers on the main thread. */
-    public void search(final String folded, final FoundCallback cb) {
+    /** What narrows a search of the Hub beside its words. */
+    public static final class Filter {
+        public static final int ANYWHERE = 0;
+        /** Only the name of who wrote. */
+        public static final int SENDER = 1;
+        /** Only what was written. */
+        public static final int WORDS = 2;
+
+        public int where = ANYWHERE;
+        /** Only entries in which a picture was sent. */
+        public boolean pictures;
+        /** Nothing older than this; 0 for any time. */
+        public long since;
+
+        /** As it is now, for a search that goes on while the user changes it. */
+        Filter copy() {
+            Filter f = new Filter();
+            f.where = where;
+            f.pictures = pictures;
+            f.since = since;
+            return f;
+        }
+
+        /** The words of an entry, or of a message, that are looked through, folded. */
+        String of(String sender, String text) {
+            return HubDb.fold(where == WORDS ? null : sender, where == SENDER ? null : text);
+        }
+    }
+
+    public interface PicturesCallback {
+        void onPictures(Set<String> conversations);
+    }
+
+    /** The conversations in which a picture was sent since a time; answers on the main thread. */
+    public void withPictures(final long since, final PicturesCallback cb) {
         App.IO.execute(() -> {
-            final List<Found> found = searchNow(folded, new ArrayList<>(items));
+            Set<String> found;
+            try {
+                found = db.withPictures(since);
+            } catch (RuntimeException e) {
+                found = new HashSet<>();
+            }
+            final Set<String> all = found;
+            App.MAIN.post(() -> cb.onPictures(all));
+        });
+    }
+
+    /** Looks through rows and through every message kept; answers on the main thread. */
+    public void search(final String folded, final Filter filter, final FoundCallback cb) {
+        App.IO.execute(() -> {
+            final List<Found> found = searchNow(folded, filter, new ArrayList<>(items));
             App.MAIN.post(() -> cb.onFound(found));
         });
     }
 
     /** The same, at once: for the home's search, which runs on the worker thread already. */
     public List<Found> searchNow(String folded, List<HubItem> among) {
+        return searchNow(folded, new Filter(), among);
+    }
+
+    private List<Found> searchNow(String folded, Filter filter, List<HubItem> among) {
         ArrayList<Found> out = new ArrayList<>();
         List<HubDb.Hit> hits;
         try {
-            hits = db.search(folded, 200);
+            hits = db.search(folded, filter.where == Filter.ANYWHERE ? 200 : 600, filter.since);
         } catch (RuntimeException e) {
             return out;
         }
@@ -268,14 +322,19 @@ public final class HubStore {
         // Rows that come from the phone's records are not in the database: their own words here,
         // and the text messages asked of the phone.
         for (HubItem it : among) {
-            if (it.source == HubItem.SRC_NOTIFICATION || !HubDb.fold(it.title, it.text).contains(folded)) continue;
+            if (it.source == HubItem.SRC_NOTIFICATION || it.time < filter.since
+                    || !filter.of(it.title, it.text).contains(folded)) {
+                continue;
+            }
             Found f = new Found();
             f.item = it;
             f.line = it.text;
             if (seen.add(it)) out.add(f);
         }
-        if (Sources.smsOn(context)) {
-            for (SmsSource.Hit h : SmsSource.search(context, folded, System.currentTimeMillis() - keepMillis())) {
+        // A text message has no name of its own to look in: who wrote it is the row's title.
+        if (Sources.smsOn(context) && filter.where != Filter.SENDER) {
+            for (SmsSource.Hit h : SmsSource.search(context, folded,
+                    Math.max(filter.since, System.currentTimeMillis() - keepMillis()))) {
                 for (HubItem it : among) {
                     if (!h.conv.equals(it.conv) || !seen.add(it)) continue;
                     Found f = new Found();
@@ -287,6 +346,7 @@ public final class HubStore {
             }
         }
         for (HubDb.Hit h : hits) {
+            if (filter.where != Filter.ANYWHERE && !filter.of(h.sender, h.line).contains(folded)) continue;
             HubItem item = null;
             for (HubItem it : among) {
                 if (h.conv != null ? h.conv.equals(it.conv) : it.id == h.item) {
@@ -323,9 +383,10 @@ public final class HubStore {
         for (Runnable r : new ArrayList<>(listeners)) r.run();
     }
 
+    /** What is unread in the Hub's own list: an account that is seen only by itself is not counted. */
     public int unreadTotal() {
         int n = 0;
-        for (HubItem it : items) if (it.unread && it.later == 0) n++;
+        for (HubItem it : items) if (it.unread && it.later == 0 && inHub(it)) n++;
         return n;
     }
 
@@ -438,11 +499,7 @@ public final class HubStore {
     private void saveRule(final String key) {
         final HubDb.Rule r = rule(key);
         if (r.plain()) rules.remove(key);
-        final boolean h = r.hidden;
-        final boolean m = r.muted;
-        final boolean p = r.priority;
-        final int kind = r.kind;
-        final int pos = r.pos;
+        final HubDb.Rule now = r.copy();
         HashSet<String> next = new HashSet<>();
         for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
             if (e.getKey().startsWith("p:") && e.getValue().hidden) next.add(e.getKey().substring(2));
@@ -450,30 +507,39 @@ public final class HubStore {
         hidden = next;
         App.IO.execute(() -> {
             try {
-                db.saveRule(key, h, m, p, kind, pos);
+                db.saveRule(key, now);
             } catch (RuntimeException ignored) {
                 // The rule holds for this session.
             }
         });
     }
 
-    /** How the accounts are set, for a file the user keeps. What is decided for a person is not in it. */
+    /**
+     * How the accounts are set, for a file the user keeps. What is decided for a person is not in
+     * it, nor the words that make a priority, nor what is set for one mailbox, whose key holds its
+     * address.
+     */
     public org.json.JSONArray accountRules() throws org.json.JSONException {
         org.json.JSONArray out = new org.json.JSONArray();
         for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
-            if (!e.getKey().startsWith("p:") && !e.getKey().startsWith("a:")) continue;
+            if (!ofAccount(e.getKey())) continue;
             HubDb.Rule r = e.getValue();
             out.put(new org.json.JSONObject().put("key", e.getKey()).put("hidden", r.hidden).put("muted", r.muted)
-                    .put("priority", r.priority).put("kind", r.kind).put("pos", r.pos));
+                    .put("priority", r.priority).put("kind", r.kind).put("pos", r.pos).put("colour", r.colour)
+                    .put("place", r.place));
         }
         return out;
+    }
+
+    private static boolean ofAccount(String key) {
+        return (key.startsWith("p:") || key.startsWith("a:")) && key.indexOf('|') < 0;
     }
 
     /** The same, back from the file, in the place of how they are set now. */
     public void setAccountRules(org.json.JSONArray saved) {
         if (saved == null) return;
         ArrayList<String> keys = new ArrayList<>();
-        for (String k : rules.keySet()) if (k.startsWith("p:") || k.startsWith("a:")) keys.add(k);
+        for (String k : rules.keySet()) if (ofAccount(k)) keys.add(k);
         for (String k : keys) {
             rules.put(k, new HubDb.Rule());
             saveRule(k);
@@ -481,13 +547,15 @@ public final class HubStore {
         for (int i = 0; i < saved.length(); i++) {
             org.json.JSONObject o = saved.optJSONObject(i);
             String key = o == null ? "" : o.optString("key");
-            if (!key.startsWith("p:") && !key.startsWith("a:")) continue;
+            if (!ofAccount(key)) continue;
             HubDb.Rule r = rule(key);
             r.hidden = o.optBoolean("hidden");
             r.muted = o.optBoolean("muted");
             r.priority = o.optBoolean("priority");
             r.kind = o.optInt("kind", -1);
             r.pos = o.optInt("pos", -1);
+            r.colour = Math.max(0, Math.min(io.github.giannoccarol.mora10.Look.MARKS.length, o.optInt("colour")));
+            r.place = Math.max(Accounts.BOTH, Math.min(Accounts.ALONE, o.optInt("place")));
             saveRule(key);
         }
         for (int i = items.size() - 1; i >= 0; i--) if (hidden.contains(items.get(i).pkg)) removeAt(i);
@@ -632,6 +700,7 @@ public final class HubStore {
             items.add(it);
         }
         boolean differs = !TextUtils.equals(it.text, p.text) || !TextUtils.equals(it.title, p.title);
+        boolean held = !isNew && (it.unread || !differs) && byWords(it);
         ArrayList<HubItem.Msg> msgs = p.msgs();
         // The newest message of a conversation the user wrote himself is not "unread".
         boolean lastOutgoing = !msgs.isEmpty() && msgs.get(msgs.size() - 1).outgoing;
@@ -656,6 +725,11 @@ public final class HubStore {
         if (isNew || differs) {
             it.time = p.time;
             it.unread = !lastOutgoing && (fresh || isNew);
+        }
+        if (!wordRules.isEmpty()) {
+            // The words that made it a priority may be in a line before the last.
+            if (it.unread) for (HubItem.Msg m : msgs) held |= !m.outgoing && m.time > it.seen && said(it, m.text);
+            it.held = held && (it.unread || !differs);
         }
         if (it.later > 0 && (differs || it.later <= System.currentTimeMillis() + 60000)) {
             // Put off, and here again: its time has come, or something new was said meanwhile.
@@ -908,6 +982,7 @@ public final class HubStore {
         suggestions.clear();
         drafts.clear();
         Diag.clear(context);
+        io.github.giannoccarol.mora10.search.History.clearHub(context);
         Sources.emptied(context);
         App.IO.execute(() -> {
             try {
@@ -1029,31 +1104,98 @@ public final class HubStore {
         changed();
     }
 
-    /** Where an app's account stands among the others, as the user moved it; -1 where the alphabet puts it. */
-    public int accountPos(String pkg) {
-        HubDb.Rule r = rules.get("p:" + pkg);
+    /** The rule's key for an account; see {@link HubDb.Rule}. */
+    private static String keyOf(Accounts.Account a) {
+        if (a.type != Accounts.APP) return "a:" + a.type;
+        return a.sub == null ? "p:" + a.pkg : "p:" + a.pkg + "|" + a.sub;
+    }
+
+    /** Where an account stands among the others, as the user moved it; -1 where it usually is. */
+    public int accountPos(Accounts.Account a) {
+        HubDb.Rule r = rules.get(keyOf(a));
+        if ((r == null || r.pos < 0) && a.sub != null) r = rules.get("p:" + a.pkg);
         return r == null ? -1 : r.pos;
     }
 
-    /** Fixes the order of the apps' accounts as given. */
-    public void setAccountOrder(List<String> pkgs) {
-        for (int i = 0; i < pkgs.size(); i++) {
-            rule("p:" + pkgs.get(i)).pos = i;
-            saveRule("p:" + pkgs.get(i));
+    /** Fixes the order of the accounts as given. */
+    public void setAccountOrder(List<Accounts.Account> order) {
+        HashMap<Integer, Integer> fixed = new HashMap<>();
+        for (int i = 0; i < order.size(); i++) {
+            Accounts.Account a = order.get(i);
+            if (a.type != Accounts.APP) fixed.put(a.type, i);
+            setPos(keyOf(a), i);
+        }
+        // A fixed account that is not in the list now (nothing is flagged, nothing put off) keeps
+        // its place after the one it usually follows.
+        int last = 0;
+        for (int type : Accounts.USUAL) {
+            Integer at = fixed.get(type);
+            if (at != null) last = at;
+            else setPos("a:" + type, last);
         }
         changed();
     }
 
-    /** Whether one of the fixed accounts (Priority, Unread, Notifications...) is listed. */
-    public boolean accountShown(int type) {
-        HubDb.Rule r = rules.get("a:" + type);
-        return r == null || !r.hidden;
+    private void setPos(String key, int pos) {
+        if (rule(key).pos == pos) return;
+        rule(key).pos = pos;
+        saveRule(key);
     }
 
-    public void setAccountShown(int type, boolean shown) {
-        rule("a:" + type).hidden = !shown;
-        saveRule("a:" + type);
+    /** An account's colour, 1 and up in Look.MARKS; 0 for none. */
+    public int accountColour(Accounts.Account a) {
+        HubDb.Rule r = rules.get(keyOf(a));
+        if ((r == null || r.colour == 0) && a.sub != null) r = rules.get("p:" + a.pkg);
+        return r == null ? 0 : r.colour;
+    }
+
+    public void setAccountColour(Accounts.Account a, int colour) {
+        rule(keyOf(a)).colour = colour;
+        saveRule(keyOf(a));
         changed();
+    }
+
+    /** The colour of the account an entry belongs to; a plain notification has its app's, if that has one. */
+    public int colourOf(HubItem it) {
+        if (rules.isEmpty()) return 0;
+        HubDb.Rule r = it.kind == HubItem.KIND_EMAIL && it.sub != null ? rules.get("p:" + it.pkg + "|" + it.sub) : null;
+        if (r == null || r.colour == 0) r = rules.get("p:" + it.pkg);
+        if (r == null || r.colour == 0) r = rules.get(accountKey(it));
+        return r == null ? 0 : r.colour;
+    }
+
+    /** The rule's key of the account an entry shows under. */
+    private String accountKey(HubItem it) {
+        if (it.kind == HubItem.KIND_NOTIFICATION) return "a:" + Accounts.NOTIFICATIONS;
+        if (it.kind == HubItem.KIND_CALL) return "a:" + Accounts.CALLS;
+        if (it.kind == HubItem.KIND_MESSAGE && it.pkg.equals(smsPackage())) return "a:" + Accounts.SMS;
+        return "p:" + it.pkg;
+    }
+
+    /** Where an account is seen: Accounts.BOTH, IN_HUB (it is not listed) or ALONE (not in the Hub's own list). */
+    public int accountPlace(Accounts.Account a) {
+        HubDb.Rule r = rules.get(keyOf(a));
+        if (r == null && a.sub != null) r = rules.get("p:" + a.pkg);
+        if (r == null) return Accounts.BOTH;
+        return a.type != Accounts.APP && r.hidden ? Accounts.IN_HUB : r.place;
+    }
+
+    public void setAccountPlace(Accounts.Account a, int place) {
+        HubDb.Rule r = rule(keyOf(a));
+        // A fixed account off the list was "hidden" before there were three places to choose from.
+        if (a.type != Accounts.APP) r.hidden = place == Accounts.IN_HUB;
+        r.place = a.type != Accounts.APP && place == Accounts.IN_HUB ? Accounts.BOTH : place;
+        saveRule(keyOf(a));
+        changed();
+    }
+
+    /** Whether an entry is in the Hub's own list: not when its account is seen only by itself. */
+    public boolean inHub(HubItem it) {
+        if (rules.isEmpty()) return true;
+        String key = accountKey(it);
+        HubDb.Rule r = it.kind == HubItem.KIND_EMAIL && it.sub != null ? rules.get(key + "|" + it.sub) : null;
+        if (r == null) r = rules.get(key);
+        return r == null || r.place != Accounts.ALONE;
     }
 
     /** One sender the user muted or made a priority: who, and which of the two. */
@@ -1112,7 +1254,50 @@ public final class HubStore {
         HubDb.Rule r = rules.get(senderKey(it));
         if (r != null && r.priority) return true;
         r = rules.get("p:" + it.pkg);
-        return r != null && r.priority;
+        return (r != null && r.priority) || byWords(it);
+    }
+
+    /** What makes a message a priority by its words, as the user wrote it. */
+    public List<WordRule> wordRules() {
+        return new ArrayList<>(wordRules);
+    }
+
+    public void setWordRules(List<WordRule> rules) {
+        final ArrayList<WordRule> next = new ArrayList<>();
+        for (WordRule r : rules) if (!r.empty()) next.add(r);
+        wordRules = next;
+        wordsVersion++;
+        for (HubItem it : items) {
+            if (!it.held) continue;
+            it.held = false;
+            save(it);
+        }
+        App.IO.execute(() -> {
+            try {
+                db.saveWordRules(next);
+            } catch (RuntimeException ignored) {
+                // They hold for this session.
+            }
+        });
+        changed();
+    }
+
+    /** Whether an entry is a priority for what it says. The answer is kept with it until either changes. */
+    public boolean byWords(HubItem it) {
+        if (wordRules.isEmpty()) return false;
+        if (it.judged != wordsVersion || !TextUtils.equals(it.judgedText, it.text)
+                || !TextUtils.equals(it.judgedTitle, it.title)) {
+            it.judged = wordsVersion;
+            it.judgedText = it.text;
+            it.judgedTitle = it.title;
+            it.byWords = said(it, it.text);
+        }
+        return it.byWords || it.held;
+    }
+
+    private boolean said(HubItem it, String text) {
+        for (WordRule r : wordRules) if (r.matches(it.pkg, it.title, text)) return true;
+        return false;
     }
 
     /** Whether the user marked this sender as a priority one (not what makes it show there otherwise). */
@@ -1386,12 +1571,13 @@ public final class HubStore {
         long cutoff = System.currentTimeMillis() - keepDays * 24L * 60 * 60 * 1000;
         try {
             rules = db.rules();
+            wordRules = db.wordRules();
             drafts = db.drafts();
             Set<String> old = Prefs.get(context).getStringSet(KEY_HIDDEN_OLD, null);
             if (old != null) {
                 for (String pkg : old) {
                     rule("p:" + pkg).hidden = true;
-                    db.saveRule("p:" + pkg, true, false, false, -1, -1);
+                    db.saveRule("p:" + pkg, rule("p:" + pkg));
                 }
                 Prefs.get(context).edit().remove(KEY_HIDDEN_OLD).apply();
             }

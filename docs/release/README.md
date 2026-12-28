@@ -32,6 +32,7 @@ the listing; Italian is the translation.
 | [release-0.7.16.md](release-0.7.16.md) | Every movement as one block, three times, no springs |
 | [release-0.7.17.md](release-0.7.17.md) | BB10's sizes and gestures, frames in your order, folders merged, a bedside clock |
 | [release-0.7.18.md](release-0.7.18.md) | What apps offer in an icon's menu, installs shown on the home, themed icons and icon packs, save and restore |
+| [release-0.7.19.md](release-0.7.19.md) | Sorting the Hub: colours and places of accounts, priority by words, keys of your choice, days, search filters |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

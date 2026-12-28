@@ -38,6 +38,15 @@ public final class Accounts {
     /** What was put off: it shows here, and nowhere else, until it comes back. */
     public static final int LATER = 8;
 
+    /** The fixed accounts in the order they have until the user moves them. */
+    static final int[] USUAL = {PRIORITY, UNREAD, FLAGGED, LATER, NOTIFICATIONS, SMS, CALLS};
+
+    // Where an account is seen: in the Hub's own list and among the accounts, only in the first,
+    // or only by itself.
+    public static final int BOTH = 0;
+    public static final int IN_HUB = 1;
+    public static final int ALONE = 2;
+
     public static final class Account {
         public int type;
         public String pkg;
@@ -47,6 +56,8 @@ public final class Accounts {
         public int unread;
         /** For a mail app with several mailboxes, the address of this one; null otherwise. */
         public String sub;
+        /** Its colour, 1 and up in Look.MARKS; 0 for none. */
+        public int colour;
 
         public boolean same(Account o) {
             return o != null && type == o.type && (pkg == null ? o.pkg == null : pkg.equals(o.pkg))
@@ -62,9 +73,9 @@ public final class Accounts {
         if (it.later > 0) return false;
         switch (a.type) {
             case ALL:
-                return true;
+                return store.inHub(it);
             case UNREAD:
-                return it.unread;
+                return it.unread && store.inHub(it);
             case PRIORITY:
                 return store.isPriority(it);
             case FLAGGED:
@@ -151,8 +162,10 @@ public final class Accounts {
                 continue;
             }
             int u = it.unread ? 1 : 0;
-            all.unread += u;
-            unread.unread += u;
+            if (u > 0 && store.inHub(it)) {
+                all.unread++;
+                unread.unread++;
+            }
             if (store.isPriority(it)) priority.unread += u;
             if (it.flagged) {
                 flagged.unread += u;
@@ -181,27 +194,33 @@ public final class Accounts {
                 a.unread += u;
             }
         }
-        out.add(all);
-        if (every || store.accountShown(PRIORITY)) out.add(priority);
-        if (every || store.accountShown(UNREAD)) out.add(unread);
-        if (anyFlagged) out.add(flagged);
-        if (later.unread > 0) out.add(later);
-        if (every || store.accountShown(NOTIFICATIONS)) out.add(notes);
-        if (smsPkg.length() > 0 && (every || store.accountShown(SMS))) out.add(sms);
-        if (every || store.accountShown(CALLS)) out.add(calls);
+        ArrayList<Account> rest = new ArrayList<>();
+        rest.add(priority);
+        rest.add(unread);
+        if (anyFlagged) rest.add(flagged);
+        if (later.unread > 0) rest.add(later);
+        rest.add(notes);
+        if (smsPkg.length() > 0) rest.add(sms);
+        rest.add(calls);
+        final int fixed = rest.size();
         ArrayList<Account> sorted = new ArrayList<>(apps.values());
-        // As the user ordered them; those never moved follow, by name.
-        Collections.sort(sorted, (x, y) -> {
-            int px = store.accountPos(x.pkg);
-            int py = store.accountPos(y.pkg);
-            if (px != py) {
-                if (px < 0) return 1;
-                if (py < 0) return -1;
-                return Integer.compare(px, py);
-            }
-            return x.label.compareToIgnoreCase(y.label);
-        });
-        out.addAll(sorted);
+        Collections.sort(sorted, (x, y) -> x.label.compareToIgnoreCase(y.label));
+        rest.addAll(sorted);
+        // As the user ordered them. Those never moved stay where they are: the fixed ones at the
+        // head, an app's at the foot, by name.
+        final HashMap<Account, Integer> place = new HashMap<>();
+        for (int i = 0; i < rest.size(); i++) {
+            Account a = rest.get(i);
+            int pos = store.accountPos(a);
+            place.put(a, pos >= 0 ? pos : i < fixed ? -1 : Integer.MAX_VALUE);
+            a.colour = store.accountColour(a);
+        }
+        Collections.sort(rest, (x, y) -> Integer.compare(place.get(x), place.get(y)));
+        out.add(all);
+        for (Account a : rest) {
+            boolean always = a.type == FLAGGED || a.type == LATER;
+            if (every || always || store.accountPlace(a) != IN_HUB) out.add(a);
+        }
         return out;
     }
 

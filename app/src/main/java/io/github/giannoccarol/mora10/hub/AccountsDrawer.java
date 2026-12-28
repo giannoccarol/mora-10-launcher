@@ -22,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.Glyph;
+import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.R;
@@ -30,7 +31,8 @@ import io.github.giannoccarol.mora10.Ui;
 
 /**
  * The Hub's accounts: a list that comes in from the left over the entries, on a scrim. Choosing
- * one narrows the Hub to it; a drag to the left, or a touch beside it, sends the list back.
+ * one narrows the Hub to it; a drag to the left, or a touch beside it, sends the list back. An
+ * account held shows its rules when it is let go, or goes where it is dragged.
  */
 final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     interface Host {
@@ -45,7 +47,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         /** How far the list is in, 0 to 1: the Hub behind steps aside for it. */
         void drawerMoved(float in);
 
-        /** An account was held: what the user decides for it. */
+        /** An account was held and let go where it was: what the user decides for it. */
         void rules(Accounts.Account a);
     }
 
@@ -60,12 +62,24 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     private final SwipeAway swipe;
     private final Motion.Slide slide = new Motion.Slide(this::place);
     private boolean open;
+    private final ScrollView scroll;
+    // An account held: let go where it is, it shows its rules; moved, it takes another place.
+    private AccountRow held;
+    private boolean moving;
+    /** Let go, it is on its way to its place: touches wait. */
+    private boolean dropping;
+    private float heldY;
+    private float touchY;
+    /** Where the account being moved would go, counted among the rows. */
+    private int slot;
+    private final int slop;
 
     AccountsDrawer(Context c, Look look, HubStore store, Host host) {
         super(c);
         this.look = look;
         this.store = store;
         this.host = host;
+        slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
         swipe = new SwipeAway(c, SwipeAway.TO_LEFT, this).feel(this);
         scrim = new ColorDrawable(look.scrim);
         setBackground(scrim);
@@ -84,12 +98,12 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         drawer.addView(title);
         rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
-        ScrollView sv = new ScrollView(c);
-        sv.setFocusable(false);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setOverScrollMode(OVER_SCROLL_NEVER);
-        sv.addView(rows);
-        drawer.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+        scroll = new ScrollView(c);
+        scroll.setFocusable(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        scroll.addView(rows);
+        drawer.addView(scroll, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         LayoutParams dlp = new LayoutParams(width(), LayoutParams.MATCH_PARENT, Gravity.START);
         dlp.setMargins(Ui.u(SIDE), Ui.u(SIDE), 0, Ui.u(SIDE));
         addView(drawer, dlp);
@@ -148,6 +162,8 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
 
     /** Builds the rows again, for counts that changed while the list is in sight. */
     void rebuild() {
+        // Not under the finger: once the account is let go the rows are built again anyway.
+        if (held != null) return;
         Context c = getContext();
         int focused = -1;
         for (int i = 0; i < rows.getChildCount(); i++) {
@@ -159,14 +175,148 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
             r.setOnClickListener(v -> host.pick(acc));
             if (acc.type != Accounts.ALL) {
                 r.setOnLongClickListener(v -> {
-                    io.github.giannoccarol.mora10.Haptics.hold(v);
-                    host.rules(acc);
+                    Haptics.hold(v);
+                    // Held with the keys there is nothing to drag: straight to its rules.
+                    if (touching) hold((AccountRow) v);
+                    else host.rules(acc);
                     return true;
                 });
             }
             rows.addView(r, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
         }
         if (focused >= 0 && focused < rows.getChildCount()) rows.getChildAt(focused).requestFocus();
+    }
+
+    // ---- an account moved to another place ------------------------------------------------
+
+    private boolean touching;
+
+    private void hold(AccountRow r) {
+        held = r;
+        moving = false;
+        heldY = touchY;
+        scrolled = scroll.getScrollY();
+        slot = rows.indexOfChild(r);
+        r.lift(true);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        int what = e.getActionMasked();
+        touchY = e.getY();
+        if (what == MotionEvent.ACTION_DOWN) touching = true;
+        boolean over = what == MotionEvent.ACTION_UP || what == MotionEvent.ACTION_CANCEL;
+        if (dropping) return true;
+        if (held == null) {
+            boolean taken = super.dispatchTouchEvent(e);
+            if (over) touching = false;
+            return taken;
+        }
+        if (what == MotionEvent.ACTION_MOVE) {
+            if (!moving && Math.abs(touchY - heldY) > slop) {
+                moving = true;
+                // The row's own touch is over: it neither opens nor lets the list scroll.
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                removeCallbacks(edge);
+                post(edge);
+            }
+            if (moving) follow();
+        } else if (over || what == MotionEvent.ACTION_POINTER_DOWN) {
+            touching = !over;
+            if (!moving) {
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+            }
+            drop(what == MotionEvent.ACTION_UP);
+        }
+        return true;
+    }
+
+    /** The row under the finger, and the others making room for it. */
+    private void follow() {
+        int from = rows.indexOfChild(held);
+        if (from < 0) return;
+        float h = held.getHeight();
+        float first = rows.getChildAt(1).getTop();
+        float last = rows.getChildAt(rows.getChildCount() - 1).getTop();
+        // It follows the finger, with what the list has scrolled under it meanwhile.
+        float top = Math.max(first, Math.min(last, held.getTop() + touchY - heldY + scroll.getScrollY() - scrolled));
+        held.setTranslationY(top - held.getTop());
+        int to = Math.max(1, Math.min(rows.getChildCount() - 1, Math.round((top - first) / h) + 1));
+        if (to == slot) return;
+        slot = to;
+        Haptics.tick(held);
+        for (int i = 1; i < rows.getChildCount(); i++) {
+            if (i == from) continue;
+            float aside = i > from && i <= to ? -h : i < from && i >= to ? h : 0f;
+            View v = rows.getChildAt(i);
+            v.animate().translationY(aside).setDuration(Motion.on() ? Motion.TOUCH : 0).setInterpolator(Motion.CURVE)
+                    .start();
+        }
+    }
+
+    /** How far the list was scrolled when the account was taken. */
+    private int scrolled;
+
+    /** Near the head or the foot of the list, it scrolls on under the account. */
+    private final Runnable edge = new Runnable() {
+        @Override
+        public void run() {
+            if (held == null || !moving) return;
+            int[] mine = new int[2];
+            int[] its = new int[2];
+            getLocationInWindow(mine);
+            scroll.getLocationInWindow(its);
+            float y = touchY - (its[1] - mine[1]);
+            float zone = Ui.uf(70);
+            float by = y < zone ? y - zone : y > scroll.getHeight() - zone ? y - scroll.getHeight() + zone : 0f;
+            int was = scroll.getScrollY();
+            if (by != 0f) scroll.scrollBy(0, Math.round(by / zone * Ui.uf(12)));
+            if (scroll.getScrollY() != was) follow();
+            postOnAnimation(this);
+        }
+    };
+
+    private void drop(boolean done) {
+        final AccountRow r = held;
+        final int from = rows.indexOfChild(r);
+        final int to = done && moving ? slot : from;
+        boolean moved = moving;
+        removeCallbacks(edge);
+        r.lift(false);
+        if (!moved) {
+            held = null;
+            if (done) host.rules(r.account);
+            return;
+        }
+        moving = false;
+        dropping = true;
+        // It goes the rest of the way to its place; then the rows are built in the new order.
+        float way = (to - from) * (float) r.getHeight();
+        if (to == from) {
+            for (int i = 1; i < rows.getChildCount(); i++) {
+                View v = rows.getChildAt(i);
+                if (v != r) v.animate().translationY(0f).setDuration(Motion.on() ? Motion.TOUCH : 0).start();
+            }
+        }
+        r.animate().translationY(way).setDuration(Motion.on() ? Motion.TOUCH : 0).setInterpolator(Motion.CURVE)
+                .withEndAction(() -> {
+                    held = null;
+                    dropping = false;
+                    if (to != from) {
+                        Haptics.done(this);
+                        java.util.ArrayList<Accounts.Account> order = new java.util.ArrayList<>();
+                        for (int i = 1; i < rows.getChildCount(); i++) order.add(((AccountRow) rows.getChildAt(i)).account);
+                        order.add(to - 1, order.remove(from - 1));
+                        store.setAccountOrder(order);
+                    }
+                    rebuild();
+                }).start();
     }
 
     @Override
@@ -214,6 +364,8 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
+        /** How far it is lifted out of the list, to be moved. */
+        private final Motion.Level up = Motion.Level.press(this);
 
         AccountRow(Context c, Accounts.Account a, boolean current, Look look) {
             super(c);
@@ -233,12 +385,24 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
             invalidate();
         }
 
+        void lift(boolean on) {
+            up.set(on);
+            setTranslationZ(on ? Ui.uf(8) : 0f);
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth();
             int h = getHeight();
-            boolean active = isFocused() || isPressed();
+            float lifted = Math.max(0f, Math.min(1f, up.get()));
+            boolean active = (isFocused() || isPressed()) && lifted == 0f;
             paint.setStyle(Paint.Style.FILL);
+            if (lifted > 0f) {
+                // A key of its own under it, over the rows it passes.
+                rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
+                paint.setColor(Ui.withAlpha(look.key, lifted));
+                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+            }
             if (active || current) {
                 rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
                 paint.setColor(active ? look.accentFill : look.tonal);
@@ -263,6 +427,12 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
                     Glyph.draw(c, account.glyph, left + (chip - g) / 2f, top + (chip - g) / 2f, g, paint, 1.9f, scratch);
                     paint.setStyle(Paint.Style.FILL);
                 }
+            }
+            if (account.colour > 0) {
+                // The same strip its entries carry in the list.
+                rect.set(Ui.uf(12), h / 2f - Ui.uf(18), Ui.uf(17), h / 2f + Ui.uf(18));
+                paint.setColor(active ? look.onAccent : Look.MARKS[account.colour - 1]);
+                c.drawRoundRect(rect, Ui.uf(2.5f), Ui.uf(2.5f), paint);
             }
             String count = account.unread > 0 ? String.valueOf(account.unread) : "";
             float pillW = 0;

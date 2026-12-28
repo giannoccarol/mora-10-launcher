@@ -56,6 +56,9 @@ public final class Prefs {
     public static final String HUB_SWIPE_ACTION = "hub_swipe_action";
     /** What a pinch on the list narrows it to: 0 (default) unread, 1 flagged, 2 priority. */
     public static final String HUB_PINCH = "hub_pinch";
+    /** The two keys a row shows while tidying up: places in HubList.TIDY_1 and TIDY_2. */
+    public static final String HUB_TIDY_1 = "hub_tidy_1";
+    public static final String HUB_TIDY_2 = "hub_tidy_2";
     /** The list the Hub opens on: 0 (default) everything, 1 priority. */
     public static final String HUB_START = "hub_start";
     /** true (default): an app's plain notifications of one day are gathered in one row. */

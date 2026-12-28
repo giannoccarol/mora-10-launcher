@@ -18,6 +18,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -39,12 +40,14 @@ import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.SideMenu;
 import io.github.giannoccarol.mora10.Ui;
 import io.github.giannoccarol.mora10.apps.AppInfo;
+import io.github.giannoccarol.mora10.search.History;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The Hub: every message and notification in one list, newest first, grouped by day. An account
@@ -69,6 +72,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     private final View arrow;
     private final View berry;
     private final EditText search;
+    /** What narrows the search, and the last searches, under the field. */
+    private SearchKeys searchKeys;
+    /** The conversations in which a picture was sent, when only those are looked for. */
+    private Set<String> withPictures;
     private final HubList list;
     private final EmptyState emptyBox;
     /** Shown when the Hub may read notifications but the system has let go of it. */
@@ -189,33 +196,68 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
             @Override
             public void afterTextChanged(Editable s) {
-                filter = AppInfo.fold(s.toString());
-                found = null;
-                if (filter.length() >= 2) {
-                    // The rows answer at once; every message kept is looked through a moment later.
-                    final String asked = filter;
-                    store.search(asked, hits -> {
-                        if (!asked.equals(filter)) return;
-                        found = new HashMap<>();
-                        for (HubStore.Found f : hits) found.put(f.item, f);
-                        refresh();
-                    });
-                }
-                otherList = true;
-                refresh();
+                filter = AppInfo.fold(s.toString().trim());
+                if (search.getVisibility() == VISIBLE) searchKeys.typed(s.length() == 0);
+                lookUp();
             }
         });
         search.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN
-                    && (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                searchKeys.requestFocus();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_ENTER) {
+                remember();
                 focusList();
                 return true;
             }
             return false;
         });
+        // The key of an on-screen keyboard: what was found is there already, the keyboard steps aside.
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v, id, event) -> {
+            if (event != null) return false;
+            remember();
+            home.hideKeyboard(search);
+            return true;
+        });
+        // Left for the keys under it or for the list, it lets the keyboard go: the back key would
+        // otherwise close that first, with nothing to see on a phone that has keys of its own.
+        search.setOnFocusChangeListener((v, has) -> {
+            if (!has) home.hideKeyboard(search);
+        });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         slp.setMargins(Ui.u(SIDE), 0, Ui.u(SIDE), Ui.u(4));
         column.addView(search, slp);
+        searchKeys = new SearchKeys(c, look, new SearchKeys.Host() {
+            @Override
+            public void narrowed() {
+                lookUp();
+            }
+
+            @Override
+            public void again(String words) {
+                search.setText(words);
+                search.setSelection(words.length());
+                focusList();
+            }
+
+            @Override
+            public void resizing() {
+                slideList();
+            }
+
+            @Override
+            public void leave(boolean down) {
+                if (down) focusList();
+                else search.requestFocus();
+            }
+        });
+        searchKeys.setVisibility(GONE);
+        LinearLayout.LayoutParams fkp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        fkp.setMargins(Ui.u(SIDE), Ui.u(4), Ui.u(SIDE), Ui.u(4));
+        column.addView(searchKeys, fkp);
 
         notice = new LinearLayout(c);
         notice.setOrientation(LinearLayout.HORIZONTAL);
@@ -239,6 +281,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             @Override
             public void open(HubItem it) {
                 HubStore.Found f = filter.length() > 0 && found != null ? found.get(it) : null;
+                remember();
                 openItem(it, false, f == null ? 0 : f.time);
             }
 
@@ -255,6 +298,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             @Override
             public void pinch(boolean in) {
                 onPinch(in);
+            }
+
+            @Override
+            public void day(HubItem first, String name) {
+                showDayMenu(first, name);
             }
 
             @Override
@@ -359,7 +407,8 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         column.addView(pickBar, over(BAR + rise));
         // The last rows come up clear of the keys; the disc may stand over the foot of one.
         list.setPadding(0, 0, 0, Ui.u(BAR));
-        emptyBox.setPadding(0, 0, 0, Ui.u(BAR));
+        // Clear of the round key too, which stands higher than the bar.
+        emptyBox.setPadding(0, 0, 0, Ui.u(BAR + 30));
 
         undoBar = new LinearLayout(c);
         undoBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -463,16 +512,56 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     // ---- content -------------------------------------------------------------------------
 
+    /** What is typed, or what narrows it, changed: the rows answer at once, every message kept a moment later. */
+    private void lookUp() {
+        found = null;
+        final HubStore.Filter by = searchKeys.filter();
+        final int asked = ++lookedUp;
+        if (filter.length() >= 2) {
+            store.search(filter, by.copy(), hits -> {
+                if (asked != lookedUp) return;
+                found = new HashMap<>();
+                for (HubStore.Found f : hits) found.put(f.item, f);
+                refresh();
+            });
+        }
+        if (by.pictures) {
+            store.withPictures(by.since, all -> {
+                if (asked != lookedUp) return;
+                withPictures = all;
+                refresh();
+            });
+        }
+        otherList = true;
+        refresh();
+    }
+
+    private int lookedUp;
+
+    /** Words that led to something are kept among the last searches. */
+    private void remember() {
+        if (filter.length() > 0 && list.count() > 0) History.searchedHub(getContext(), search.getText().toString());
+    }
+
+    /** Whether an entry is among what is searched for. */
+    private boolean wanted(HubItem it, HubStore.Filter by) {
+        if (by.pictures && it.pic == null && (withPictures == null || !withPictures.contains(it.conv))) return false;
+        if (filter.length() == 0) return it.time >= by.since;
+        return (it.time >= by.since && by.of(it.title, it.text).contains(filter))
+                || (found != null && found.containsKey(it));
+    }
+
     public void refresh() {
         Object selected = list.getSelectedItem();
         ArrayList<HubItem> match = new ArrayList<>();
+        final HubStore.Filter by = searchKeys.filter();
+        // Where to look says nothing until there is something to look for.
+        boolean searching = filter.length() > 0 || by.pictures || by.since > 0;
+        // From the whole Hub a search looks everywhere, in the accounts that are seen only by themselves too.
+        boolean everywhere = searching && account.type == Accounts.ALL;
         for (HubItem it : store.items()) {
-            if (!Accounts.matches(account, it, store)) continue;
-            if (filter.length() > 0) {
-                String hay = AppInfo.fold((it.title == null ? "" : it.title) + " " + (it.text == null ? "" : it.text));
-                if (!hay.contains(filter) && (found == null || !found.containsKey(it))) continue;
-            }
-            match.add(it);
+            if (everywhere ? it.later > 0 : !Accounts.matches(account, it, store)) continue;
+            if (!searching || wanted(it, by)) match.add(it);
         }
         // An entry found by a message inside it shows that message's line.
         HashMap<HubItem, String> lines = new HashMap<>();
@@ -518,9 +607,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             } else if (!HubService.granted(c)) {
                 emptyBox.set(Picture.SPOT_HUB, c.getString(R.string.setup_hub_title), c.getString(R.string.hub_need_access));
                 emptyBox.action(c.getString(R.string.hub_allow_access), this::openAccessSettings);
-            } else if (filter.length() > 0) {
-                emptyBox.set(Picture.SPOT_SEARCH, c.getString(R.string.hub_no_results),
-                        c.getString(R.string.hub_no_results_text, search.getText().toString().trim()));
+            } else if (searching) {
+                emptyBox.set(Picture.SPOT_SEARCH, c.getString(R.string.hub_no_results), filter.length() == 0
+                        ? c.getString(R.string.hub_no_such)
+                        : c.getString(R.string.hub_no_results_text, search.getText().toString().trim()));
                 emptyBox.action(null, null);
             } else {
                 boolean all = account.type == Accounts.ALL;
@@ -806,10 +896,55 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
             list.setPicking(true);
             list.togglePick(one);
         }));
+        if (!isInTouchMode()) {
+            // With the keys the name of the day cannot be held.
+            a.add(new SideMenu.Action(Glyph.solid(Glyph.CALENDAR), c.getString(R.string.hub_day_menu),
+                    () -> showDayMenu(it, list.dayLabel(it.time))));
+        }
         a.add(new SideMenu.Action(Glyph.solid(Glyph.EYE_OFF), c.getString(R.string.hub_hide_app, Accounts.label(c, it.pkg)),
                 () -> store.setHidden(it.pkg, true)));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.delete), () -> store.deleteAll(one)).danger());
         SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title, a);
+    }
+
+    /** What can be done with a whole day, and with everything before it; each is asked about with its number. */
+    private void showDayMenu(HubItem first, final String name) {
+        final Context c = getContext();
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(first.time);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        final long from = cal.getTimeInMillis();
+        cal.add(Calendar.DAY_OF_YEAR, 1);
+        final long to = cal.getTimeInMillis();
+        ArrayList<SideMenu.Action> a = new ArrayList<>();
+        for (int part = 0; part < 2; part++) {
+            boolean day = part == 0;
+            final ArrayList<HubItem> unread = new ArrayList<>();
+            final ArrayList<HubItem> all = new ArrayList<>();
+            for (HubItem it : list.items()) {
+                if (day ? it.time < from || it.time >= to : it.time >= from) continue;
+                if (it.unread) unread.add(it);
+                // Flagged to be kept: a sweep does not take them.
+                if (!it.flagged) all.add(it);
+            }
+            final String title = day ? name : c.getString(R.string.hub_before);
+            if (!unread.isEmpty()) {
+                a.add(new SideMenu.Action(Glyph.READ, c.getString(day ? R.string.hub_day_read : R.string.hub_before_read,
+                        unread.size()), () -> Sheet.confirm(home, title, c.getString(R.string.hub_ask_read, unread.size()),
+                        c.getString(R.string.hub_mark_read), false, () -> store.markAllRead(unread))));
+            }
+            if (!all.isEmpty()) {
+                a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(day ? R.string.hub_day_delete
+                        : R.string.hub_before_delete, all.size()), () -> Sheet.confirm(home, title,
+                        c.getString(R.string.hub_ask_delete, all.size()), c.getString(R.string.delete), true,
+                        () -> store.deleteAll(all))).danger());
+            }
+        }
+        if (a.isEmpty()) return;
+        SideMenu.show(home.root(), name, a);
     }
 
     // ---- bar, drawer, search -------------------------------------------------------------
@@ -843,25 +978,38 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         return Accounts.all(getContext());
     }
 
+    /** What is above the list is about to change its height: the list slides to its new place instead of jumping. */
+    private void slideList() {
+        if (!Motion.on() || getVisibility() != VISIBLE) return;
+        final float was = listBox.getTop() + listBox.getTranslationY();
+        Motion.beforeDraw(listBox, () -> {
+            listBox.animate().cancel();
+            listBox.setTranslationY(was - listBox.getTop());
+            listBox.animate().translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+        });
+    }
+
     private void toggleSearch(boolean on) {
-        final int was = listBox.getTop();
+        boolean was = search.getVisibility() == VISIBLE;
+        if (was != on) slideList();
         search.setVisibility(on ? VISIBLE : GONE);
-        if (Motion.on() && getVisibility() == VISIBLE) {
-            // The list slides to its new place instead of jumping; the field clears in above it.
-            Motion.beforeDraw(listBox, () -> {
-                listBox.animate().cancel();
-                listBox.setTranslationY(was - listBox.getTop());
-                listBox.animate().translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
-            });
-            if (on) {
-                search.setAlpha(0f);
-                search.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+        searchKeys.setVisibility(on ? VISIBLE : GONE);
+        if (on && !was) {
+            searchKeys.typed(search.length() == 0);
+            if (Motion.on() && getVisibility() == VISIBLE) {
+                // The field and its keys clear in above the list.
+                for (View v : new View[] {search, searchKeys}) {
+                    v.setAlpha(0f);
+                    v.animate().alpha(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+                }
             }
         }
         if (on) {
             search.requestFocus();
             home.showKeyboard(search);
         } else {
+            searchKeys.reset();
+            if (search.length() == 0) lookUp();
             search.setText("");
             home.hideKeyboard(search);
             focusList();
@@ -1043,6 +1191,12 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 boolean all = true;
                 for (HubItem it : items) all &= it.flagged;
                 store.setFlagged(items, !all);
+                break;
+            }
+            case HubList.ACT_READ: {
+                boolean anyUnread = false;
+                for (HubItem it : items) anyUnread |= it.unread;
+                for (HubItem it : items) store.setRead(it, anyUnread);
                 break;
             }
             case HubList.ACT_LATER: {
@@ -1265,6 +1419,11 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         if (!conversationOpen) drawer.set(true);
     }
 
+    /** Whether a letter pressed now is a command for the list, and not a word typed or a key of what lies over it. */
+    public boolean takesLetters() {
+        return !typing() && !conversationOpen && !drawer.isOpen() && !agendaOpen && !list.picking();
+    }
+
     /**
      * Hub keyboard shortcuts, active while no text field has the focus: T top, B bottom, N next,
      * P previous, U next unread, R reply, C compose, S search, A accounts, M mark read or unread,
@@ -1291,6 +1450,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         // The agenda has rows of its own to move among; the trackpad pushed up from the first row brings it.
         if (agendaOpen) return false;
         int pos = list.getSelectedItemPosition();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && list.hasFocus() && pos <= 0 && search.getVisibility() == VISIBLE) {
+            searchKeys.requestFocus();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && list.hasFocus() && pos <= 0 && !list.picking()) {
             setAgenda(true, true);
             post(agenda::focusFirst);

@@ -153,6 +153,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private boolean animateReturn;
     private int armedKey;
     private char armedChar;
+    /** In the Hub: the letter pressed last, which waits to know whether it is held. */
+    private KeyEvent hubLetter;
+    /** The letter whose shortcut has run while it was held: the rest of its press says nothing. */
+    private int hubSpent;
     private final Runnable onHubChanged = this::onHubChanged;
 
     // ---- life cycle ----------------------------------------------------------------------
@@ -1890,6 +1894,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** The Hub covers the home while it is open: nothing of the home takes the focus from under it. */
     private void setHubOpen(boolean open) {
         hubOpen = open;
+        hubLetter = null;
         content.setDescendantFocusability(open ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
     }
 
@@ -2164,6 +2169,45 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return ch > ' ' && (Character.isLetterOrDigit(ch) || ch == '+' || ch == '*' || ch == '#' || ch == '@');
     }
 
+    /**
+     * A letter held in the Hub runs its shortcut, as on the home. The letter's own command there
+     * (N for the next entry) then waits for it to be let go; a letter without a shortcut does not
+     * wait.
+     *
+     * @return true when the key has been dealt with here
+     */
+    private boolean hubLetter(KeyEvent e) {
+        int code = e.getKeyCode();
+        KeyEvent waiting = hubLetter;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            hubSpent = 0;
+            hubLetter = null;
+            // Two letters typed one over the other: the first is let go by the second.
+            if (waiting != null) hub.onShortcut(waiting.getKeyCode(), waiting);
+            if (!hubOpen || !hub.takesLetters() || !isTypingKey(e) || e.isShiftPressed() || e.isAltPressed()
+                    || Shortcuts.forKey(this, (char) e.getUnicodeChar()) == null) {
+                return false;
+            }
+            hubLetter = new KeyEvent(e);
+            return true;
+        }
+        if (code == hubSpent) {
+            if (e.getAction() == KeyEvent.ACTION_UP) hubSpent = 0;
+            return true;
+        }
+        if (waiting == null || code != waiting.getKeyCode()) return false;
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            hubLetter = null;
+            if (!e.isCanceled()) hub.onShortcut(code, waiting);
+        } else if (e.isLongPress() || e.getEventTime() - e.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
+            hubLetter = null;
+            hubSpent = code;
+            Haptics.hold(hub);
+            Shortcuts.run(this, Shortcuts.forKey(this, (char) waiting.getUnicodeChar()));
+        }
+        return true;
+    }
+
     // What the finger does on a keyboard that feels it (a Titan's) ends here, since no view
     // reads it: it moves the focus as the trackpad does.
     @Override
@@ -2216,6 +2260,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 if (!down) onBackPressed();
                 return true;
             }
+            if (hubLetter(e)) return true;
             boolean arrow = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                     || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
                     || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_TAB;

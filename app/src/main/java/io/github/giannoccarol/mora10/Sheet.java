@@ -285,6 +285,116 @@ public final class Sheet extends Dialog {
     }
 
     /**
+     * A row of discs under a name, one of them ringed: a colour to choose, or none. The panel stays.
+     *
+     * @param names what each is called, the first being "none"
+     * @param current 0 for none, 1 and up for a colour
+     */
+    public Sheet colours(CharSequence name, final int[] colours, final String[] names, int current, final Picked picked) {
+        final Context c = getContext();
+        TextView t = Ui.line(c, 23, look.textDim, Ui.regular);
+        t.setText(name);
+        Ui.pad(t, 30, 6, 30, 4);
+        target.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        final LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Ui.pad(row, 18, 0, 18, 10);
+        final ArrayList<Disc> all = new ArrayList<>();
+        for (int i = 0; i <= colours.length; i++) {
+            final int index = i;
+            final Disc d = new Disc(c, look, i == 0 ? 0 : colours[i - 1]);
+            d.setContentDescription(name + ", " + names[i]);
+            d.setSelected(i == current);
+            d.setOnClickListener(v -> {
+                if (d.isSelected()) return;
+                Haptics.tick(d);
+                for (Disc o : all) o.setSelected(o == d);
+                picked.onPicked(index);
+            });
+            all.add(d);
+            row.addView(d, new LinearLayout.LayoutParams(0, Ui.u(68), 1f));
+        }
+        target.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return this;
+    }
+
+    /** One colour to choose, or none: an empty disc with a stroke through it. */
+    private static final class Disc extends View {
+        private final Look look;
+        private final int colour;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Motion.Level lit = Motion.Level.press(this);
+        private final Motion.Level chosen = Motion.Level.press(this);
+
+        Disc(Context c, Look look, int colour) {
+            super(c);
+            this.look = look;
+            this.colour = colour;
+            setFocusable(true);
+            setDefaultFocusHighlightEnabled(false);
+            setClickable(true);
+        }
+
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            lit.set(isPressed() || isFocused());
+            chosen.set(isSelected());
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            lit.jump(isPressed() || isFocused());
+            chosen.jump(isSelected());
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float x = getWidth() / 2f;
+            float y = getHeight() / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(look.tonal, Math.max(0f, Math.min(1f, lit.get()))));
+            c.drawCircle(x, y, Ui.uf(32), paint);
+            paint.setColor(colour);
+            if (colour != 0) c.drawCircle(x, y, Ui.uf(17), paint);
+            paint.setStyle(Paint.Style.STROKE);
+            if (colour == 0) {
+                paint.setColor(look.textFaint);
+                paint.setStrokeWidth(Ui.uf(2.2f));
+                c.drawCircle(x, y, Ui.uf(16), paint);
+                float d = Ui.uf(11.3f);
+                c.drawLine(x - d, y + d, x + d, y - d, paint);
+            }
+            float on = Math.max(0f, Math.min(1f, chosen.get()));
+            if (on > 0f) {
+                paint.setColor(Ui.withAlpha(look.text, on));
+                paint.setStrokeWidth(Ui.uf(2.6f));
+                c.drawCircle(x, y, Ui.uf(24), paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) && !event.isCanceled()) {
+                performClick();
+                return true;
+            }
+            return super.onKeyUp(keyCode, event);
+        }
+    }
+
+    /** With several fields, the one the panel opens on. */
+    public Sheet begin(View v) {
+        first = v;
+        chosen = v;
+        return this;
+    }
+
+    /**
      * A column of the caller's own, as wide as the panel, for entries that change while the panel
      * is up (what a search finds): empty it, call {@link #into} with it and add them again.
      */

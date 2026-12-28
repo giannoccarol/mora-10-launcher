@@ -172,10 +172,15 @@ closes them, and closing one only empties its frame, which is still there to ope
 - **Accounts** narrow the list: all, priority, unread, flagged, later, notifications, text
   messages, calls, and one account for each messaging, mail or social app that has written to the
   Hub (one for each mailbox, when a mail app says which). Each app has rules of its own: how its
-  entries show, muted, priority, its place in the list.
+  entries show, muted, priority, a colour drawn beside its entries, and where it is seen (in the
+  Hub, by itself, or both). An account held in the panel shows its rules; held and dragged, it
+  takes another place.
+- **Priority by words.** A rule with words, with names, or with both, for one app or for all: a
+  message that has them goes under Priority as it arrives.
 - **Sorting through it.** Hold a row for its menu (Flag, Later, Delete, and the app's own first
-  action), or touch Tidy up at the top right for a key on every row that removes it; a delete can
-  be undone. Rows can be picked and dealt with together. As on BB10 a drag to the left sends the
+  action), or touch Tidy up at the top right for two keys on every row, Flag and Delete unless
+  you choose others; a delete can be undone. Hold the name of a day to mark as read, or to
+  delete, that day or all that came before it. Rows can be picked and dealt with together. As on BB10 a drag to the left sends the
   Hub away from anywhere on the list and one to the right opens the accounts. A row can instead
   be dragged to the left for its actions (Settings, Hub, Gestures; off at first): the Hub then
   goes away only from its edges, which is why it is not the way it comes. A pinch narrows the list to the unread, as
@@ -194,11 +199,15 @@ closes them, and closing one only empties its frame, which is still there to ope
   every app. Compose starts from who: people who wrote lately, the
   conversations apps publish, contacts.
 - **Agenda.** Pulling the list down at its top brings the day's and tomorrow's appointments and
-  the next alarm over it, as the calendar did on BB10.
+  the next alarm over it, as the calendar did on BB10. An appointment says in how long it begins,
+  and the strip beside it how sure it is: whole, in pieces when it is tentative, an outline when
+  it leaves the time free.
 - **The keys at the foot** lie over the list, with no band behind them: the rows pass under
   them and show between one key and the next. Writing, the main action, is a disc among the
   keys that stands above them, as the main action did on BB10's bar.
-- **Search** looks through every message kept, and opens the entry at the one found.
+- **Search** looks through every message kept, and opens the entry at the one found. Three keys
+  narrow it: who wrote or what it says, only entries with pictures, how far back. The last
+  searches are under the field.
 - **The phone's own calls and text messages** (not in the Google Play build, whose rules keep
   the call log and text messages from a launcher). Once allowed in the Hub's settings, calls come
   from the call log, one row for each number with every call behind it and keys to call back and
@@ -358,7 +367,7 @@ as TalkBack uses them.
 | Moving icons | Menu → Move, then the arrows move the icon and Enter drops it |
 | Active Frames | Enter: resume · Del: close · Menu: pin, move, app info · while moving, arrows: another place, Enter or Back: done |
 | Widgets | Menu, or Enter held: arrange the widget · arrows: move it · Shift+arrows: its width and rows · Del: take it off · Enter or Back: done |
-| Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda |
+| Hub | T top · B bottom · N next · P previous · U next unread · R reply · C compose · S search · A accounts · M read/unread · W flag · L later · X pick · Shift+N/P: pick while moving · Del delete · Menu: actions · Up from the first row: agenda · a letter held: its shortcut, as on the home |
 | Conversation | Enter: send · Shift+Enter: new line · Menu: actions |
 | Search | Enter: the first result · Shift+Enter: the other thing it can do · Tab: next kind of result · Menu: more to do with it · Up: the results |
 
@@ -500,6 +509,11 @@ Version 0.7.18 is about the icons: what an app offers from its icon is in the ic
 being installed shows how far it is, icons can be themed or come from a pack, and the whole
 arrangement can be saved to a file and brought back:
 [0.7.18](docs/release/release-0.7.18.md). Checked on the emulators, not on a phone.
+
+Version 0.7.19 is about sorting the Hub: accounts with a colour and a place, priority by words,
+two keys of your choice while tidying up, whole days dealt with at once, a search that can be
+narrowed, and an agenda that says how near things are:
+[0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

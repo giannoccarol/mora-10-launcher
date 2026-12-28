@@ -33,7 +33,9 @@ non vengono da Google Play" più sotto.
   cambi; le voci che contrassegni restano finché non le elimini. Con una voce conserva, nella
   stessa memoria privata, una piccola copia della foto del mittente e delle immagini portate
   dalla notifica (le immagini si possono disattivare), e ciò che hai scritto in risposta senza
-  inviarlo. "Svuota l'Hub" nelle impostazioni cancella tutto in qualsiasi momento. Quando rispondi
+  inviarlo. "Svuota l'Hub" nelle impostazioni cancella tutto in qualsiasi momento. Lì restano anche
+  le parole e i nomi che scrivi come regole per ciò che va in Priorità, finché non elimini la
+  regola; sono confrontati con i messaggi sul telefono. Quando rispondi
   dall'Hub, il launcher passa il testo all'app che ha pubblicato la notifica, attraverso il
   pulsante di risposta che quell'app mette a disposizione; è quell'app a inviarlo, secondo la sua
   informativa.
@@ -60,7 +62,8 @@ non vengono da Google Play" più sotto.
   launcher. "Dimentica gli avvii" nelle impostazioni azzera i conteggi, e con la pagina spenta
   non viene contato nulla.
 - **Ciò che scegli nella ricerca.** Per mettere per primo quello che apri di solito, la ricerca
-  ricorda quali risultati hai scelto, per quali lettere, e le ultime ricerche. Resta nella memoria
+  ricorda quali risultati hai scelto, per quali lettere, e le ultime ricerche, comprese quelle
+  fatte dentro l'Hub. Resta nella memoria
   privata del launcher; puoi svuotarla o disattivarla dalle impostazioni.
 - **I widget.** Un widget di un'altra app che metti nella pagina dei widget è disegnato da
   quell'app; il launcher gli dà un posto e non legge ciò che mostra. I widget del launcher mostrano
@@ -79,8 +82,8 @@ non vengono da Google Play" più sotto.
   "Salva in un file", nelle impostazioni, le scrive in un file nel posto che scegli, solo quando
   lo chiedi: quali app sono nella home e dove, le cartelle, le app fissate e nascoste, le
   impostazioni, come l'Hub tratta ciascuna app, e i widget del launcher con ciò che contengono,
-  come il testo di una nota e le persone che hai scelto. Non contiene messaggi, notifiche né la
-  cronologia delle ricerche. Il launcher non manda quel file da nessuna parte; chi lo riceve da
+  come il testo di una nota e le persone che hai scelto. Non contiene messaggi, notifiche, la
+  cronologia delle ricerche né le tue regole per la Priorità. Il launcher non manda quel file da nessuna parte; chi lo riceve da
   te può leggerlo.
 
 ## Build che non vengono da Google Play

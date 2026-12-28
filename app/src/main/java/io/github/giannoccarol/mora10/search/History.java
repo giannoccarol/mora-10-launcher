@@ -78,6 +78,30 @@ public final class History {
         return out;
     }
 
+    /** The last things searched for in the Hub, the newest first. */
+    public static List<String> inHub(Context c) {
+        ArrayList<String> out = new ArrayList<>();
+        if (!on(c)) return out;
+        for (String line : sp(c).getString("hub", "").split("\n")) if (!line.isEmpty()) out.add(line);
+        return out;
+    }
+
+    /** Words searched for in the Hub that led to something. */
+    public static void searchedHub(Context c, String text) {
+        String words = text.trim().replace('\n', ' ');
+        if (!on(c) || words.length() < 2) return;
+        List<String> recent = inHub(c);
+        // What was typed on the way to it, or the same in other letters, gives way to it.
+        for (int i = recent.size() - 1; i >= 0; i--) if (recent.get(i).equalsIgnoreCase(words)) recent.remove(i);
+        recent.add(0, words);
+        while (recent.size() > RECENT) recent.remove(recent.size() - 1);
+        sp(c).edit().putString("hub", android.text.TextUtils.join("\n", recent)).apply();
+    }
+
+    public static void clearHub(Context c) {
+        sp(c).edit().remove("hub").apply();
+    }
+
     /** The results of one kind chosen most, by the beginning of their key ("app:"), the first being the most used. */
     public static List<String> top(Context c, String prefix, int max) {
         ArrayList<String> keys = new ArrayList<>();

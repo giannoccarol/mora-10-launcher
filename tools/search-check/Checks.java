@@ -2,6 +2,7 @@
  * Copyright 2026 Lorenzo Giannoccaro
  * SPDX-License-Identifier: Apache-2.0
  */
+import io.github.giannoccarol.mora10.hub.WordRule;
 import io.github.giannoccarol.mora10.search.Calc;
 import io.github.giannoccarol.mora10.search.Units;
 import io.github.giannoccarol.mora10.search.Verbs;
@@ -138,7 +139,33 @@ public final class Checks {
         }
     }
 
+    /** A rule of the Hub ("words | from whom | app") against a message ("app | who | what"). */
+    private static void rule(String rule, String message, boolean want) {
+        String[] r = rule.split("\\|", -1);
+        String[] m = message.split("\\|", -1);
+        boolean got = new WordRule(r[0], r[1], r[2].trim()).matches(m[0].trim(), m[1].trim(), m[2].trim());
+        same("rule " + rule + " / " + message, String.valueOf(got), String.valueOf(want));
+    }
+
     public static void main(String[] args) throws java.io.IOException {
+        rule("invoice, urgent||", "mail | Elena | Your invoice is ready", true);
+        rule("invoice, urgent||", "chat | Luca | This is URGENT!", true);
+        rule("invoice, urgent||", "chat | Luca | Not so urgently", false);
+        rule("invoice||", "mail | Invoice 42 | Hello", true);
+        rule("train late||", "chat | Luca | The train, late again", true);
+        rule("train late||", "chat | Luca | Late, the train", false);
+        rule("perché||", "chat | Luca | perche no", true);
+        rule("|anna|", "chat | Anna Ferri | Hi", true);
+        rule("|anna|", "chat | Joanna | Hi", false);
+        rule("dinner|anna, giulia|", "chat | Giulia Conti | Dinner tonight?", true);
+        rule("dinner|anna, giulia|", "chat | Marco | Dinner tonight?", false);
+        rule("dinner|anna|", "chat | Anna | Hi", false);
+        rule("dinner||mail", "chat | Anna | dinner", false);
+        rule("dinner||mail", "mail | Anna | dinner", true);
+        rule("||mail", "mail | Anna | dinner", false);
+        rule(" , ;||", "mail | Anna | dinner", false);
+        rule("срочно||", "chat | Olga | Срочно!", true);
+
         sum("2+2", '.', "4");
         sum("2 + 3 * 4", '.', "14");
         sum("(2 + 3) * 4", '.', "20");

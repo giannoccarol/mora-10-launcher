@@ -55,6 +55,19 @@ public final class HubItem {
     /** When the entry was last read: what came after is new when it is opened. */
     public long seen;
 
+    /**
+     * The user's words for priority were in a line before the last one, which had not been read
+     * when the next came: the entry stays a priority until something is said after it is read.
+     */
+    public boolean held;
+
+    // What those words say of the line it shows: worked out by HubStore when it is asked, and again
+    // when the entry or the words change. Not kept in the database.
+    int judged;
+    String judgedTitle;
+    String judgedText;
+    boolean byWords;
+
     /** One message of a conversation. */
     public static final class Msg {
         public String sender;

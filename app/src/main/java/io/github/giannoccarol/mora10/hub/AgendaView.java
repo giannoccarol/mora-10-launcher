@@ -111,7 +111,21 @@ final class AgendaView extends LinearLayout {
             return;
         }
         Agenda.load(c, days(c), this::fill);
+        removeCallbacks(minute);
+        postDelayed(minute, 60000 - System.currentTimeMillis() % 60000 + 50);
     }
+
+    /** While it is in sight, how near each appointment is goes on with the clock. */
+    private final Runnable minute = new Runnable() {
+        @Override
+        public void run() {
+            if (!isShown()) return;
+            for (int i = 0; i < rows.getChildCount(); i++) {
+                if (rows.getChildAt(i) instanceof Row) ((Row) rows.getChildAt(i)).clock();
+            }
+            postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
+        }
+    };
 
     /** How many days the agenda covers, as chosen: today, today and tomorrow, or a week. */
     static int days(Context c) {
@@ -177,6 +191,7 @@ final class AgendaView extends LinearLayout {
                 String to = e.allDay ? "" : DateFormat.getTimeFormat(c).format(e.end);
                 String title = TextUtils.isEmpty(e.title) ? c.getString(R.string.agenda_untitled) : e.title;
                 Row r = new Row(c, null, e.color, from, to, title, e.place);
+                r.of(e);
                 r.setOnClickListener(v -> home.startSafely(new Intent(Intent.ACTION_VIEW, Agenda.uriOf(e))
                         .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.begin)
                         .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.end), null));
@@ -210,6 +225,10 @@ final class AgendaView extends LinearLayout {
         private final String to;
         private final String title;
         private final String place;
+        private Agenda.Event event;
+        /** "Now", "In 20 min", or null; and whether that is a matter of minutes. */
+        private String near;
+        private boolean pressing;
 
         Row(Context c, String glyph, int color, String from, String to, String title, String place) {
             super(c);
@@ -223,6 +242,49 @@ final class AgendaView extends LinearLayout {
             setClickable(true);
             setDefaultFocusHighlightEnabled(false);
             setContentDescription(from + " " + title);
+        }
+
+        void of(Agenda.Event e) {
+            event = e;
+            clock();
+        }
+
+        void clock() {
+            if (event == null) return;
+            long now = System.currentTimeMillis();
+            near = Agenda.near(getContext(), event, now);
+            pressing = Agenda.pressing(event, now);
+            String taken = event.taken == Agenda.FREE ? ", " + getContext().getString(R.string.agenda_free)
+                    : event.taken == Agenda.TENTATIVE ? ", " + getContext().getString(R.string.agenda_tentative) : "";
+            setContentDescription(from + " " + title + taken + (near == null ? "" : ", " + near));
+            invalidate();
+        }
+
+        /**
+         * The strip in the calendar's colour says how the time is taken: whole when it is, in
+         * pieces when it is not sure, an outline when the event leaves the time free.
+         */
+        private void drawStrip(Canvas c, float x, int h) {
+            float top = Ui.uf(14);
+            float foot = h - Ui.uf(14);
+            paint.setColor(color);
+            if (event != null && event.taken == Agenda.FREE) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Ui.uf(1.6f));
+                float in = Ui.uf(0.8f);
+                rect.set(x + in, top + in, x + Ui.uf(6) - in, foot - in);
+                c.drawRoundRect(rect, Ui.uf(2.2f), Ui.uf(2.2f), paint);
+                paint.setStyle(Paint.Style.FILL);
+                return;
+            }
+            int pieces = event != null && event.taken == Agenda.TENTATIVE ? 4 : 1;
+            float gap = Ui.uf(5);
+            float each = (foot - top - gap * (pieces - 1)) / pieces;
+            for (int i = 0; i < pieces; i++) {
+                float y = top + i * (each + gap);
+                rect.set(x, y, x + Ui.uf(6), y + each);
+                c.drawRoundRect(rect, Ui.uf(pieces > 1 ? 1.5f : 3), Ui.uf(pieces > 1 ? 1.5f : 3), paint);
+            }
         }
 
         @Override
@@ -257,9 +319,7 @@ final class AgendaView extends LinearLayout {
                 Glyph.draw(c, glyph, x, h / 2f - g / 2f, g, paint, 1.9f, scratch);
                 paint.setStyle(Paint.Style.FILL);
             } else {
-                rect.set(x, Ui.uf(14), x + Ui.uf(6), h - Ui.uf(14));
-                paint.setColor(color);
-                c.drawRoundRect(rect, Ui.uf(3), Ui.uf(3), paint);
+                drawStrip(c, x, h);
             }
             float tx = x + Ui.uf(40);
             boolean two = !TextUtils.isEmpty(to);
@@ -276,6 +336,14 @@ final class AgendaView extends LinearLayout {
             float left = tx + Ui.uf(128);
             float room = w - left - Ui.uf(24);
             boolean where = !TextUtils.isEmpty(place);
+            if (near != null) {
+                tp.setTypeface(pressing ? Ui.semibold : Ui.regular);
+                tp.setTextSize(Ui.uf(21));
+                tp.setColor(pressing ? look.accent : look.textDim);
+                float nw = tp.measureText(near);
+                c.drawText(near, w - Ui.uf(28) - nw, where ? h / 2f - Ui.uf(5) : h / 2f + Ui.uf(8), tp);
+                room -= nw + Ui.uf(18);
+            }
             tp.setTypeface(Ui.regular);
             tp.setTextSize(Ui.uf(27));
             tp.setColor(look.text);
@@ -284,6 +352,7 @@ final class AgendaView extends LinearLayout {
             if (where) {
                 tp.setTextSize(Ui.uf(21));
                 tp.setColor(look.textDim);
+                room = w - left - Ui.uf(24);
                 c.drawText(TextUtils.ellipsize(place, tp, room, TextUtils.TruncateAt.END).toString(), left,
                         h / 2f + Ui.uf(24), tp);
             }

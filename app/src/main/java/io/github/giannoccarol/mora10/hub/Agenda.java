@@ -37,6 +37,44 @@ public final class Agenda {
         public long end;
         public boolean allDay;
         public int color;
+        /** How the time is taken: one of BUSY, FREE, TENTATIVE. */
+        public int taken;
+    }
+
+    public static final int BUSY = 0;
+    public static final int FREE = 1;
+    public static final int TENTATIVE = 2;
+
+    /** How far ahead an event says in how long it begins. */
+    private static final long NEAR = 6 * 60 * 60 * 1000L;
+
+    /**
+     * How near an event is, in a few letters: "Now", "< 5 min", "In 20 min", "In 2 h"; null for one
+     * that is over, that is further off, or that has no hour.
+     */
+    public static String near(Context c, Event e, long now) {
+        if (e.allDay || now >= e.end || e.begin - now > NEAR) return null;
+        if (now >= e.begin) return c.getString(io.github.giannoccarol.mora10.R.string.agenda_now);
+        int min = (int) ((e.begin - now + 59999) / 60000);
+        if (min < 5) return c.getString(io.github.giannoccarol.mora10.R.string.agenda_soon);
+        if (min < 60) return c.getString(io.github.giannoccarol.mora10.R.string.agenda_in_min, min);
+        // Past the hour the minutes go by fives.
+        min = (min + 2) / 5 * 5;
+        return min % 60 == 0 ? c.getString(io.github.giannoccarol.mora10.R.string.agenda_in_hours, min / 60)
+                : c.getString(io.github.giannoccarol.mora10.R.string.agenda_in_both, min / 60, min % 60);
+    }
+
+    /** On, or about to be: when it says "Now" or "< 5 min". */
+    static boolean pressing(Event e, long now) {
+        return !e.allDay && now < e.end && e.begin - now <= 4 * 60 * 1000L;
+    }
+
+    private static int taken(Cursor cur, int availability, int status) {
+        int a = cur.isNull(availability) ? BUSY : cur.getInt(availability);
+        // An invitation not answered yet is as little sure as an event marked so.
+        boolean unsure = !cur.isNull(status) && cur.getInt(status) == CalendarContract.Events.STATUS_TENTATIVE;
+        if (a == CalendarContract.Events.AVAILABILITY_FREE) return FREE;
+        return unsure || a == CalendarContract.Events.AVAILABILITY_TENTATIVE ? TENTATIVE : BUSY;
     }
 
     public interface Callback {
@@ -91,7 +129,8 @@ public final class Agenda {
                 new String[] {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE,
                         CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.BEGIN,
                         CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
-                        CalendarContract.Instances.DISPLAY_COLOR},
+                        CalendarContract.Instances.DISPLAY_COLOR, CalendarContract.Instances.AVAILABILITY,
+                        CalendarContract.Instances.STATUS},
                 CalendarContract.Instances.VISIBLE + "=1", null, CalendarContract.Instances.BEGIN + " ASC")) {
             while (cur != null && cur.moveToNext()) {
                 Event e = new Event();
@@ -102,6 +141,7 @@ public final class Agenda {
                 e.end = cur.getLong(4);
                 e.allDay = cur.getInt(5) != 0;
                 e.color = cur.getInt(6) | 0xFF000000;
+                e.taken = taken(cur, 7, 8);
                 if (e.allDay) {
                     // A whole day is kept in universal time: brought to the phone's own midnights.
                     e.begin -= offset;
@@ -136,7 +176,8 @@ public final class Agenda {
                 new String[] {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE,
                         CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.BEGIN,
                         CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
-                        CalendarContract.Instances.DISPLAY_COLOR},
+                        CalendarContract.Instances.DISPLAY_COLOR, CalendarContract.Instances.AVAILABILITY,
+                        CalendarContract.Instances.STATUS},
                 CalendarContract.Instances.VISIBLE + "=1 AND (" + CalendarContract.Instances.TITLE + " LIKE ? OR "
                         + CalendarContract.Instances.EVENT_LOCATION + " LIKE ?)",
                 new String[] {like, like}, CalendarContract.Instances.BEGIN + " ASC")) {
@@ -149,6 +190,7 @@ public final class Agenda {
                 e.end = cur.getLong(4);
                 e.allDay = cur.getInt(5) != 0;
                 e.color = cur.getInt(6) | 0xFF000000;
+                e.taken = taken(cur, 7, 8);
                 if (e.allDay) {
                     e.begin -= offset;
                     e.end -= offset;

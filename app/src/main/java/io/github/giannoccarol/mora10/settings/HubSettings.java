@@ -24,6 +24,7 @@ import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubItem;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.hub.People;
+import io.github.giannoccarol.mora10.hub.PriorityRules;
 import io.github.giannoccarol.mora10.hub.Sources;
 
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ final class HubSettings {
         int accounts = Accounts.build(a, store, true).size() - 1;
         a.row(a.getString(R.string.hub_accounts), a.getString(R.string.set_hub_accounts_sum), String.valueOf(accounts),
                 () -> showAccounts(a));
+        a.row(a.getString(R.string.set_hub_words), a.getString(R.string.set_hub_words_sum),
+                String.valueOf(store.wordRules().size()), () -> PriorityRules.show(a, store, a::build));
         int senders = store.senderRules().size();
         a.row(a.getString(R.string.set_hub_senders), a.getString(R.string.set_hub_senders_sum), String.valueOf(senders),
                 () -> showSenders(a));
@@ -57,6 +60,12 @@ final class HubSettings {
         a.toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
         a.toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
         a.toggle(R.string.set_hub_stacks, R.string.set_hub_stacks_sum, Prefs.HUB_STACKS, true);
+
+        final int app = R.string.set_hub_tidy_app;
+        a.pickOne(R.string.set_hub_tidy_1, Prefs.HUB_TIDY_1, Glyph.TIDY, new int[] {R.string.hub_flag,
+                R.string.hub_mark_read, R.string.hub_later, app, R.string.delete, R.string.set_hub_tidy_none});
+        a.pickOne(R.string.set_hub_tidy_2, Prefs.HUB_TIDY_2, Glyph.TIDY, new int[] {R.string.delete,
+                R.string.hub_mark_read, R.string.hub_later, app, R.string.hub_flag, R.string.set_hub_tidy_none});
 
         a.header(R.string.set_grp_hub_gestures);
         a.toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE,
@@ -150,8 +159,12 @@ final class HubSettings {
                 if (store.appMuted(acc.pkg)) said.add(a.getString(R.string.hub_rule_muted));
                 if (store.appPriority(acc.pkg)) said.add(a.getString(R.string.hub_rule_priority));
                 if (acc.sub != null) said.add(Accounts.label(a, acc.pkg));
-            } else if (acc.type != Accounts.FLAGGED && acc.type != Accounts.LATER && !store.accountShown(acc.type)) {
-                said.add(a.getString(R.string.hub_rule_not_listed));
+            }
+            int place = store.accountPlace(acc);
+            if (acc.type != Accounts.FLAGGED && acc.type != Accounts.LATER && place != Accounts.BOTH) {
+                said.add(a.getString(place == Accounts.ALONE ? R.string.hub_rule_place_alone
+                        : acc.type == Accounts.PRIORITY || acc.type == Accounts.UNREAD ? R.string.hub_rule_not_listed
+                        : R.string.hub_rule_place_hub));
             }
             s.choice(acc.glyph, acc.icon, acc.label, said.isEmpty() ? null : TextUtils.join(" · ", said), false,
                     () -> AccountRules.show(a, store, acc, a::build));

@@ -73,6 +73,8 @@ public final class Backup {
         NUMBERS.put(Prefs.FRAME_ROWS, new int[] {0, 3});
         NUMBERS.put(Prefs.HUB_SWIPE_ACTION, new int[] {0, 3});
         NUMBERS.put(Prefs.HUB_PINCH, new int[] {0, 2});
+        NUMBERS.put(Prefs.HUB_TIDY_1, new int[] {0, 5});
+        NUMBERS.put(Prefs.HUB_TIDY_2, new int[] {0, 5});
         NUMBERS.put(Prefs.HUB_START, new int[] {0, 1});
         NUMBERS.put(Prefs.HUB_AGENDA_DAYS, new int[] {0, 2});
         NUMBERS.put(Prefs.HUB_THEME, new int[] {0, 2});

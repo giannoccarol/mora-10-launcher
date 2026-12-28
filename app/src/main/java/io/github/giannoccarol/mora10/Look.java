@@ -43,6 +43,8 @@ public final class Look {
     /** The accent as a fill and the ink on it: the same in every theme, and on the home. */
     public static final int ACCENT_FILL = 0xFF0092CC;
     public static final int ON_ACCENT = 0xFFFFFFFF;
+    /** The colours an account of the Hub can be told by: blue, green, orange, pink, violet. */
+    public static final int[] MARKS = {0xFF0092CC, 0xFF4FA83D, 0xFFE88B1A, 0xFFDD4B8E, 0xFF8A63D2};
 
     public final boolean dark;
     /** Dark with LineageOS's black theme: black behind and on panels, neutral grey keys. */

@@ -55,7 +55,8 @@ import java.util.WeakHashMap;
  * A row dragged to the left shows what can be done with it (put it off, flag it, delete it, and
  * the app's own first action); dragged all the way, it does the one the user chose. A pinch
  * narrows the list. While picking, a touch marks rows instead of opening them. An app's plain
- * notifications of one day are gathered in one row, which opens out at a touch.
+ * notifications of one day are gathered in one row, which opens out at a touch. The name of a day
+ * held offers what can be done with that day and with everything before it.
  */
 final class HubList extends ListView {
     interface Host {
@@ -68,6 +69,9 @@ final class HubList extends ListView {
 
         /** Fingers closed on the list (true) or opened on it. */
         void pinch(boolean in);
+
+        /** The name of a day was held: what can be done with that day and with what is before it. */
+        void day(HubItem first, String name);
 
         /** The rows picked changed. */
         void picked();
@@ -84,12 +88,20 @@ final class HubList extends ListView {
     static final int ACT_FLAG = 2;
     static final int ACT_APP = 3;
     static final int ACT_NONE = 4;
+    static final int ACT_READ = 5;
+
+    /** What the two keys of a row can be while tidying up, the first of each being the usual one. */
+    public static final int[] TIDY_1 = {ACT_FLAG, ACT_READ, ACT_LATER, ACT_APP, ACT_DELETE, ACT_NONE};
+    public static final int[] TIDY_2 = {ACT_DELETE, ACT_READ, ACT_LATER, ACT_APP, ACT_FLAG, ACT_NONE};
 
     private static final int ROW_H = 104;
     /** With room for it (a tall screen), a row shows two lines of what was said. */
     private static final int ROW_H2 = 134;
     private static final int DAY_H = 58;
-    private static final int ACTION_W = 82;
+    /** A row's key while tidying up. */
+    private static final int TIDY_W = 72;
+    /** The strip in an account's colour, at the left end of its rows. */
+    private static final int STRIP_W = 6;
     private static final int KEY_W = 96;
     /** A row's notifications are gathered from this many on. */
     private static final int PILE_FROM = 3;
@@ -140,11 +152,13 @@ final class HubList extends ListView {
     private final ScaleGestureDetector pinch;
     private final int slop;
     private final Runnable facesChanged = this::redraw;
-    /** Tidying up: every row shows a mark that removes it at a touch. Off unless asked for. */
+    /** Tidying up: every row shows two keys, chosen in the settings. Off unless asked for. */
     private boolean tidy;
+    private int[] tidyKeys = {};
     private boolean picking;
     private boolean twoLines;
     private float lastTouchX = -1;
+    private float lastTouchY = -1;
 
     // A row being dragged, and the one left open with its keys showing.
     private ItemRow dragged;
@@ -174,12 +188,16 @@ final class HubList extends ListView {
         setAdapter(adapter);
         setOnItemClickListener((parent, view, position, id) -> {
             final Entry e = entries.get(position);
+            // The name of the day is not the row under it.
+            if (onDay(view)) return;
             if (picking) {
                 togglePick(e.all());
-            } else if (tidy && isInTouchMode() && lastTouchX > getWidth() - Ui.u(SIDE + ACTION_W)) {
-                // While tidying, the mark at the right end of a row removes it without opening it.
-                // Deleting waits for the touch to finish, so the list is not rebuilt under the finger.
-                post(() -> host.act(ACT_DELETE, e.all()));
+            } else if (tidy && isInTouchMode() && lastTouchX > getWidth() - Ui.u(SIDE + TIDY_W * tidyKeys.length)) {
+                // While tidying, the keys at the right end of a row act on it without opening it.
+                // That waits for the touch to finish, so the list is not rebuilt under the finger.
+                int key = (int) ((lastTouchX - getWidth() + Ui.u(SIDE + TIDY_W * tidyKeys.length)) / Ui.u(TIDY_W));
+                final int action = ((ItemRow) view).tidyAction(Math.max(0, Math.min(tidyKeys.length - 1, key)));
+                if (action != ACT_NONE) post(() -> host.act(action, e.all()));
             } else if (e.pile != null) {
                 opened.add(e.pileKey);
                 show(new ArrayList<>(shown), false, found);
@@ -189,8 +207,14 @@ final class HubList extends ListView {
         });
         setOnItemLongClickListener((parent, view, position, id) -> {
             Entry e = entries.get(position);
-            if (picking) togglePick(e.all());
-            else host.menu(e.item);
+            if (onDay(view)) {
+                Haptics.hold(view);
+                host.day(e.item, e.header);
+            } else if (picking) {
+                togglePick(e.all());
+            } else {
+                host.menu(e.item);
+            }
             return true;
         });
         setOnScrollListener(new OnScrollListener() {
@@ -278,6 +302,14 @@ final class HubList extends ListView {
     void setTidy(boolean on) {
         if (tidy == on) return;
         tidy = on;
+        if (on) {
+            int one = TIDY_1[Math.max(0, Math.min(5, Prefs.get(getContext()).getInt(Prefs.HUB_TIDY_1, 0)))];
+            int two = TIDY_2[Math.max(0, Math.min(5, Prefs.get(getContext()).getInt(Prefs.HUB_TIDY_2, 0)))];
+            // One key where the other is none or the same; with none at all there would be nothing to tidy with.
+            if (one == two) one = ACT_NONE;
+            tidyKeys = one != ACT_NONE && two != ACT_NONE ? new int[] {one, two}
+                    : new int[] {one != ACT_NONE ? one : two != ACT_NONE ? two : ACT_DELETE};
+        }
         closeOpen(false);
         adapter.notifyDataSetChanged();
     }
@@ -431,6 +463,11 @@ final class HubList extends ListView {
         return rowAt(x, y) != null;
     }
 
+    /** Whether the finger is on the name of the day over this row, and not on the row. */
+    private boolean onDay(View row) {
+        return isInTouchMode() && row instanceof ItemRow && lastTouchY < ((ItemRow) row).entryTop();
+    }
+
     private ItemRow rowAt(float x, float y) {
         int pos = pointToPosition((int) x, (int) y);
         if (pos == INVALID_POSITION) return null;
@@ -454,6 +491,7 @@ final class HubList extends ListView {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         lastTouchX = e.getX();
+        lastTouchY = e.getY();
         finger.add(e);
         pinch.onTouchEvent(e);
         if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && dragged != null) {
@@ -705,7 +743,7 @@ final class HubList extends ListView {
         return it.conv != null ? "c" + it.pkg + it.conv : "i" + it.id;
     }
 
-    private String dayLabel(long time) {
+    String dayLabel(long time) {
         if (DateUtils.isToday(time)) return getContext().getString(R.string.today);
         if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return getContext().getString(R.string.yesterday);
         String s = DateUtils.formatDateTime(getContext(), time, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY);
@@ -780,6 +818,8 @@ final class HubList extends ListView {
         private boolean unread;
         private boolean starred;
         private boolean muted;
+        /** The colour of its account, or 0. */
+        private int strip;
         /** Words typed in answer and not sent: the row says so in place of the last message. */
         private boolean draft;
         /** The app's own first action for this notification, offered among the row's keys. */
@@ -824,6 +864,8 @@ final class HubList extends ListView {
                     : DateUtils.formatDateTime(c, item.time, DateUtils.FORMAT_SHOW_DATE
                             | DateUtils.FORMAT_NUMERIC_DATE | DateUtils.FORMAT_NO_YEAR);
             unread = e.unread();
+            int mark = store.colourOf(item);
+            strip = mark > 0 && mark <= Look.MARKS.length ? Look.MARKS[mark - 1] : 0;
             quick = null;
             if (e.pile != null) {
                 person = false;
@@ -844,7 +886,7 @@ final class HubList extends ListView {
                 body = body.replace('\n', ' ');
                 // A picture sent without a word still says what it is.
                 if (body.isEmpty() && item.pic != null) body = c.getString(R.string.hub_picture);
-                starred = item.important || store.prioritySender(item);
+                starred = item.important || store.prioritySender(item) || store.byWords(item);
                 muted = store.isMuted(item);
                 StatusBarNotification sbn = store.lastFor(item);
                 if (sbn != null && sbn.getNotification().actions != null) {
@@ -951,6 +993,54 @@ final class HubList extends ListView {
             return i >= 0 && i < keys.length ? keys[i] : -1;
         }
 
+        /** What a key of this row does while tidying up: nothing where it does not apply to the row. */
+        int tidyAction(int key) {
+            int action = tidyKeys[key];
+            if (action == ACT_APP && quick == null) return ACT_NONE;
+            // The phone's own records cannot be put off.
+            if (action == ACT_LATER && item.source != HubItem.SRC_NOTIFICATION) return ACT_NONE;
+            return action;
+        }
+
+        /** The two keys, line drawings with a line before each. */
+        private float drawTidy(Canvas c, float r, int h) {
+            float left = r - tidyKeys.length * Ui.uf(TIDY_W);
+            for (int i = 0; i < tidyKeys.length; i++) {
+                float x = left + i * Ui.uf(TIDY_W);
+                String glyph;
+                int ink = look.textDim;
+                switch (tidyAction(i)) {
+                    case ACT_DELETE:
+                        glyph = Glyph.TRASH;
+                        ink = look.danger;
+                        break;
+                    case ACT_FLAG:
+                        glyph = allFlagged() ? Glyph.FLAG_SOLID : Glyph.FLAG;
+                        if (allFlagged()) ink = look.accent;
+                        break;
+                    case ACT_READ:
+                        glyph = unread ? Glyph.UNREAD : Glyph.READ;
+                        if (unread) ink = look.accent;
+                        break;
+                    case ACT_LATER:
+                        glyph = Glyph.CLOCK;
+                        break;
+                    case ACT_APP:
+                        glyph = Glyph.ARCHIVE;
+                        break;
+                    default:
+                        continue;
+                }
+                paint.setColor(look.line);
+                c.drawRect(x, Ui.uf(16), x + Math.max(1, Ui.u(1.5f)), h - Ui.uf(16), paint);
+                float g = Ui.uf(30);
+                paint.setColor(ink);
+                Glyph.draw(c, glyph, x + (Ui.uf(TIDY_W) - g) / 2f, (h - g) / 2f, g, paint, 1.9f, scratch);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            return left - Ui.uf(14);
+        }
+
         private String keyGlyph(int action) {
             switch (action) {
                 case ACT_DELETE:
@@ -1048,7 +1138,7 @@ final class HubList extends ListView {
                 c.drawRect(0, 0, w, band, paint);
                 tp.setTypeface(Ui.regular);
                 tp.setTextSize(Ui.uf(23));
-                tp.setColor(look.textDim);
+                tp.setColor(isPressed() && onDay(this) ? look.accent : look.textDim);
                 c.drawText(header, Ui.uf(SIDE + 14), band - Ui.uf(16), tp);
             }
             c.save();
@@ -1068,7 +1158,7 @@ final class HubList extends ListView {
             shape.addRoundRect(rect, radii, Path.Direction.CW);
             paint.setStyle(Paint.Style.FILL);
             boolean picked = picking && picks.containsAll(entry.all());
-            boolean active = isSelected() || isPressed() || picked;
+            boolean active = isSelected() || (isPressed() && !onDay(this)) || picked;
             int fill = active ? look.tonal : look.surface;
             paint.setColor(fill);
             c.drawPath(shape, paint);
@@ -1094,6 +1184,10 @@ final class HubList extends ListView {
         }
 
         private void drawContent(Canvas c, float l, float r, int h, int fill) {
+            if (strip != 0) {
+                paint.setColor(strip);
+                c.drawRect(l, 0, l + Ui.uf(STRIP_W), h, paint);
+            }
             // Who or what it is from.
             float disc = Ui.uf(60);
             float ax = l + Ui.uf(18);
@@ -1169,19 +1263,7 @@ final class HubList extends ListView {
                 paint.setStyle(Paint.Style.FILL);
             }
 
-            // While tidying: a round mark that removes the entry.
-            float right = r - Ui.uf(22);
-            if (tidy) {
-                float key = Ui.uf(46);
-                float kx = r - Ui.uf(18) - key;
-                paint.setColor(look.dangerTonal);
-                c.drawCircle(kx + key / 2f, h / 2f, key / 2f, paint);
-                paint.setColor(look.danger);
-                float g = Ui.uf(20);
-                Glyph.draw(c, Glyph.CLOSE, kx + (key - g) / 2f, (h - g) / 2f, g, paint, 2.4f, scratch);
-                paint.setStyle(Paint.Style.FILL);
-                right = kx - Ui.uf(16);
-            }
+            float right = tidy ? drawTidy(c, r, h) : r - Ui.uf(22);
 
             float left = ax + disc + Ui.uf(18);
             tp.setTextSize(Ui.uf(20));

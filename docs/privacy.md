@@ -33,7 +33,9 @@ that are not from Google Play" below.
   change it; entries you flag are kept until you delete them. With an entry it keeps, in the same
   private storage, a small copy of the sender's picture and of the pictures the notification
   carried (you can turn the pictures off), and what you typed in answer and did not send. "Clear
-  the Hub" in the settings deletes all of it at any time. When you answer from the Hub,
+  the Hub" in the settings deletes all of it at any time. The words and the names you write as
+  rules for what goes under Priority are kept there too, until you delete the rule; they are
+  compared with the messages on the phone. When you answer from the Hub,
   the launcher hands your text to the app that posted the notification, through the reply button
   that app provides; that app sends it, under its own privacy policy.
 - **Contacts, only if you allow it.** To find people in search and to use them in actions such
@@ -58,8 +60,9 @@ that are not from Google Play" below.
   "Forget what was opened" in the settings empties the counts, and with the page turned off
   nothing is counted.
 - **What you choose in the search.** To put first what you usually open, the search remembers
-  which results you chose, for which letters, and your last few searches. It is kept in the
-  launcher's private storage; you can empty it or turn it off in the settings.
+  which results you chose, for which letters, and your last few searches, those made inside the
+  Hub included. It is kept in the launcher's private storage; you can empty it or turn it off in
+  the settings.
 - **Widgets.** A widget of another app that you put on the page of widgets is drawn by that app;
   the launcher gives it a place and does not read what it shows. The launcher's own widgets show
   what it already reads when you allowed it: the Hub, your appointments, your favourite contacts,
@@ -75,7 +78,8 @@ that are not from Google Play" below.
   settings writes them to a file in the place you choose, only when you ask for it: which apps are
   on the home and where, folders, pinned and hidden apps, the settings, how the Hub treats each
   app, and the launcher's own widgets with what is in them, such as the text of a note and the
-  people you chose. It holds no messages, no notifications and no search history. The launcher
+  people you chose. It holds no messages, no notifications, no search history and none of your
+  rules for Priority. The launcher
   does not send that file anywhere; anyone you give it to can read it.
 
 ## Builds that are not from Google Play

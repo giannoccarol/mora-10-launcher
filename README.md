@@ -502,18 +502,20 @@ available to the testers of the closed test on Google Play on 28 December 2026.
 Version 0.7.17 takes its sizes and the reach of its gestures from BB10, and brings back some of
 what BB10's home could do: frames put in order by hand, folders merged, a word after a gesture
 that failed, a bedside clock. Menus opened with the trackpad can be used with it again:
-[0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone; sent for review
-to the closed test on Google Play on 28 December 2026.
+[0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone; approved and
+available to the testers of the closed test on Google Play on 28 December 2026.
 
 Version 0.7.18 is about the icons: what an app offers from its icon is in the icon's menu, an app
 being installed shows how far it is, icons can be themed or come from a pack, and the whole
 arrangement can be saved to a file and brought back:
-[0.7.18](docs/release/release-0.7.18.md). Checked on the emulators, not on a phone.
+[0.7.18](docs/release/release-0.7.18.md). Checked on the emulators, not on a phone; it goes to
+Google Play inside 0.7.19.
 
 Version 0.7.19 is about sorting the Hub: accounts with a colour and a place, priority by words,
 two keys of your choice while tidying up, whole days dealt with at once, a search that can be
 narrowed, and an agenda that says how near things are:
-[0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone.
+[0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone; sent for review
+to the closed test on Google Play on 28 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

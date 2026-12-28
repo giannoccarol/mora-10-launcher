@@ -5,9 +5,10 @@ how the icons look, and a home that can be saved and brought back.
 
 ## Status
 
-Built on 28 December 2026. Not on GitHub's releases, nor sent to Google Play, yet.
+Built on 28 December 2026 and on GitHub, commit afed14e. Not sent to Google Play by itself: it
+reached it inside 0.7.19 (see [release-0.7.19.md](release-0.7.19.md)).
 
-Notes for Google Play:
+Notes written for Google Play, taken up in those of 0.7.19:
 
 ```
 <en-US>

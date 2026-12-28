@@ -5,24 +5,29 @@ one could not yet.
 
 ## Status
 
-Built on 28 December 2026. Not on GitHub's releases, nor sent to Google Play, yet.
+Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 71700, approved and available to the testers
+since 17:10 of that day). The bundle is that of commit 7246dc5. The only message of the Console was
+the usual one about the missing deobfuscation file.
 
-Notes for Google Play:
+0.7.18 did not go to Google Play by itself: this bundle has it too, and the notes tell of both.
+
+The notes sent to Google Play:
 
 ```
 <en-US>
-Give each account of the Hub a colour, a place in the list, and say where it is seen.
-Priority by words: messages that say what matters to you go to the top account as they arrive.
-Tidy up now has two keys on every row, and you choose which.
-Hold the name of a day to mark as read or delete that day, or all that came before.
-Search the Hub by who wrote, by pictures or by time.
+Hub: give each account a colour and a place, send messages to Priority by their words, choose the two Tidy up keys, hold the name of a day to mark it read or delete it, search by sender, pictures or time.
+Hold an icon and let go: its menu now has the app's own shortcuts.
+Apps being installed show on the home with a progress bar.
+Themed icons and icon packs.
+Save the home and the settings to a file, and bring them back.
 </en-US>
 <it-IT>
-Dai a ogni account dell'Hub un colore, un posto nell'elenco e scegli dove si vede.
-Priorità dalle parole: i messaggi che dicono ciò che ti interessa vanno in Priorità appena arrivano.
-Riordina ora ha due tasti su ogni riga, e scegli tu quali.
-Tieni premuto il nome di un giorno per segnare come letto o eliminare quel giorno, o tutto ciò che viene prima.
-Cerca nell'Hub per chi scrive, per immagini o per data.
+Hub: dai a ogni account un colore e un posto, manda in Priorità i messaggi con certe parole, scegli i due tasti di Riordina, tieni premuto un giorno per segnarlo letto o eliminarlo, cerca per mittente, immagini o data.
+Tieni premuta un'icona e lasciala: nel menu ci sono le scorciatoie dell'app.
+Le app in installazione compaiono nella home con una barra.
+Icone a tema e pacchetti di icone.
+Salva la home e le impostazioni in un file e riprendile.
 </it-IT>
 ```
 

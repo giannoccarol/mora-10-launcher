@@ -48,6 +48,7 @@ public final class Pager extends ViewGroup {
     private long wheelAt;
     private boolean dragging;
     private boolean laidOut;
+    private boolean lively;
     private float downX;
     private float downY;
     private float lastX;
@@ -219,6 +220,29 @@ public final class Pager extends ViewGroup {
             turn.stop();
             scrollTo(current * w, 0);
             if (listener != null) listener.onPagerScroll(current);
+        }
+    }
+
+    /** What is on the pages moves by itself (icons being arranged): it has to be drawn at every frame anyway. */
+    public void setLively(boolean on) {
+        lively = on;
+        holdPages();
+    }
+
+    @Override
+    protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+        super.onScrollChanged(l, t, oldl, oldt);
+        holdPages();
+    }
+
+    /** Between two pages each of them goes by as one picture. */
+    private void holdPages() {
+        int w = getWidth();
+        int x = getScrollX();
+        boolean between = !lively && w > 0 && x % w != 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            Motion.hold(v, between && Math.abs(v.getLeft() - x) < w);
         }
     }
 

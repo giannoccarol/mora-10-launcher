@@ -66,6 +66,8 @@ public final class PageIndicator extends View {
     private final Motion.Level away = Motion.Level.state(this);
     /** The slot under the finger, between two slots while it slides. */
     private float finger;
+    /** Nothing here is changing size. */
+    private boolean still;
     private boolean touching;
     private boolean scrubbing;
     private float downX;
@@ -155,7 +157,7 @@ public final class PageIndicator extends View {
         // Under the finger the row opens up, as far as there is room at its two ends.
         float spread = zoom * Math.min(0.62f * step, Math.max(0f, x0 - Ui.uf(10)));
         int nearest = Math.max(0, Math.min(pages, Math.round(finger)));
-        paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
+        still = zoom == 0f && wake.get() == 0f && Math.abs(position - Math.round(position)) < 0.004f;
         // Slots: 0 = Hub, 1 = Active Frames, then the most used apps when they have a page, the
         // app pages, then the widgets. The one under the finger goes last, over its neighbours.
         for (int slot = 0; slot <= pages; slot++) {
@@ -163,7 +165,6 @@ public final class PageIndicator extends View {
             drawSlot(c, slot, x0, step, spread);
         }
         if (zoom > 0f) drawSlot(c, nearest, x0, step, spread);
-        paint.clearShadowLayer();
     }
 
     private void drawSlot(Canvas c, int slot, float x0, float step, float spread) {
@@ -181,31 +182,29 @@ public final class PageIndicator extends View {
         paint.setColor(Ui.withAlpha(0xFFFFFFFF, (0.78f + 0.22f * Math.max(on, lens)) * fade));
         if (slot == 0) {
             float s = (Ui.uf(24) + Ui.uf(8) * on) * swell + Ui.uf(20) * lens;
-            Glyph.draw(c, Glyph.MAIL_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+            mark(c, Glyph.MAIL_SOLID, cx, cy, s, fade);
             if (unread > 0) {
-                paint.clearShadowLayer();
                 paint.setColor(Ui.withAlpha(Look.ACCENT_FILL, fade));
                 c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6) * (1f + 0.5f * lens), paint);
-                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }
         } else if (slot == 1) {
             float s = (Ui.uf(24) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
-            Glyph.draw(c, Glyph.HOME, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+            mark(c, Glyph.HOME, cx, cy, s, fade);
         } else if (frequent && slot == 2) {
             float s = (Ui.uf(22) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
-            Glyph.draw(c, Glyph.STAR_SOLID, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+            mark(c, Glyph.STAR_SOLID, cx, cy, s, fade);
         } else if (widgets && slot == pages) {
             float s = (Ui.uf(20) + Ui.uf(12) * on) * swell + Ui.uf(18) * lens;
-            Glyph.draw(c, Glyph.WIDGETS, cx - s / 2, cy - s / 2, s, paint, 0f, scratch);
+            mark(c, Glyph.WIDGETS, cx, cy, s, fade);
         } else {
             float rest = (Ui.uf(DOT) + Ui.uf(DISC - DOT) * on) * swell;
             float r = rest + Math.max(0f, Ui.uf(LENS) - rest) * lens;
+            shade(c, Shade.DISC, cx, cy, 2 * r, fade);
             c.drawCircle(cx, cy, r, paint);
             // The number appears as soon as the disc has room for it.
             float ink = Math.max(0f, Math.min(1f, (r - Ui.uf(11.5f)) / Ui.uf(3.5f)));
             if (ink > 0f) {
-                float size = r * 1.4f;
-                paint.clearShadowLayer();
+                float size = still ? r * 1.4f : Math.round(r * 1.4f);
                 paint.setColor(Ui.withAlpha(0xFF101010, ink * fade));
                 paint.setTypeface(Ui.semibold);
                 paint.setTextSize(size);
@@ -213,9 +212,21 @@ public final class PageIndicator extends View {
                 // The pages of all the apps are numbered from 1, wherever they begin.
                 c.drawText(String.valueOf(slot - (frequent ? 2 : 1)), cx, cy + size * 0.357f, paint);
                 paint.setTextAlign(Paint.Align.LEFT);
-                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xA0000000);
             }
         }
+    }
+
+    private void mark(Canvas c, String glyph, float cx, float cy, float side, float fade) {
+        shade(c, glyph, cx, cy, side, fade);
+        // An outline of another size at every frame would be filled in again each time.
+        if (still) Glyph.draw(c, glyph, cx - side / 2, cy - side / 2, side, paint, 0f, scratch);
+        else Shade.glyph(c, glyph, cx - side / 2, cy - side / 2, side, 0f, 0f, paint.getColor());
+    }
+
+    /** The soft shadow under a mark, which stands on the wallpaper. */
+    private static void shade(Canvas c, String glyph, float cx, float cy, float side, float fade) {
+        Shade.glyph(c, glyph, cx - side / 2, cy - side / 2 + Ui.uf(1), side, 0f, Ui.uf(4),
+                Ui.withAlpha(0xFF000000, 0xA0 / 255f * fade));
     }
 
     @Override

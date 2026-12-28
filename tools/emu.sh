@@ -13,6 +13,8 @@
 #   tools/emu.sh start         boot it headless and wait until it is ready
 #   tools/emu.sh adb <args>    adb against the emulator only
 #   tools/emu.sh shot <file>   save a screenshot
+#   tools/emu.sh slow [percent] hold it back to about a Classic's pace (see below)
+#   tools/emu.sh fast          let it run freely again
 #   tools/emu.sh stop          shut it down, and the private adb server with it
 set -euo pipefail
 
@@ -35,6 +37,9 @@ export ADB_USB=0 ADB_MDNS=0 ADB_MDNS_AUTO_CONNECT=0
 #     com.android.internal.systemui.navbar.gestural
 # The Android 17 image (android-37.0) is of no use here: with the software renderer its screen
 # compositor aborts whenever pixels are read back, which screencap and the gesture bar both do.
+# A slow phone: the emulator runs in a systemd scope of its own, with two processors, and "slow"
+# caps the time that scope may have, drawing included (100 is one whole processor of this
+# computer). tools/perf.sh then says how smooth the launcher is.
 # MORA_EMU_ARGS is handed to the emulator as it is, for anything else.
 AVD="${MORA_AVD:-mora720}"
 W="${MORA_W:-720}"
@@ -44,6 +49,7 @@ CONSOLE_PORT="${MORA_PORT:-5680}"
 IMAGE="${MORA_IMAGE:-system-images;android-30;default;x86_64}"
 KEYS="${MORA_KEYS:-yes}"
 SERIAL="emulator-$CONSOLE_PORT"
+SCOPE="mora-emulator-$AVD"
 ADB="$SDK/platform-tools/adb"
 
 adb_() { "$ADB" -s "$SERIAL" "$@"; }
@@ -62,7 +68,12 @@ case "${1:-}" in
   start)
     "$ADB" start-server
     mkdir -p "$ROOT/local"
-    nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$CONSOLE_PORT" -no-window -no-audio -no-boot-anim \
+    scope=()
+    if command -v systemd-run > /dev/null; then
+      systemctl --user reset-failed "$SCOPE.scope" 2> /dev/null || true
+      scope=(systemd-run --user --scope --quiet --unit="$SCOPE" -p CPUQuotaPeriodSec=10ms)
+    fi
+    nohup "${scope[@]}" "$SDK/emulator/emulator" -avd "$AVD" -cores "${MORA_CORES:-2}" -port "$CONSOLE_PORT" -no-window -no-audio -no-boot-anim \
       -no-snapshot -gpu swiftshader_indirect -netdelay none -netspeed full ${MORA_EMU_ARGS:-} \
       > "$ROOT/local/emulator-$AVD.log" 2>&1 &
     echo "emulator pid $!"
@@ -74,6 +85,12 @@ case "${1:-}" in
     shift
     adb_ "$@"
     ;;
+  slow)
+    systemctl --user set-property --runtime "$SCOPE.scope" CPUQuota="${2:-150}%"
+    ;;
+  fast)
+    systemctl --user set-property --runtime "$SCOPE.scope" CPUQuota=
+    ;;
   shot)
     adb_ exec-out screencap -p > "$2"
     ;;
@@ -84,7 +101,7 @@ case "${1:-}" in
     if ! "$ADB" devices | grep -q "^emulator-"; then "$ADB" kill-server || true; fi
     ;;
   *)
-    sed -n '5,16p' "${BASH_SOURCE[0]}"
+    sed -n '5,18p' "${BASH_SOURCE[0]}"
     exit 1
     ;;
 esac

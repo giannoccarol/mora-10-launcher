@@ -9,6 +9,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.Paint;
@@ -93,6 +94,7 @@ public final class HomeRoot extends FrameLayout {
     private float restY;
     private float aside;
     private final Paint behind = new Paint();
+    private int tint;
     private ValueAnimator arrive;
     private ValueAnimator back;
     private final Runnable held = () -> {
@@ -123,6 +125,20 @@ public final class HomeRoot extends FrameLayout {
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         doubleSlop = ViewConfiguration.get(context).getScaledDoubleTapSlop();
         setWillNotDraw(false);
+    }
+
+    /** The colour laid over the wallpaper, see-through, or 0 for none. */
+    void setTint(int color) {
+        if (tint == color) return;
+        tint = color;
+        invalidate();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        // It is the first thing drawn here, on nothing: put down as it is, not mixed with what is
+        // under it, it is what the surface is wiped with instead of one more coat all over it.
+        if (tint != 0) canvas.drawColor(tint, BlendMode.SRC);
     }
 
     @Override
@@ -400,13 +416,15 @@ public final class HomeRoot extends FrameLayout {
     void stepAside(float in) {
         if (in == aside) return;
         aside = in;
+        home.holdPages();
         invalidate();
     }
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         if (aside == 0f || child instanceof SideMenu) return super.drawChild(canvas, child, drawingTime);
-        float x = aside * SideMenu.ASIDE * getWidth();
+        // By whole pixels, as everything that slides here (Motion.px).
+        float x = Motion.px(aside * SideMenu.ASIDE * getWidth());
         int saved = canvas.save();
         canvas.translate(-x, 0f);
         boolean more = super.drawChild(canvas, child, drawingTime);
@@ -699,6 +717,11 @@ public final class HomeRoot extends FrameLayout {
         a.start();
     }
 
+    /** The menu, the strip of the peek or a swipe up is carrying the home along. */
+    boolean carrying() {
+        return aside > 0f && aside < 1f || shown > 0f || lift > 0f;
+    }
+
     /** Nothing of the held swipe is left: the home is as it was. */
     private void atRest() {
         if (arrive != null) arrive.cancel();
@@ -714,6 +737,7 @@ public final class HomeRoot extends FrameLayout {
     /** The strip or the home of a held swipe has moved: the home, the bars and the drawing follow. */
     private void moved() {
         place();
+        home.holdPages();
         invalidate();
         home.onPeekMoved();
     }
@@ -727,9 +751,9 @@ public final class HomeRoot extends FrameLayout {
     private void place() {
         float p = home.hubProgress();
         View all = home.content();
-        all.setTranslationX(p * Math.max(1, getWidth()) + lead());
+        all.setTranslationX(Motion.px(p * Math.max(1, getWidth()) + lead()));
         // Level with the Hub as that comes in beside it.
-        all.setTranslationY(-give * lift * (1f - p));
+        all.setTranslationY(Motion.px(-give * lift * (1f - p)));
     }
 
     /** The Hub has moved, under a finger or by itself: what a held swipe brought goes with it. */
@@ -808,13 +832,13 @@ public final class HomeRoot extends FrameLayout {
     private void drawPeek(Canvas c) {
         float lead = lead();
         if (lead <= 0f || peekLook == null) return;
-        float edge = home.hubProgress() * getWidth();
-        float right = edge + lead;
+        float edge = Motion.px(home.hubProgress() * getWidth());
+        float right = Motion.px(home.hubProgress() * getWidth() + lead);
         c.save();
         c.clipRect(edge, 0, right, getHeight());
         paint.setStyle(Paint.Style.FILL);
         // On the wallpaper, as the page marks and the names of the icons: white, with a shadow.
-        paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), 0xB0000000);
+        final int dark = 0xB0000000;
         float step = Ui.uf(104);
         int n = marks();
         float top = (getHeight() - n * step) / 2f;
@@ -826,8 +850,11 @@ public final class HomeRoot extends FrameLayout {
             if (a.icon != null) {
                 rect.set(cx - s / 2, cy - s / 2 - Ui.uf(10), cx + s / 2, cy + s / 2 - Ui.uf(10));
                 paint.setColor(0xFFFFFFFF);
+                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), dark);
                 c.drawBitmap(a.icon, null, rect, paint);
+                paint.clearShadowLayer();
             } else if (a.glyph != null) {
+                Shade.glyph(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(9), s, 1.8f, Ui.uf(4), dark);
                 paint.setColor(0xFFFFFFFF);
                 Glyph.draw(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(10), s, paint, 1.8f, scratch);
             }
@@ -836,10 +863,11 @@ public final class HomeRoot extends FrameLayout {
             paint.setTypeface(Ui.semibold);
             paint.setTextSize(Ui.uf(23));
             paint.setTextAlign(Paint.Align.CENTER);
-            c.drawText(String.valueOf(a.unread), cx, cy + s / 2 + Ui.uf(16), paint);
+            String count = String.valueOf(a.unread);
+            Shade.word(c, count, cx, cy + s / 2 + Ui.uf(17), paint, Ui.uf(4), dark);
+            c.drawText(count, cx, cy + s / 2 + Ui.uf(16), paint);
             paint.setTextAlign(Paint.Align.LEFT);
         }
-        paint.clearShadowLayer();
         c.restore();
     }
 }

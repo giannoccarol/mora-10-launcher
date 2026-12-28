@@ -513,7 +513,7 @@ public final class Sheet extends Dialog {
 
     /** The panel and the veil, with the panel this far in. */
     private void place(float in) {
-        panel.setTranslationY(travel() * (1f - in));
+        panel.setTranslationY(Motion.px(travel() * (1f - in)));
         scrim.setAlpha(Math.round(255 * in));
     }
 

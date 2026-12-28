@@ -136,6 +136,18 @@ public final class GridPage extends ViewGroup {
         for (int i = 0; i < getChildCount(); i++) place(getChildAt(i), i, r - l, b - t);
     }
 
+    /**
+     * Gets a few icons ready to be drawn, while nothing else is going on: a page seen for the first
+     * time would otherwise make all it needs in the one frame it comes in with.
+     *
+     * @return true while there may be more to do
+     */
+    public boolean warm() {
+        int done = 0;
+        for (int i = 0; i < getChildCount() && done < 4; i++) if (((IconView) getChildAt(i)).warm()) done++;
+        return done > 0;
+    }
+
     public IconView viewFor(Layout.Item it) {
         for (int i = 0; i < getChildCount(); i++) {
             IconView v = (IconView) getChildAt(i);

@@ -80,6 +80,25 @@ public final class Motion {
         return scale;
     }
 
+    /**
+     * A place on the screen, in whole pixels. A panel that stops between two pixels has all its
+     * outlines and letters made again for the graphics card, at every frame of its way.
+     */
+    public static float px(float at) {
+        return Math.round(at);
+    }
+
+    /**
+     * While it is held, a view is drawn once into a picture of its own and the graphics card only
+     * moves that, or makes it fainter as a whole. Without it all that the view holds is drawn again
+     * at every frame, and twice over when it is see-through. To be let go when the movement ends:
+     * the picture takes as much memory as the view has pixels.
+     */
+    public static void hold(View v, boolean on) {
+        int want = on ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+        if (v.getLayerType() != want) v.setLayerType(want, null);
+    }
+
     /** Makes an ordinary view give under the finger: it shrinks a little while it is pressed. */
     public static void pressable(View v, float pressedScale) {
         StateListAnimator a = new StateListAnimator();
@@ -101,7 +120,7 @@ public final class Motion {
         if (!on()) return;
         v.setAlpha(0f);
         v.setTranslationY(Ui.uf(26));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(0).setDuration(OPEN).setInterpolator(CURVE).start();
+        v.animate().alpha(1f).translationY(0f).setStartDelay(0).setDuration(OPEN).setInterpolator(CURVE).withLayer().start();
     }
 
     /**

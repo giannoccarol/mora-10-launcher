@@ -16,6 +16,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
@@ -79,6 +80,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private Pager pager;
     private PageIndicator indicator;
     private Dock dock;
+    /** The pages are see-through under the search. */
+    private boolean dimmed;
+    /** Not there until it is wanted: see {@link #hub()}. */
     private HubPanel hub;
     private SearchOverlay search;
     private FolderOverlay folder;
@@ -202,8 +206,16 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             if (contentPinned && search == null && b - t >= content.getHeight()) root.post(this::unpinContent);
         });
 
-        buildHub();
         setContentView(Bars.wrap(this, new Keyboard(this, root)));
+        // The Hub is out of sight at the start, and takes longer to make than all the rest of the
+        // home: it is made once the home has been drawn and the phone has nothing else to do.
+        // What Android needs to write a date is the slowest part of it, and can be got ready aside.
+        App.IO.execute(() -> android.text.format.DateUtils.formatDateTime(App.get(), 0L,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY));
+        Motion.beforeDraw(root, () -> root.post(() -> Looper.myQueue().addIdleHandler(() -> {
+            if (!isDestroyed()) hub();
+            return false;
+        })));
         applyLook();
 
         apps.addListener(this);
@@ -229,7 +241,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     private void applyLook() {
-        root.setBackgroundColor(dimColor());
+        root.setTint(dimColor());
         // The strip behind the status bar gets the same tint, so the wallpaper reads as one surface.
         tintStatusBar(hubProgress);
     }
@@ -243,6 +255,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // The strip of the peek has no ground of its own: over it the bars stay the wallpaper's.
         Bars.set(this, Ui.blend(dimColor(), look.base, p), dimColor(), look.base, p * w,
                 !look.dark && p > 0.5f);
+    }
+
+    /** The Hub, made now if it has not been yet. */
+    private HubPanel hub() {
+        if (hub == null) buildHub();
+        return hub;
     }
 
     /** Creates the Hub panel, or replaces it when the light or dark theme has changed. */
@@ -325,7 +343,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         pager.still();
         framesPage.relayout();
         Look now = Look.get(this);
-        if (hub.dark() != now.dark || hub.black() != now.black) buildHub();
+        if (hub != null && (hub.dark() != now.dark || hub.black() != now.black)) buildHub();
         if (!HubService.connected() && HubService.granted(this)) {
             // The listener is enabled but the system has not bound it (after an update, for instance).
             try {
@@ -344,7 +362,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Also here, not only in onStart: an app with a see-through window pauses the launcher
         // without stopping it.
         tasks.refresh();
-        hub.refresh();
+        if (hub != null) hub.refresh();
         onHubChanged();
         // Chosen as home from inside the guide: back to the guide. Made the home app without it
         // (from Android's settings): show it once.
@@ -459,7 +477,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == REQ_CONTACTS) App.get().hub().peopleChanged();
-        if (requestCode == REQ_CALENDAR) hub.calendarAnswered();
+        if (requestCode == REQ_CALENDAR) hub().calendarAnswered();
         widgetsPage.refresh();
         if (requestCode == REQ_CONTACTS && search != null) search.rerun();
     }
@@ -662,19 +680,19 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** The card of a person (call, text, mail, their conversations), for a contact the search found. */
     public void showPerson(String name, io.github.giannoccarol.mora10.hub.People.Person p) {
-        hub.showPerson(name, p);
+        hub().showPerson(name, p);
     }
 
     public boolean hubRowSwipeAt(float x, float y) {
-        return hub.rowSwipeAt(root, x, y);
+        return hub().rowSwipeAt(root, x, y);
     }
 
     public void onHubSwipeRight() {
-        hub.onSwipeRight();
+        hub().onSwipeRight();
     }
 
     public List<Accounts.Account> peekAccounts() {
-        return hub.peekAccounts();
+        return hub().peekAccounts();
     }
 
     public GridPage currentGrid() {
@@ -715,7 +733,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 pager.setScaleX(0.95f);
                 pager.setScaleY(0.95f);
                 pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
-                        .start();
+                        .withEndAction(() -> {
+                            // It may have taken over from the search on its way out (dimPages).
+                            dimmed = search != null;
+                            holdPages();
+                        }).start();
             }
         }
         dock.refresh();
@@ -724,7 +746,27 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             else folder.bind(folder.folder(), apps, editMode, false);
         }
         tasks.refresh();
+        root.removeCallbacks(warmPages);
+        root.postDelayed(warmPages, 600);
     }
+
+    /** Gets the pages that have not been seen yet ready, a few icons at a time, while nothing moves. */
+    private final Runnable warmPages = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyed()) return;
+            if (!pager.settled() || search != null || hubSlide.running() || drag.active()) {
+                root.postDelayed(this, 400);
+                return;
+            }
+            for (GridPage g : iconPages()) {
+                if (g.warm()) {
+                    root.postDelayed(this, 30);
+                    return;
+                }
+            }
+        }
+    };
 
     public void saveLayout() {
         // This home is about to be made again from what a file brought back: it must not write over it.
@@ -1068,6 +1110,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void setEditMode(boolean on) {
         if (editMode == on) return;
         editMode = on;
+        pager.setLively(on);
         for (GridPage g : iconPages()) {
             for (int i = 0; i < g.getChildCount(); i++) ((IconView) g.getChildAt(i)).setEdit(on);
         }
@@ -1840,12 +1883,17 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     public void setHubProgress(float p) {
         hubProgress = p;
         int w = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
-        hub.setVisibility(p > 0f ? View.VISIBLE : View.GONE);
-        hub.setTranslationX((p - 1f) * w);
+        if (hub != null || p > 0f) {
+            // Out of sight it keeps its size, so that it does not have to be laid out as it comes in.
+            hub().setVisibility(p > 0f ? View.VISIBLE : View.INVISIBLE);
+            hub.setTranslationX(Motion.px((p - 1f) * w));
+            Motion.hold(hub, p > 0f && p < 1f);
+        }
         // The home, and what a held swipe up has brought in (HomeRoot), go with the Hub.
         root.hubMoved();
         tintStatusBar(p);
         indicator.setPosition(pagerPosition - p);
+        holdPages();
         root.invalidate();
     }
 
@@ -1903,8 +1951,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         setHubOpen(open);
         root.hubRests();
         if (open) {
-            hub.onShown(fromKeys);
-        } else if (was || hub.hasFocus()) {
+            hub().onShown(fromKeys);
+        } else if (hub != null && (was || hub.hasFocus())) {
             hub.onHidden();
             if (!root.isInTouchMode() || fromKeys) focusCurrentPage();
         }
@@ -1917,7 +1965,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** Opens an entry of the Hub; with a time, at the message of that time. */
     public void openHubItem(HubItem it, long at) {
         openHub(true);
-        hub.show(it, at);
+        hub().show(it, at);
     }
 
     // ---- search --------------------------------------------------------------------------
@@ -1968,8 +2016,23 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      * show through between its bar and its cards. The wallpaper is left as it is.
      */
     private void dimPages(boolean dim) {
+        dimmed = true;
+        holdPages();
         pager.animate().alpha(dim ? 0.28f : 1f).setDuration(dim ? Motion.OPEN : Motion.CLOSE)
-                .setInterpolator(Motion.CURVE).start();
+                .setInterpolator(Motion.CURVE)
+                .withEndAction(dim ? null : () -> {
+                    dimmed = false;
+                    holdPages();
+                }).start();
+    }
+
+    /**
+     * The pages go as one picture while something carries them along (the Hub, the menu, the peek)
+     * and for as long as the search has them see-through: they are not drawn again under it at
+     * every letter.
+     */
+    void holdPages() {
+        Motion.hold(pager, dimmed || hubProgress > 0f && hubProgress < 1f || root.carrying());
     }
 
     /**

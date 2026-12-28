@@ -758,14 +758,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     /** The conversation this far over the list, which steps aside to the left and dims under it. */
     private void placeConversation(float in) {
-        conversation.setTranslationX(getWidth() * (1f - in));
+        conversation.setTranslationX(Motion.px(getWidth() * (1f - in)));
         moveMain(-0.3f * in, 0.35f * in);
     }
 
     /** The Hub itself, moved aside by a part of its width and dimmed by a part of its light. */
     private void moveMain(float aside, float dim) {
-        main.setTranslationX(aside * getWidth());
-        undoBar.setTranslationX(aside * getWidth());
+        main.setTranslationX(Motion.px(aside * getWidth()));
+        undoBar.setTranslationX(Motion.px(aside * getWidth()));
         if (dim == this.dim) return;
         this.dim = dim;
         invalidate();
@@ -1134,7 +1134,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     private void placeAgenda(float in) {
         // Out, it is far enough up for its shadow to be out too.
-        agenda.setTranslationY(-(Math.max(1, agenda.getHeight()) + Ui.uf(30)) * (1f - in));
+        agenda.setTranslationY(Motion.px(-(Math.max(1, agenda.getHeight()) + Ui.uf(30)) * (1f - in)));
         agendaVeil.setAlpha(in);
     }
 

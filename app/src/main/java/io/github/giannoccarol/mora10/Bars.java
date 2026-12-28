@@ -85,8 +85,11 @@ public final class Bars {
     public static void set(Activity a, int mixed, int color, int over, float edge, boolean lightBars) {
         Frame f = frame(a);
         // Where a Frame paints the strips the window's own stay clear, or the tint would count twice.
-        a.getWindow().setStatusBarColor(f != null ? 0 : mixed);
-        a.getWindow().setNavigationBarColor(f != null ? 0 : mixed);
+        // Asked for at every frame of the Hub's way: the window works on it even when it is the same.
+        int strip = f != null ? 0 : mixed;
+        Window win = a.getWindow();
+        if (win.getStatusBarColor() != strip) win.setStatusBarColor(strip);
+        if (win.getNavigationBarColor() != strip) win.setNavigationBarColor(strip);
         if (f != null) f.setStrips(mixed, color, over, edge);
         View decor = a.getWindow().getDecorView();
         if (edgeToEdge(a)) {

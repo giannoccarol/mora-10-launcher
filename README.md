@@ -517,6 +517,11 @@ narrowed, and an agenda that says how near things are:
 [0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone; sent for review
 to the closed test on Google Play on 28 December 2026.
 
+Version 0.7.20 looks and works the same and is lighter on slow phones: shadows are blurred once
+instead of at every frame, what moves goes by as one picture, and the Hub is made after the home
+has been drawn: [0.7.20](docs/release/release-0.7.20.md). Measured and checked on the emulators, not
+on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -699,6 +704,7 @@ app/src/main/java/io/github/giannoccarol/mora10/
   PageScroll                                                     what scrolls on a page of the home
   Look, KeyButton, Glyph, Sheet, Picture, EmptyState             what everything is drawn with
   Motion, Haptics                                                how it moves and what the hand feels
+  Shade                                                          soft shadows, blurred once and kept
   apps/       app list, saved layout, grid pages, icons, folders, dragging
   frames/     Active Frames and where they come from (TaskSource)
   hub/        notification listener, store and database, accounts and their rules, list,
@@ -712,7 +718,7 @@ hiddenapi/    compile-only declarations of the non-SDK classes used by priv/
 rom/          priv-app allowlist, optional default permissions, overlay example
 testapp/      chat simulator for development
 demoapp/      "Chat" and "Mail" demo apps for the store screenshots, and an icon pack to try
-tools/        emulator script (emu.sh), strings, store screenshots and artwork (store/)
+tools/        emulator script (emu.sh), how smooth it is (perf.sh), strings, store screenshots and artwork (store/)
 docs/release/ Google Play listing, answers, artwork; docs/privacy.md is the privacy policy
 tools/        emulator helper, test-key signing, string tables (languages/ has one file a language)
 docs/         ROM integration guide, icon, screenshots

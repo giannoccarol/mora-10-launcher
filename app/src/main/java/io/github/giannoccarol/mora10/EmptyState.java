@@ -50,6 +50,9 @@ public final class EmptyState extends LinearLayout {
         if (wall) {
             title.setShadowLayer(Ui.uf(5), 0, Ui.uf(1), 0xCC000000);
             text.setShadowLayer(Ui.uf(5), 0, Ui.uf(1), 0xCC000000);
+            // Blurred once, not at every step of the page they move with.
+            title.setLayerType(LAYER_TYPE_HARDWARE, null);
+            text.setLayerType(LAYER_TYPE_HARDWARE, null);
         }
 
         key = new KeyButton(c, wall ? Look.get(c) : look, null).primary();

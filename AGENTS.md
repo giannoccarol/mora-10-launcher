@@ -56,6 +56,34 @@ Two things need more than a screenshot:
 
 `tools/emu.sh` uses its own adb server and never touches a phone attached to the computer.
 
+## Slow phones
+
+The launcher is made for a phone with two slow cores and a graphics card of 2011. Anything that is
+drawn while something moves is measured before and after:
+
+```bash
+tools/emu.sh slow
+tools/perf.sh pages hub menu
+tools/emu.sh fast
+```
+
+`slow` holds the emulator back until most of its frames are late, as they are on a Classic. It is
+not a Classic, though: its graphics card is the computer's processor, which pays for every pixel
+that is painted and hardly anything for a blur, so a blur that is gone does not show in its times.
+Read `made` first, the shapes that had to be made anew during a movement: it should stay at 0 or
+close to it. `work`, taken with the emulator running freely, compares two versions; a page turn with
+nothing drawn on the pages is about 35. One run differs from the next: take the versions in turn,
+and say how far apart the runs were. The columns are explained at the top of the script.
+
+- No `setShadowLayer` on what stands on the wallpaper or changes size: it is blurred again at every
+  frame. `Shade` blurs once and keeps the picture.
+- What slides stops on whole pixels (`Motion.px`): between two pixels every outline is made anew.
+- What is carried, dimmed or made see-through as a whole is held as one picture for as long as that
+  lasts, and let go after (`Motion.hold`; `withLayer()` on a view's own animator).
+- What is not seen at the start is not made at the start: the Hub is made once the home has been
+  drawn (`HomeActivity.hub()`), and the pages not yet seen are got ready a few icons at a time.
+- At rest nothing is drawn: `dumpsys gfxinfo` must count no frames on a home left alone.
+
 ## Sizes
 
 Nothing is measured in pixels. Sizes are design units, `Ui.u(n)`: one unit is two thirds of a dp,

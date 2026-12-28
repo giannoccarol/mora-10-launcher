@@ -155,7 +155,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
     }
 
     private void place(float in) {
-        drawer.setTranslationX(-travel() * (1f - in));
+        drawer.setTranslationX(Motion.px(-travel() * (1f - in)));
         scrim.setAlpha(Math.round(255 * in));
         host.drawerMoved(in);
     }

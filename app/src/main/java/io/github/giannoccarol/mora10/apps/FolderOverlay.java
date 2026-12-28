@@ -127,6 +127,7 @@ public final class FolderOverlay extends FrameLayout {
         panel.setScaleX(s);
         panel.setScaleY(s);
         panel.setAlpha(in);
+        Motion.hold(panel, in > 0f && in < 1f);
         scrim.setAlpha(Math.round(255 * in));
     }
 

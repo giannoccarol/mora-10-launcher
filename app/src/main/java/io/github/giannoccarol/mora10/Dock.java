@@ -209,7 +209,6 @@ public final class Dock extends LinearLayout {
             float textH = label != null ? Ui.uf(22) : 0;
             float cy = (h - textH) / 2f;
             paint.setStyle(Paint.Style.FILL);
-            paint.clearShadowLayer();
             if (!onWallpaper && lit > 0f && !disc) {
                 paint.setColor(Ui.withAlpha(active, 0.30f * lit));
                 c.drawRect(0, 0, w, h, paint);
@@ -234,10 +233,12 @@ public final class Dock extends LinearLayout {
                     float g = s * 0.78f;
                     Glyph.draw(c, glyph, w / 2f - g / 2, cy - g / 2, g, paint, 2.0f, scratch);
                 } else {
-                    if (onWallpaper) paint.setShadowLayer(Ui.uf(5), 0, Ui.uf(1.5f), 0xB0000000);
+                    float line = onWallpaper ? 1.7f : 1.8f;
+                    if (onWallpaper) {
+                        Shade.glyph(c, glyph, w / 2f - s / 2, cy - s / 2 + Ui.uf(1.5f), s, line, Ui.uf(5), 0xB0000000);
+                    }
                     paint.setColor(tint);
-                    Glyph.draw(c, glyph, w / 2f - s / 2, cy - s / 2, s, paint, onWallpaper ? 1.7f : 1.8f, scratch);
-                    paint.clearShadowLayer();
+                    Glyph.draw(c, glyph, w / 2f - s / 2, cy - s / 2, s, paint, line, scratch);
                 }
             }
             c.restore();

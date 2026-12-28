@@ -185,7 +185,7 @@ public final class SideMenu extends FrameLayout {
 
     /** The panel, the veil and what is behind, with the menu this far in. */
     private void place(float in) {
-        panel.setTranslationX(travel * (1f - in));
+        panel.setTranslationX(Motion.px(travel * (1f - in)));
         scrim.setAlpha(Math.round(255 * in));
         if (root instanceof HomeRoot && (current == this || current == null)) ((HomeRoot) root).stepAside(in);
     }

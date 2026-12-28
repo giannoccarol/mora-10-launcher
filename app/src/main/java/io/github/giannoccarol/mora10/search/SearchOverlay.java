@@ -318,8 +318,8 @@ public final class SearchOverlay extends FrameLayout {
     private final Motion.Slide ride = new Motion.Slide(this::place);
 
     private void place(float down) {
-        bar.setTranslationY(down);
-        scroll.setTranslationY(down);
+        bar.setTranslationY(Motion.px(down));
+        scroll.setTranslationY(Motion.px(down));
         // What was found is taller than the way down: it clears on it.
         if (leaving) scroll.setAlpha(clearFrom * Math.max(0f, Math.min(1f, 1f - (down - downFrom) / Math.max(1f, below() - downFrom))));
     }
@@ -337,6 +337,7 @@ public final class SearchOverlay extends FrameLayout {
      */
     public void leave(final Runnable gone) {
         leaving = true;
+        Motion.hold(scroll, true);
         clearFrom = scroll.getAlpha();
         downFrom = ride.get();
         setOnClickListener(null);
@@ -537,7 +538,8 @@ public final class SearchOverlay extends FrameLayout {
             if (!cardsShown) {
                 card.setAlpha(0f);
                 card.setTranslationY(Ui.uf(36));
-                card.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE).start();
+                card.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
+                        .withLayer().start();
             }
         }
         cardsShown = card != null;

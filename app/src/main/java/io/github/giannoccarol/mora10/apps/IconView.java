@@ -19,13 +19,14 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
-import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
+import io.github.giannoccarol.mora10.Shade;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -69,6 +70,10 @@ public final class IconView extends View {
     private final int percent;
     private final boolean labels;
     private boolean singleLine;
+    /** The shadow of the name, blurred once for as long as the name and the cell stay the same. */
+    private Bitmap nameShade;
+    private float shadeBase = -1f;
+    private boolean warmed;
 
     /** How far the icon is pressed, lifted (under the trackpad) and marked (picked up with it). */
     private final Motion.Level press = Motion.Level.press(this);
@@ -114,7 +119,6 @@ public final class IconView extends View {
         text.setTextSize(Ui.uf(22));
         text.setColor(Ui.TEXT);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setShadowLayer(Ui.uf(4), 0, Ui.uf(1.5f), 0xE6000000);
     }
 
     public void bindApp(AppInfo info) {
@@ -381,6 +385,60 @@ public final class IconView extends View {
         }
     }
 
+    /** The line the name stands on. */
+    private float nameBase() {
+        return iconTop() + artSize() + labelGap() + Ui.uf(20);
+    }
+
+    /** Where the picture of the name's shadow begins. */
+    private int nameTop(float base) {
+        return (int) Math.floor(base) - (int) Math.ceil(-text.ascent()) - Shade.margin(Ui.uf(4));
+    }
+
+    /** Sets the name in the width there is and makes the soft shadow that keeps it readable on any wallpaper. */
+    private void shadeName() {
+        int w = getWidth();
+        if (shownWidth != w) {
+            layoutLabel(w);
+            shownWidth = w;
+            shadeBase = -1f;
+        }
+        float base = nameBase();
+        if (shadeBase == base) return;
+        shadeBase = base;
+        nameShade = null;
+        if (line1 == null || line1.isEmpty()) return;
+        float blur = Ui.uf(4);
+        int m = Shade.margin(blur);
+        float at = base - nameTop(base);
+        // The page is made anew at every change of the apps, mostly with the same names.
+        String key = line1 + '\n' + line2 + '\n' + w + ' ' + at + ' ' + text.getTextSize();
+        nameShade = Shade.kept(key);
+        if (nameShade != null) return;
+        boolean two = !line2.isEmpty();
+        float drop = Ui.uf(1.5f);
+        nameShade = Shade.mask(w + 2 * m, (int) Math.ceil(at + text.descent() + drop + (two ? Ui.uf(26) : 0)) + m);
+        Canvas on = new Canvas(nameShade);
+        Paint p = Shade.blurred(text, blur);
+        on.drawText(line1, m + w / 2f, at + drop, p);
+        if (two) on.drawText(line2, m + w / 2f, at + drop + Ui.uf(26), p);
+        Shade.keep(key, nameShade);
+    }
+
+    /**
+     * Gets ready what the first drawing would need, for a page that has not been seen yet.
+     *
+     * @return false when it was ready already
+     */
+    boolean warm() {
+        if (warmed || getWidth() == 0) return false;
+        warmed = true;
+        if (labels) shadeName();
+        if (nameShade != null) nameShade.prepareToDraw();
+        if (app != null && app.icon != null) app.icon.prepareToDraw();
+        return true;
+    }
+
     /** How far an app that is being installed or updated has come, along the foot of its icon. */
     private void drawBar(Canvas c, float left, float top, int s, float in) {
         float h = s * 0.13f;
@@ -428,12 +486,10 @@ public final class IconView extends View {
         if (app != null && barIn.get() > 0.01f) drawBar(c, left, top, s, barIn.get());
         c.restore();
 
-        if (shownWidth != w) {
-            layoutLabel(w);
-            shownWidth = w;
-        }
         if (labels) {
-            float base = top + s + labelGap() + Ui.uf(20);
+            shadeName();
+            float base = nameBase();
+            if (nameShade != null) Shade.draw(c, nameShade, -Shade.margin(Ui.uf(4)), nameTop(base), 0xE6000000);
             c.drawText(line1, w / 2f, base, text);
             if (!line2.isEmpty()) c.drawText(line2, w / 2f, base + Ui.uf(26), text);
         }
@@ -450,12 +506,10 @@ public final class IconView extends View {
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(20) * pop);
             text.setTypeface(Ui.semibold);
-            text.clearShadowLayer();
             c.drawText(badgeShown > 99 ? "99+" : String.valueOf(badgeShown), cx, cy + Ui.uf(7) * pop, text);
             text.setTextSize(size);
             text.setTypeface(Ui.regular);
             text.setTextAlign(old);
-            text.setShadowLayer(Ui.uf(4), 0, Ui.uf(1.5f), 0xE6000000);
         }
         if (bin > 0.01f && deletable()) {
             float r = Ui.uf(18) * bin;

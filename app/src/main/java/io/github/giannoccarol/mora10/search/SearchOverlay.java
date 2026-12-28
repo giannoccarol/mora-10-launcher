@@ -538,8 +538,7 @@ public final class SearchOverlay extends FrameLayout {
             if (!cardsShown) {
                 card.setAlpha(0f);
                 card.setTranslationY(Ui.uf(36));
-                card.animate().alpha(1f).translationY(0f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
-                        .withLayer().start();
+                Motion.arrive(card);
             }
         }
         cardsShown = card != null;

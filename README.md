@@ -519,8 +519,8 @@ to the closed test on Google Play on 28 December 2026.
 
 Version 0.7.20 looks and works the same and is lighter on slow phones: shadows are blurred once
 instead of at every frame, what moves goes by as one picture, and the Hub is made after the home
-has been drawn: [0.7.20](docs/release/release-0.7.20.md). Measured and checked on the emulators, not
-on a phone.
+has been drawn: [0.7.20](docs/release/release-0.7.20.md). Measured on a Classic, where the Hub gains
+most.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

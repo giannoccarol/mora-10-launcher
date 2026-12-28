@@ -4,6 +4,8 @@
  */
 package io.github.giannoccarol.mora10;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.StateListAnimator;
@@ -115,12 +117,29 @@ public final class Motion {
         return a;
     }
 
+    /**
+     * Brings a view to its place from where it was put, clearing, as one picture (see hold). Not
+     * with the animator's own withLayer(): that has the picture made at once, and waits for it.
+     */
+    public static void arrive(final View v) {
+        hold(v, true);
+        v.animate().alpha(1f).translationY(0f).setStartDelay(0).setDuration(OPEN).setInterpolator(CURVE)
+                .setListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator a) {
+                        // Also when it is cut short.
+                        hold(v, false);
+                        v.animate().setListener(null);
+                    }
+                }).start();
+    }
+
     /** A view that arrives: it rises a little into place and clears, with all it holds. */
     public static void rise(View v) {
         if (!on()) return;
         v.setAlpha(0f);
         v.setTranslationY(Ui.uf(26));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(0).setDuration(OPEN).setInterpolator(CURVE).withLayer().start();
+        arrive(v);
     }
 
     /**

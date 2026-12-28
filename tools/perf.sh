@@ -13,8 +13,8 @@
 # parts, in milliseconds: the graphics card (50th/90th, waits for a free buffer included), the UI
 # thread (50th and the worst: a hitch) and the render thread (50th). The parts are those of the last 120 frames. On the emulator
 # "made" counts the shapes that had to be made anew for the graphics card meanwhile: blurred shadows,
-# and outlines filled in by the processor. A slow card pays dearly for each, far more than the
-# simulated one does, so a movement should make next to none of them. On the emulator there is
+# and outlines filled in by the processor. The simulated card makes blurs almost for free and a real
+# one does not, so a movement should make next to none of them. On the emulator there is
 # also "work": the processor time that a frame costs this computer, the drawing of its simulated
 # graphics card included. It does not depend on how slow the emulator has been made, so it is the
 # number to compare two versions by.

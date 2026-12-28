@@ -5,16 +5,15 @@ with less to do for the phone at every frame.
 
 ## Status
 
-Built on 28 December 2026. Not on Google Play. Measured on the emulator, slowed down to about the
-pace of a BlackBerry Classic; not yet measured on the phone itself.
+Built on 28 December 2026. Not on Google Play. Measured on a BlackBerry Classic (Android 11) in the
+night of the 29th, and on the emulator.
 
 ## What was slow
 
-Read on a Classic with 0.7.19, during page turns: the launcher's own code took 0.8 ms a frame, the
-graphics card more than 25, and two frames in three were late. On the emulator Android counts what
-the card is given to do, and most of it was shadows. Each mark at the foot of the page changes size
-as the pages move, and each name under an icon lands between two pixels as the home is carried
-aside; in both cases the shadow is blurred again, at every frame.
+On a Classic with 0.7.19 the Hub was the heavy one: two frames in three were late as it came in and
+went. Pages and menu kept up. In all of them shadows were blurred again at every frame: each mark at
+the foot of the page changes size as the pages move, and each name under an icon lands between two
+pixels as the home is carried aside.
 
 ## What changed from 0.7.19
 
@@ -31,10 +30,35 @@ aside; in both cases the shadow is blurred again, at every frame.
 
 ## Measures
 
-On the 720x720 emulator, `tools/perf.sh`, 0.7.19 and then 0.7.20. The counts change a little from one
-run to the next; these are from one run of each. `made` is the shapes made anew during the movement,
-`work` the processor time a frame with the emulator running freely, drawing included, and the last
-two the time of a frame, half of them and 95 in 100, with the emulator slowed down.
+### On a Classic
+
+`tools/perf.sh -s`, both versions built, signed and compiled the same way and installed in turn; all
+runs added up. A frame is late when it misses its turn on the screen, which comes every 16.7 ms. Half
+the frames take at most the time under "half", 95 in 100 the time under "95"; two numbers are the
+lowest and the highest run.
+
+| | late | half, ms | 95 in 100, ms | made in a run of three |
+| --- | --- | --- | --- | --- |
+| Hub in and out | 65 % → 41 % | 19-23 → 10-16 | 30-42 → 24-25 | 279-312 → 7-8 |
+| The Hub's list | 23 % → 14 % | 7 → 7 | 23-28 → 16-20 | 0-43 → 0 |
+| Menu | 0.5 % → 0 | 9 → 5-6 | 11-12 → 8 | 213-220 → 6 |
+| Page turns | 3 % → 0.6 % | 7 → 6 | 10-17 → 8 | 358-376 → 0 |
+| Search | 13 % → 9 % | 7-9 → 7 | 15-22 → 17-19 | 0-2 → 0-3 |
+| Peek | 18 % → 21 % | 9 → 7-10 | 20-21 → 21-24 | 125 → 1 |
+
+The Hub is the real gain, and still not always on time. Search and peek are as they were: their runs
+differ from each other more than the two versions do. In the peek the shadows are gone and it made no
+difference, so something else holds it back.
+
+Twice, once with each version, one frame hung for half a second or more. In the one looked into the
+launcher had done its part in 19 ms and the frame then waited in the system, which logged "RT
+throttling activated" at that moment.
+
+### On the emulator
+
+The 720x720 one, 0.7.19 and then 0.7.20, one run of each. `work` is the processor time a frame with
+the emulator running freely, drawing included, and the last two the time of a frame with it slowed
+down, when more than eight frames in ten are late in both versions.
 
 | | made | work, ms | half, ms | 95 in 100, ms |
 | --- | --- | --- | --- | --- |
@@ -44,9 +68,6 @@ two the time of a frame, half of them and 95 in 100, with the emulator slowed do
 | Menu, three times | 225 → 6 | 60.1 → 49.4 | 38 → 36 | 61 → 61 |
 | Search, three times | 24 → 25 | 77.4 → 74.1 | 57 → 40 | 93 → 109 |
 | Peek, three times | 176 → 5 | 65.4 → 63.3 | 57 → 48 | 150 → 129 |
-
-Slowed down, more than eight frames in ten are late in both versions. That emulator pays for every
-pixel and hardly for blurs, so it cannot show what the missing blurs are worth on a Classic.
 
 A cold start takes 611 ms instead of 644 (medians of 16 each, taken in turn; the two ranges, 518 to
 753 and 597 to 825, overlap). Memory is the same, about 46 MB.

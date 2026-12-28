@@ -75,11 +75,17 @@ close to it. `work`, taken with the emulator running freely, compares two versio
 nothing drawn on the pages is about 35. One run differs from the next: take the versions in turn,
 and say how far apart the runs were. The columns are explained at the top of the script.
 
+The answer that counts is a phone's: `tools/perf.sh -s SERIAL`. There the two versions have to be
+alike in all the rest: built the same way and not debuggable, signed alike, both compiled after the
+install (`cmd package compile -m speed -f`), the version read back from the phone (`adb install -r
+-d`, or the older one is refused), the screen on all the time.
+
 - No `setShadowLayer` on what stands on the wallpaper or changes size: it is blurred again at every
   frame. `Shade` blurs once and keeps the picture.
 - What slides stops on whole pixels (`Motion.px`): between two pixels every outline is made anew.
 - What is carried, dimmed or made see-through as a whole is held as one picture for as long as that
-  lasts, and let go after (`Motion.hold`; `withLayer()` on a view's own animator).
+  lasts, and let go after (`Motion.hold`, `Motion.arrive`). Not with an animator's `withLayer()`: it
+  has the picture made at once and the UI thread waits for it.
 - What is not seen at the start is not made at the start: the Hub is made once the home has been
   drawn (`HomeActivity.hub()`), and the pages not yet seen are got ready a few icons at a time.
 - At rest nothing is drawn: `dumpsys gfxinfo` must count no frames on a home left alone.

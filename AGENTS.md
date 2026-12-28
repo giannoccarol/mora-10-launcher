@@ -129,6 +129,22 @@ margins) is worked out from the size of the view, never from a device name.
   but the place is saved. Where a list of apps must hold apps only, leave out the ones with
   `shortcut != null`. To ask for one as a browser does:
   `am start -S -n demo.msg.chat/demo.msg.MainActivity --es pin "Train times"`.
+- An app on its way (`apps/Installs`) is an `AppInfo` with `arriving` set and the key
+  `install:` and its owner. It is in `AppModel.onHome()`, which is what the pages are made from, and
+  not in `all()`: lists of apps, the search and the Hub do not know it. When the app is there the
+  layout gives it that place (`Layout.settle`). To try one, the Chat demo app installs as a store
+  does, step by step: see the head of `demo.msg.Put`.
+- Icons go through `apps/IconStyle` once they are rendered; the colour of an app (`tint`) is taken
+  before, from its own icon. `IconStyle.signature` says what the icons were drawn with, and a
+  change of it makes them all again. A pack is an app with a list of icons in it
+  (`xml/appfilter`), whoever made it: no pack and no other launcher is known by name. The demo
+  pack is `./gradlew :demoapp:assemblePackDebug`.
+- `AppModel.reload` may be asked twice in a row: what a reading keeps from the one before comes from
+  `lastRead`, never from `byKey`, which the main thread sets later.
+- A new setting that belongs to the arrangement of the home goes in the lists of
+  `settings/Backup` too, or a restored file leaves it out. What tells of the user's messages does
+  not go there. A home that is on screen while a file is restored is made again
+  (`Backup.generation`).
 - The apps a search can be handed to (`search/AppSearch`) are found by asking the system which
   activity of an app takes words, in a fixed order of ways; no app is known by name. The demo
   apps take words in the ways real apps do (`demo.msg.Ask`: Chat as shared and as picked-out

@@ -29,6 +29,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
@@ -49,6 +50,7 @@ import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.apps.AppModel;
 import io.github.giannoccarol.mora10.apps.Frequent;
+import io.github.giannoccarol.mora10.apps.IconStyle;
 import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
 import io.github.giannoccarol.mora10.hub.HubService;
@@ -78,6 +80,8 @@ public final class SettingsActivity extends Activity {
     private static final String ACCESS = "access";
     private static final String ABOUT = "about";
     private static final int REQ_HOME = 3;
+    private static final int REQ_SAVE = 4;
+    private static final int REQ_RESTORE = 5;
     /** The colours of the guide's cards (tools/setup_art.py), one for each part. */
     private static final int AZURE = 0xFFA9D4FF;
     private static final int YELLOW = 0xFFFFD95A;
@@ -427,6 +431,12 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SAVE || requestCode == REQ_RESTORE) {
+            Uri file = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (file != null && requestCode == REQ_SAVE) save(file);
+            else if (file != null) restore(file);
+            return;
+        }
         // Refused, or the system never asked: the list of home apps still lets the user choose.
         if (requestCode == REQ_HOME && !isDefaultHome()) open(new Intent(Settings.ACTION_HOME_SETTINGS));
         build();
@@ -767,6 +777,7 @@ public final class SettingsActivity extends Activity {
         row(getString(R.string.set_grid), getString(R.string.set_grid_sum),
                 getString(R.string.set_grid_value, Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c)),
                 this::chooseGrid);
+        row(getString(R.string.set_icon_style), null, iconStyleName(), this::chooseIconStyle);
         toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
 
@@ -854,6 +865,132 @@ public final class SettingsActivity extends Activity {
                         getString(R.string.delete), true, () -> io.github.giannoccarol.mora10.search.History.clear(c)));
         row(getString(R.string.set_default_home), getString(R.string.set_default_home_sum), null,
                 () -> open(new Intent(Settings.ACTION_HOME_SETTINGS)));
+
+        header(R.string.set_grp_backup);
+        row(getString(R.string.set_backup_save), getString(R.string.set_backup_save_sum), null, () -> {
+            String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+            pickFile(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                    .putExtra(Intent.EXTRA_TITLE, "mora10-" + day + ".json"), REQ_SAVE);
+        });
+        // Any kind of file can be picked: where it was copied to may no longer know what it is.
+        row(getString(R.string.set_backup_restore), getString(R.string.set_backup_restore_sum), null,
+                () -> pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), REQ_RESTORE));
+    }
+
+    // ---- the look of the icons ---------------------------------------------------------------
+
+    private String iconStyleName() {
+        String now = IconStyle.chosen(this);
+        if (IconStyle.OWN.equals(now)) return getString(R.string.set_icon_style_own);
+        if (IconStyle.TONES.equals(now)) return getString(R.string.set_icon_style_tones);
+        AppInfo pack = App.get().apps().forPackage(now);
+        return pack == null ? now : pack.label;
+    }
+
+    private void setIconStyle(String style) {
+        Prefs.put(this, Prefs.ICON_STYLE, style);
+        App.get().apps().checkStyle();
+        build();
+    }
+
+    private void chooseIconStyle() {
+        final String now = IconStyle.chosen(this);
+        final Sheet s = new Sheet(this, getString(R.string.set_icon_style));
+        s.choice(Glyph.HOME, null, getString(R.string.set_icon_style_own), null, IconStyle.OWN.equals(now),
+                () -> setIconStyle(IconStyle.OWN));
+        s.choice(Glyph.IMAGE, null, getString(R.string.set_icon_style_tones),
+                getString(R.string.set_icon_style_tones_sum), IconStyle.TONES.equals(now),
+                () -> setIconStyle(IconStyle.TONES));
+        s.section(getString(R.string.set_icon_packs));
+        final LinearLayout packs = s.column();
+        s.into(packs).note(getString(R.string.set_icon_packs_looking)).into(null);
+        s.show();
+        // Every app is looked into, to see whether it is one: not on this thread.
+        final List<AppInfo> all = App.get().apps().all();
+        new Thread(() -> {
+            final List<IconStyle.Pack> found = IconStyle.packs(getApplicationContext(), all);
+            App.MAIN.post(() -> {
+                if (!s.isShowing()) return;
+                packs.removeAllViews();
+                s.into(packs);
+                if (found.isEmpty()) s.note(getString(R.string.set_icon_packs_none));
+                for (final IconStyle.Pack p : found) {
+                    s.choice(null, p.app.icon, p.app.label, null, p.pkg.equals(now), () -> setIconStyle(p.pkg));
+                }
+                s.into(null);
+                Motion.rise(packs);
+            });
+        }, "icon packs").start();
+    }
+
+    // ---- the arrangement as a file -----------------------------------------------------------
+
+    private void pickFile(Intent what, int request) {
+        try {
+            startActivityForResult(what.addCategory(Intent.CATEGORY_OPENABLE), request);
+        } catch (RuntimeException e) {
+            // A phone without the system's file picker.
+            Toast.makeText(this, R.string.app_not_found, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void save(final Uri to) {
+        final String text;
+        try {
+            text = Backup.make(this);
+        } catch (org.json.JSONException e) {
+            Toast.makeText(this, R.string.set_backup_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // The file may be on a server or a card: not on this thread.
+        new Thread(() -> {
+            boolean done = false;
+            // "wt": a file that was longer before is not left with its old end.
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(to, "wt")) {
+                if (out != null) {
+                    out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    done = true;
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                done = false;
+            }
+            final int said = done ? R.string.set_backup_saved : R.string.set_backup_failed;
+            App.MAIN.post(() -> Toast.makeText(getApplicationContext(), said, Toast.LENGTH_SHORT).show());
+        }, "save").start();
+    }
+
+    private void restore(final Uri from) {
+        new Thread(() -> {
+            String text = null;
+            try (java.io.InputStream in = getContentResolver().openInputStream(from)) {
+                java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+                byte[] part = new byte[16384];
+                int n;
+                while (in != null && all.size() <= Backup.MOST && (n = in.read(part)) > 0) all.write(part, 0, n);
+                if (all.size() <= Backup.MOST) text = new String(all.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException | RuntimeException e) {
+                // Said below, as a file that is not one of these.
+            }
+            final Backup.Saved saved = text == null ? null : Backup.read(text);
+            App.MAIN.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (saved == null) {
+                    Sheet.tell(this, getString(R.string.set_backup_bad), getString(R.string.set_backup_bad_text));
+                    return;
+                }
+                String when = android.text.format.DateUtils.formatDateTime(this, saved.at,
+                        android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_YEAR
+                                | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                Sheet.confirm(this, getString(R.string.set_backup_ask), getString(R.string.set_backup_ask_text, when),
+                        getString(R.string.set_backup_do), false, () -> {
+                            Backup.restore(this, saved);
+                            Toast.makeText(this, R.string.set_backup_done, Toast.LENGTH_SHORT).show();
+                            Ui.fonts(this);
+                            setUp();
+                            build();
+                        });
+            });
+        }, "restore").start();
     }
 
     /**

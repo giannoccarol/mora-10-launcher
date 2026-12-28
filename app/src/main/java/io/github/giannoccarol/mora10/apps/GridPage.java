@@ -60,11 +60,13 @@ public final class GridPage extends ViewGroup {
     /** Shows the given entries; with animate, icons slide from where they were. */
     public void bind(List<Layout.Item> list, AppModel model, boolean edit, boolean animate, Layout.Item hole) {
         HashMap<Layout.Item, float[]> old = new HashMap<>();
+        HashMap<Layout.Item, IconView> before = new HashMap<>();
         Layout.Item focused = null;
         for (int i = 0; i < getChildCount(); i++) {
             IconView v = (IconView) getChildAt(i);
             if (animate) old.put(v.item, new float[] {v.getX(), v.getY()});
             if (v.isFocused()) focused = v.item;
+            before.put(v.item, v);
         }
         removeAllViewsInLayout();
         items = list;
@@ -82,6 +84,7 @@ public final class GridPage extends ViewGroup {
             v.setHole(it == hole);
             v.setBadge(home.badgeFor(it));
             addViewInLayout(v, -1, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT), true);
+            v.goOn(before.get(it));
             if (w > 0 && h > 0) {
                 place(v, i, w, h);
                 float[] from = old.get(it);

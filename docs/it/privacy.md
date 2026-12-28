@@ -5,7 +5,7 @@ permalink: /it/privacy
 
 # Mora 10 Launcher: informativa sulla privacy
 
-Ultimo aggiornamento: 20 dicembre 2026 · [English](../privacy)
+Ultimo aggiornamento: 28 dicembre 2026 · [English](../privacy)
 
 Mora 10 Launcher ("il launcher") è un'app per la schermata home di Android. La realizza Lorenzo
 Giannoccaro come progetto indipendente, non commerciale e open source; il codice è su
@@ -25,7 +25,8 @@ non vengono da Google Play" più sotto.
 ## Che cosa legge il launcher sul telefono, e perché
 
 - **Le tue app.** Nomi e icone delle app che si possono aprire, per mostrarle nella home e nella
-  ricerca.
+  ricerca. Mentre un'app si installa, il suo nome, la sua icona e a che punto è, che Android dà
+  all'app della home.
 - **Le notifiche, solo se attivi l'accesso alle notifiche.** L'Hub raccoglie messaggi e notifiche
   in un unico elenco. Conserva una copia di ogni voce (app, mittente, titolo, testo e ora) nel
   database privato del launcher per il periodo scelto nelle impostazioni, 30 giorni se non lo
@@ -75,6 +76,12 @@ non vengono da Google Play" più sotto.
   invia nulla, e blocca lo schermo solo quando lo chiede un gesto, un tasto o un angolo scelto da
   te.
 - **La disposizione della home e le impostazioni**, conservate nella memoria privata del launcher.
+  "Salva in un file", nelle impostazioni, le scrive in un file nel posto che scegli, solo quando
+  lo chiedi: quali app sono nella home e dove, le cartelle, le app fissate e nascoste, le
+  impostazioni, come l'Hub tratta ciascuna app, e i widget del launcher con ciò che contengono,
+  come il testo di una nota e le persone che hai scelto. Non contiene messaggi, notifiche né la
+  cronologia delle ricerche. Il launcher non manda quel file da nessuna parte; chi lo riceve da
+  te può leggerlo.
 
 ## Build che non vengono da Google Play
 

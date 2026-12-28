@@ -64,14 +64,33 @@ public final class Layout {
     private int wideFitted;
     private JSONArray wide;
 
+    /** Where an app that is not here was in an arrangement brought back from a file. */
+    private static final class Awaited {
+        String key;
+        int page;
+        int index;
+        /** The folder it was in: its key and name, and the apps it was with. */
+        String folder;
+        String title;
+        ArrayList<String> mates;
+    }
+
+    /**
+     * The apps that a restored arrangement has a place for and this phone does not have yet: each
+     * goes there when it is installed, whenever that is. Only a restored arrangement has any: an
+     * app that is uninstalled gives its place up.
+     */
+    private final ArrayList<Awaited> awaited = new ArrayList<>();
+    /** The file was written by a restore and not looked at yet: what is missing now is waited for. */
+    private boolean restored;
+
     private static File file(Context c) {
         return new File(c.getFilesDir(), "layout.json");
     }
 
     public static Layout load(Context c) {
-        Layout l = new Layout();
         File f = file(c);
-        if (!f.exists()) return l;
+        if (!f.exists()) return new Layout();
         try (FileInputStream in = new FileInputStream(f)) {
             byte[] buf = new byte[(int) f.length()];
             int off = 0;
@@ -80,24 +99,72 @@ public final class Layout {
                 if (n < 0) break;
                 off += n;
             }
-            JSONObject root = new JSONObject(new String(buf, 0, off, StandardCharsets.UTF_8));
-            l.nextFolderId = root.optInt("nextFolderId", 1);
-            l.pages.addAll(read(root.getJSONArray("pages")));
-            l.fitted = root.optInt("fitted", 0);
-            JSONObject before = root.optJSONObject("wide");
-            if (before != null) {
-                l.wideFitted = before.getInt("fitted");
-                l.heads = new HashSet<>();
-                JSONArray heads = before.getJSONArray("heads");
-                for (int i = 0; i < heads.length(); i++) l.heads.add(heads.getString(i));
-                l.wide = before.optJSONArray("pages");
-            }
+            return read(new JSONObject(new String(buf, 0, off, StandardCharsets.UTF_8)));
         } catch (IOException | JSONException e) {
-            l.pages.clear();
-            l.heads = null;
-            l.wide = null;
+            return new Layout();
         }
+    }
+
+    private static Layout read(JSONObject root) throws JSONException {
+        Layout l = new Layout();
+        l.nextFolderId = root.optInt("nextFolderId", 1);
+        l.pages.addAll(read(root.getJSONArray("pages")));
+        l.fitted = root.optInt("fitted", 0);
+        JSONObject before = root.optJSONObject("wide");
+        if (before != null) {
+            l.wideFitted = before.getInt("fitted");
+            l.heads = new HashSet<>();
+            JSONArray heads = before.getJSONArray("heads");
+            for (int i = 0; i < heads.length(); i++) l.heads.add(heads.getString(i));
+            l.wide = before.optJSONArray("pages");
+            if (l.wide != null) read(l.wide);
+        }
+        l.restored = root.optBoolean("restored", false);
+        JSONArray later = root.optJSONArray("awaited");
+        for (int i = 0; later != null && i < later.length(); i++) l.awaited.add(awaited(later.getJSONObject(i)));
         return l;
+    }
+
+    /** Stops with an exception at an arrangement that cannot be read. */
+    public static void check(JSONObject saved) throws JSONException {
+        read(saved);
+    }
+
+    /**
+     * Puts an arrangement from a file in the place of the present one. The home reads it when it
+     * is made again, and keeps the places of the apps that are not here.
+     */
+    public static void restore(Context c, JSONObject saved) {
+        try {
+            Layout l = read(saved);
+            l.restored = true;
+            if (l.wide != null) {
+                // Saved on a screen that had the pages cut: brought back as they are when whole.
+                l.pages.clear();
+                l.pages.addAll(read(l.wide));
+                l.fitted = l.wideFitted;
+                l.heads = null;
+                l.wide = null;
+            }
+            l.save(c);
+        } catch (JSONException e) {
+            // Looked at before (check): the present one stays.
+        }
+    }
+
+    private static Awaited awaited(JSONObject o) throws JSONException {
+        Awaited w = new Awaited();
+        w.key = o.getString("key");
+        w.page = o.optInt("page", 0);
+        w.index = o.optInt("index", 0);
+        if (o.has("folder")) {
+            w.folder = o.getString("folder");
+            w.title = o.optString("title", "");
+            w.mates = new ArrayList<>();
+            JSONArray mates = o.getJSONArray("mates");
+            for (int i = 0; i < mates.length(); i++) w.mates.add(mates.getString(i));
+        }
+        return w;
     }
 
     private static ArrayList<ArrayList<Item>> read(JSONArray pages) throws JSONException {
@@ -142,17 +209,35 @@ public final class Layout {
         return pagesJson;
     }
 
+    /** All there is to know about the arrangement, as it is saved. */
+    public JSONObject json() throws JSONException {
+        JSONObject root = new JSONObject();
+        root.put("nextFolderId", nextFolderId);
+        root.put("pages", write());
+        root.put("fitted", fitted);
+        if (heads != null) {
+            JSONObject before = new JSONObject().put("fitted", wideFitted).put("heads", new JSONArray(heads));
+            if (wide != null) before.put("pages", wide);
+            root.put("wide", before);
+        }
+        if (restored) root.put("restored", true);
+        if (!awaited.isEmpty()) {
+            JSONArray later = new JSONArray();
+            for (Awaited w : awaited) {
+                JSONObject o = new JSONObject().put("key", w.key).put("page", w.page).put("index", w.index);
+                if (w.folder != null) {
+                    o.put("folder", w.folder).put("title", w.title).put("mates", new JSONArray(w.mates));
+                }
+                later.put(o);
+            }
+            root.put("awaited", later);
+        }
+        return root;
+    }
+
     public void save(Context c) {
         try {
-            JSONObject root = new JSONObject();
-            root.put("nextFolderId", nextFolderId);
-            root.put("pages", write());
-            root.put("fitted", fitted);
-            if (heads != null) {
-                JSONObject before = new JSONObject().put("fitted", wideFitted).put("heads", new JSONArray(heads));
-                if (wide != null) before.put("pages", wide);
-                root.put("wide", before);
-            }
+            JSONObject root = json();
             File tmp = new File(c.getFilesDir(), "layout.json.tmp");
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(root.toString().getBytes(StandardCharsets.UTF_8));
@@ -296,15 +381,22 @@ public final class Layout {
 
     /**
      * Brings the saved layout in line with what is installed: drops apps that are gone or hidden,
-     * appends new ones, removes empty folders and pages, and moves overflow to the next page.
+     * appends new ones, removes empty folders and pages, and moves overflow to the next page. An
+     * app that was being installed takes the place its entry had, and one that a restored
+     * arrangement has a place for goes there.
      *
      * @return true when something changed
      */
     public boolean reconcile(List<AppInfo> installed, Set<String> hidden, int capacity) {
-        boolean changed = false;
         HashSet<String> present = new HashSet<>();
         for (AppInfo a : installed) {
             if (!hidden.contains(a.key)) present.add(a.key);
+        }
+        boolean changed = settle(installed);
+        if (restored) {
+            restored = false;
+            changed = true;
+            missing(present);
         }
         HashSet<String> placed = new HashSet<>();
         for (ArrayList<Item> page : pages) {
@@ -331,6 +423,20 @@ public final class Layout {
                 }
             }
         }
+        for (int i = 0; i < awaited.size(); i++) {
+            Awaited w = awaited.get(i);
+            for (AppInfo a : installed) {
+                if (!present.contains(a.key) || !(a.key.equals(w.key)
+                        || a.arriving && a.owner.equals(ownerOf(w.key)))) {
+                    continue;
+                }
+                // It is here, or on its way. Placed already means that it came by another road.
+                if (placed.add(a.key)) put(w, a.key);
+                awaited.remove(i--);
+                changed = true;
+                break;
+            }
+        }
         for (AppInfo a : installed) {
             if (present.contains(a.key) && !placed.contains(a.key)) {
                 append(Item.app(a.key), capacity);
@@ -339,6 +445,127 @@ public final class Layout {
             }
         }
         return normalize(capacity) || changed;
+    }
+
+    /** An app that was being installed is there now: it takes the place of the entry that stood for it. */
+    private boolean settle(List<AppInfo> installed) {
+        boolean changed = false;
+        for (ArrayList<Item> page : pages) {
+            for (Item it : page) {
+                if (it.isFolder()) {
+                    for (int k = 0; k < it.apps.size(); k++) {
+                        String now = arrived(it.apps.get(k), installed);
+                        if (now == null) continue;
+                        it.apps.set(k, now);
+                        changed = true;
+                    }
+                } else {
+                    String now = arrived(it.key, installed);
+                    if (now == null) continue;
+                    if (heads != null && heads.remove(it.key)) heads.add(now);
+                    it.key = now;
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** The key of the app that an entry stood for while it was being installed, once it is there. */
+    private static String arrived(String key, List<AppInfo> installed) {
+        if (!key.startsWith(AppInfo.ARRIVING)) return null;
+        String owner = key.substring(AppInfo.ARRIVING.length());
+        for (AppInfo a : installed) if (!a.arriving && a.shortcut == null && a.owner.equals(owner)) return a.key;
+        return null;
+    }
+
+    /** The package, in its profile, of the app a key belongs to. */
+    private static String ownerOf(String key) {
+        int slash = key.indexOf('/');
+        int serial = key.lastIndexOf('#');
+        return (slash < 0 ? key : key.substring(0, slash)) + (serial > slash ? key.substring(serial) : "");
+    }
+
+    /** Writes down the place of everything in a restored arrangement that is not here. */
+    private void missing(Set<String> present) {
+        for (int p = 0; p < pages.size(); p++) {
+            for (int i = 0; i < pages.get(p).size(); i++) {
+                Item it = pages.get(p).get(i);
+                if (!it.isFolder()) {
+                    // A shortcut is not installed: its app has to ask for it again.
+                    if (!present.contains(it.key) && !it.key.contains(":")) awaited.add(place(it.key, p, i));
+                    continue;
+                }
+                for (String key : it.apps) {
+                    if (present.contains(key) || key.contains(":")) continue;
+                    Awaited w = place(key, p, i);
+                    w.folder = it.key;
+                    w.title = it.title == null ? "" : it.title;
+                    w.mates = new ArrayList<>(it.apps);
+                    awaited.add(w);
+                }
+            }
+        }
+    }
+
+    /** Whether an entry of the home was in the folder that an awaited app was in, or is on its way there. */
+    private static boolean with(Awaited w, String key) {
+        if (w.mates.contains(key)) return true;
+        if (!key.startsWith(AppInfo.ARRIVING)) return false;
+        String owner = key.substring(AppInfo.ARRIVING.length());
+        for (String m : w.mates) if (ownerOf(m).equals(owner)) return true;
+        return false;
+    }
+
+    /** Where it goes among the apps of its folder: after the ones that were before it. */
+    private static int after(Awaited w, List<String> apps) {
+        int mine = w.mates.indexOf(w.key);
+        int at = mine < 0 ? apps.size() : 0;
+        for (int i = 0; i < apps.size() && mine >= 0; i++) {
+            int his = w.mates.indexOf(apps.get(i));
+            if (his >= 0 && his < mine) at = i + 1;
+        }
+        return at;
+    }
+
+    private static Awaited place(String key, int page, int index) {
+        Awaited w = new Awaited();
+        w.key = key;
+        w.page = page;
+        w.index = index;
+        return w;
+    }
+
+    /** Puts an app where a restored arrangement had it: in its folder, which is made again if need be. */
+    private void put(Awaited w, String key) {
+        if (w.folder != null) {
+            for (ArrayList<Item> page : pages) {
+                for (Item it : page) {
+                    if (it.isFolder() && it.key.equals(w.folder)) {
+                        it.apps.add(after(w, it.apps), key);
+                        return;
+                    }
+                }
+            }
+            // With one app left it was no folder any more: it is one again with the second.
+            for (ArrayList<Item> page : pages) {
+                for (int i = 0; i < page.size(); i++) {
+                    Item it = page.get(i);
+                    if (it.isFolder() || !with(w, it.key)) continue;
+                    Item folder = new Item();
+                    folder.key = w.folder;
+                    folder.title = w.title;
+                    folder.apps = new ArrayList<>();
+                    folder.apps.add(it.key);
+                    folder.apps.add(after(w, folder.apps), key);
+                    page.set(i, folder);
+                    return;
+                }
+            }
+        }
+        if (w.page >= pages.size()) pages.add(new ArrayList<>());
+        ArrayList<Item> page = pages.get(Math.min(w.page, pages.size() - 1));
+        page.add(Math.min(w.index, page.size()), Item.app(key));
     }
 
     /** Removes empty pages (keeping one) and spills pages that hold more than they can show. */

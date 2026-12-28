@@ -195,6 +195,21 @@ public final class TaskSource {
         refresh();
     }
 
+    /** The pinned apps as they are written down, those that are not here included. */
+    public synchronized List<String> pinnedOwners() {
+        return new ArrayList<>(pinned);
+    }
+
+    /** Pins these and no others, in this order: an arrangement brought back from a file. */
+    public void setPinnedOwners(List<String> owners) {
+        synchronized (this) {
+            pinned.clear();
+            pinned.addAll(owners);
+        }
+        Prefs.get(context).edit().putString(KEY_PINNED, new JSONArray(owners).toString()).apply();
+        refresh();
+    }
+
     /**
      * The pinned apps that are there to be shown, in the order they were pinned. One that was
      * uninstalled, or whose profile is gone, keeps its pin and takes no place until it is back.

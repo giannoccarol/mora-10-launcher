@@ -35,6 +35,12 @@ public final class Shortcuts {
     private static final String PREFIX = "shortcut_";
     public static final String NONE = "none";
 
+    /** Whether a setting is the shortcut of a letter. */
+    static boolean isKey(String pref) {
+        int n = PREFIX.length();
+        return pref.length() == n + 1 && pref.startsWith(PREFIX) && pref.charAt(n) >= 'a' && pref.charAt(n) <= 'z';
+    }
+
     /** Built-in actions, in the order shown when choosing one. */
     public static final String[] ACTIONS = {
             "act:hub", "act:search", "act:frames", "act:notifications", "act:quick_settings", "act:lock",

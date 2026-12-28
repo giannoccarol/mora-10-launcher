@@ -25,6 +25,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.Prefs;
+import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
 import java.util.ArrayList;
@@ -80,6 +81,11 @@ public final class IconView extends View {
     private final Motion.Level binIn = Motion.Level.state(this);
     private final Motion.Level pinIn = Motion.Level.state(this);
     private int badgeShown;
+    /** Installing or updating: how far it has come, how much of the bar is there, how much of the icon. */
+    private final Motion.Slide bar = new Motion.Slide(x -> invalidate());
+    private final Motion.Level barIn = Motion.Level.state(this);
+    private final Motion.Level here = Motion.Level.state(this);
+    private boolean busy;
 
     private final Runnable longPress = new Runnable() {
         @Override
@@ -116,8 +122,40 @@ public final class IconView extends View {
         label = info == null ? "" : info.label;
         shownWidth = -1;
         mini.clear();
-        setContentDescription(label);
+        setContentDescription(info != null && info.arriving
+                ? getContext().getString(R.string.app_arriving, label) : label);
+        busy = false;
+        showProgress();
         invalidate();
+    }
+
+    /** The bar of an app that is being installed or updated goes on to where that has come. */
+    public void showProgress() {
+        float p = home.installProgress(app);
+        boolean on = p >= 0f;
+        if (on) {
+            if (busy && isAttachedToWindow() && Motion.on()) {
+                if (Math.abs(p - bar.get()) > 0.001f) bar.to(p, Motion.OPEN, bar.speed(), null);
+            } else {
+                bar.hold(p);
+            }
+        }
+        busy = on;
+        barIn.set(on);
+        here.set(app == null || !app.arriving);
+    }
+
+    /**
+     * This view takes the place of another that showed the same entry: what was on its way there
+     * goes on here. An app that has just been installed clears instead of being there at once.
+     */
+    void goOn(IconView before) {
+        if (before == null || before.app == null || app == null || !before.busy) return;
+        barIn.jump(true);
+        here.jump(!before.app.arriving);
+        if (!busy) bar.hold(1f);
+        barIn.set(busy);
+        here.set(!app.arriving);
     }
 
     public void bindFolder(Layout.Item folder, AppModel model) {
@@ -165,6 +203,8 @@ public final class IconView extends View {
         badgeIn.jump(badge > 0 && !edit);
         binIn.jump(edit && deletable());
         pinIn.jump(edit && pinned);
+        barIn.jump(busy);
+        here.jump(app == null || !app.arriving);
     }
 
     /** The icon swells and settles: something was dropped on it or into it. */
@@ -309,6 +349,8 @@ public final class IconView extends View {
         paint.setColor(ART);
         if (app != null) {
             if (app.icon != null) {
+                // Not there yet: faint, until it is.
+                paint.setAlpha(Math.round((ART >>> 24) * (0.45f + 0.55f * here.get())));
                 src.set(0, 0, app.icon.getWidth(), app.icon.getHeight());
                 rect.set(left, top, left + s, top + s);
                 c.drawBitmap(app.icon, src, rect, paint);
@@ -339,6 +381,24 @@ public final class IconView extends View {
         }
     }
 
+    /** How far an app that is being installed or updated has come, along the foot of its icon. */
+    private void drawBar(Canvas c, float left, float top, int s, float in) {
+        float h = s * 0.13f;
+        float side = s * 0.1f;
+        float r = h / 2f;
+        rect.set(left + side, top + s - side - h, left + s - side, top + s - side);
+        paint.setColor(Ui.withAlpha(0xFF10131A, 0.86f * in));
+        c.drawRoundRect(rect, r, r, paint);
+        float edge = h * 0.24f;
+        float w = rect.width() - 2 * edge;
+        // Never less than a dot, so that there is something to see from the start.
+        float done = Math.max(h - 2 * edge, w * Math.max(0f, Math.min(1f, bar.get())));
+        rect.set(rect.left + edge, rect.top + edge, rect.left + edge + done, rect.bottom - edge);
+        paint.setColor(Ui.withAlpha(0xFFFFFFFF, in));
+        c.drawRoundRect(rect, r, r, paint);
+        paint.setColor(0xFFFFFFFF);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth();
@@ -365,6 +425,7 @@ public final class IconView extends View {
         // It grows mostly upwards, so that it does not come down over its name.
         c.scale(pulse, pulse, w / 2f, top + s * (pulse > 1f ? 0.72f : 0.5f));
         drawArt(c, left, top, s);
+        if (app != null && barIn.get() > 0.01f) drawBar(c, left, top, s, barIn.get());
         c.restore();
 
         if (shownWidth != w) {

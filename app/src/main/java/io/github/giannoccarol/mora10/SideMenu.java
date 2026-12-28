@@ -5,6 +5,7 @@
 package io.github.giannoccarol.mora10;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -34,6 +35,10 @@ public final class SideMenu extends FrameLayout {
         final CharSequence label;
         final Runnable run;
         boolean danger;
+        /** A picture of its own instead of the line icon: a place inside an app has one. */
+        Bitmap icon;
+        /** A line under it: what follows is of another kind. */
+        boolean last;
 
         public Action(String glyph, CharSequence label, Runnable run) {
             this.glyph = glyph;
@@ -43,6 +48,28 @@ public final class SideMenu extends FrameLayout {
 
         public Action danger() {
             danger = true;
+            return this;
+        }
+
+        public Action icon(Bitmap picture) {
+            icon = picture;
+            return this;
+        }
+
+        /** The same action, with something done just before it. */
+        Action before(Runnable first) {
+            Action a = new Action(glyph, label, () -> {
+                first.run();
+                run.run();
+            });
+            a.danger = danger;
+            a.icon = icon;
+            a.last = last;
+            return a;
+        }
+
+        public Action last() {
+            last = true;
             return this;
         }
     }
@@ -117,6 +144,14 @@ public final class SideMenu extends FrameLayout {
                 a.run.run();
             });
             rows.addView(r, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(76)));
+            if (a.last) {
+                View line = new View(c);
+                line.setBackgroundColor(look.line);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
+                        Math.max(1, Ui.u(1.5f)));
+                llp.setMargins(Ui.u(22), Ui.u(6), Ui.u(22), Ui.u(6));
+                rows.addView(line, llp);
+            }
         }
         ScrollView sv = new ScrollView(c);
         sv.setFocusable(false);
@@ -237,7 +272,7 @@ public final class SideMenu extends FrameLayout {
     private static final class Row extends View {
         private final Action action;
         private final Look look;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
@@ -284,12 +319,16 @@ public final class SideMenu extends FrameLayout {
             float left = Ui.uf(22);
             float top = (h - chip) / 2f;
             rect.set(left, top, left + chip, top + chip);
+            if (action.icon != null) {
+                paint.setColor(0xFFFFFFFF);
+                c.drawBitmap(action.icon, null, rect, paint);
+            }
             paint.setColor(Ui.blend(action.danger ? look.dangerTonal : look.key,
                     Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit));
-            c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
+            if (action.icon == null) c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
             int ink = Ui.blend(action.danger ? look.danger : look.text, look.onAccent, lit);
             paint.setColor(ink);
-            if (action.glyph != null) {
+            if (action.icon == null && action.glyph != null) {
                 float g = Ui.uf(28);
                 Glyph.draw(c, action.glyph, left + (chip - g) / 2f, top + (chip - g) / 2f, g, paint, 1.9f, scratch);
             }

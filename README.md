@@ -81,7 +81,21 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   they work as a lens: the mark under the finger grows, rises above it and shows its number, its
   neighbours make room, and sliding along the row flicks through the pages. Hold the finger still
   and the search comes up in their place.
+- **An icon's menu**, by holding the icon and letting go where it is, or with the Menu key: what
+  the app offers from its icon (a new chat, a new tab, up to four), then its details, where it
+  stands and whether it is hidden. Holding the icon and moving it carries it, as before.
 - **Unread counts** on icons, taken from the Hub.
+- **Apps on their way.** An app that is being installed has its place on the pages at once, faint,
+  with a bar that fills as it arrives; it can be moved and put in a folder meanwhile, and stays
+  where it was put. The bar shows on the icon of an app being updated too.
+- **The look of the icons** (Settings, Home, Icon style): as the apps make them; themed, in two
+  tones of one colour, from the shape the app gives for that or, without one, from the icon
+  itself, and in the wallpaper's colours on Android 12 and later; or an icon pack installed as an
+  app, with its own drawing for the apps it knows and its frame for the others.
+- **Save and restore** (Settings, Home): the pages, the folders, the pinned apps, the widgets, the
+  accounts of the Hub and the settings go into a file kept where you choose, and come back from
+  it on this phone or on another. An app that is not there yet goes to its place, in its folder,
+  when it is installed. The file holds no messages.
 - **The whole screen**: the status bar can be hidden on the home (Settings, Home, Screen), for
   the room it takes on a small screen. A swipe down still opens the notifications, and the bar
   is back as soon as an app is in front.
@@ -482,6 +496,11 @@ that failed, a bedside clock. Menus opened with the trackpad can be used with it
 [0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone; sent for review
 to the closed test on Google Play on 28 December 2026.
 
+Version 0.7.18 is about the icons: what an app offers from its icon is in the icon's menu, an app
+being installed shows how far it is, icons can be themed or come from a pack, and the whole
+arrangement can be saved to a file and brought back:
+[0.7.18](docs/release/release-0.7.18.md). Checked on the emulators, not on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -552,8 +571,9 @@ Not done or not verified yet:
   short of drawing over the other apps or of an accessibility service that watches the screen,
   and the launcher asks for neither.
 - Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
-  "Remove from folder" in the menu). No app shortcuts in an icon's menu (the search finds them), no
-  work-profile apps.
+  "Remove from folder" in the menu).
+- **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its
+  own, so on another phone they have to be added again. The launcher's own widgets do.
 - **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with
   Android 17 a swipe home from an app landed on the first page of apps instead of Active Frames:
   the system had already brought the launcher in front when the Home intent arrived. That order
@@ -675,7 +695,7 @@ app/src/main/java/io/github/giannoccarol/mora10/
 hiddenapi/    compile-only declarations of the non-SDK classes used by priv/
 rom/          priv-app allowlist, optional default permissions, overlay example
 testapp/      chat simulator for development
-demoapp/      "Chat" and "Mail" demo apps for the store screenshots
+demoapp/      "Chat" and "Mail" demo apps for the store screenshots, and an icon pack to try
 tools/        emulator script (emu.sh), strings, store screenshots and artwork (store/)
 docs/release/ Google Play listing, answers, artwork; docs/privacy.md is the privacy policy
 tools/        emulator helper, test-key signing, string tables (languages/ has one file a language)

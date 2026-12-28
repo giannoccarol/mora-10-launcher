@@ -11,6 +11,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -30,6 +31,7 @@ import android.widget.Toast;
 
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.apps.AppModel;
+import io.github.giannoccarol.mora10.apps.AppShortcuts;
 import io.github.giannoccarol.mora10.apps.DragController;
 import io.github.giannoccarol.mora10.apps.FolderOverlay;
 import io.github.giannoccarol.mora10.apps.Frequent;
@@ -48,6 +50,7 @@ import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.priv.Priv;
 import io.github.giannoccarol.mora10.priv.RemoteAnim;
 import io.github.giannoccarol.mora10.search.SearchOverlay;
+import io.github.giannoccarol.mora10.settings.Backup;
 import io.github.giannoccarol.mora10.settings.SettingsActivity;
 import io.github.giannoccarol.mora10.widgets.WidgetHost;
 import io.github.giannoccarol.mora10.widgets.WidgetPicker;
@@ -105,6 +108,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private android.graphics.Typeface madeWith;
     /** Whether this home was laid out without its status bar: see Bars.hidesStatus(). */
     private boolean madeWithoutStatus;
+    /** The last arrangement brought back from a file when this home was made: a later one makes it again. */
+    private int madeAfter;
     private final ArrayList<GridPage> grids = new ArrayList<>();
     private Layout layout;
     private DragController drag;
@@ -166,6 +171,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         rows = Prefs.rows(this);
         iconLook = Prefs.iconPercent(this) * 2 + (Prefs.bool(this, Prefs.ICON_LABELS, true) ? 1 : 0);
         layout = Layout.load(this);
+        madeAfter = Backup.generation();
 
         root = new HomeRoot(this);
         content = new LinearLayout(this);
@@ -254,11 +260,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Another font was chosen in the settings: every text on the home is made again with it.
         Ui.fonts(this);
         // The same when the status bar was turned off or on: the window is laid out another way.
-        if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this)) {
+        // And when an arrangement was brought back from a file, all of it is other than it was.
+        if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this) || outdated()) {
             madeWith = Ui.regular;
             madeWithoutStatus = Bars.hidesStatus(this);
             recreate();
         }
+        // Icons in another style, or in other colours: they are drawn again.
+        apps.checkStyle();
         // The page of widgets may have been turned on or off in the settings meanwhile.
         syncWidgetsPage(false);
         if (widgetsShown()) widgetHost.start();
@@ -290,7 +299,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 frequentGrid = null;
                 frequentItems.clear();
             }
-            if (layout.fit(capacity(), cols)) layout.save(this);
+            if (layout.fit(capacity(), cols)) saveLayout();
             syncPages(false);
             if (apps.isLoaded()) syncFrequent(true, false);
             // The page that was in front is in front again, wherever the pages have gone meanwhile.
@@ -689,7 +698,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (drag.active()) drag.cancel();
         // Not a rearrangement of the user's: saved as it is, with what it was before it was cut.
         boolean refitted = layout.fit(capacity(), cols);
-        if (layout.reconcile(apps.all(), hiddenApps(), capacity()) | refitted) layout.save(this);
+        if (layout.reconcile(apps.onHome(), hiddenApps(), capacity()) | refitted) saveLayout();
         if (Frequent.on(this)) Frequent.seed(this, apps, tasks.recent(8));
         syncFrequent(!editMode, false);
         syncPages(false);
@@ -714,7 +723,42 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void saveLayout() {
-        layout.save(this);
+        // This home is about to be made again from what a file brought back: it must not write over it.
+        if (!outdated()) layout.save(this);
+    }
+
+    /** An arrangement was brought back from a file since this home was made. */
+    private boolean outdated() {
+        return madeAfter != Backup.generation();
+    }
+
+    @Override
+    public void onInstallProgress() {
+        for (GridPage g : iconPages()) {
+            for (int i = 0; i < g.getChildCount(); i++) ((IconView) g.getChildAt(i)).showProgress();
+        }
+        if (folder != null) folder.showProgress();
+    }
+
+    /** How far the installing or updating of an app has come; -1 when there is none. */
+    public float installProgress(AppInfo app) {
+        return apps.progress(app);
+    }
+
+    /** An app that is on its way cannot be opened: what is installing it is asked to show it. */
+    private void openInstaller(AppInfo app) {
+        Intent[] ways = {apps.installDetails(app), new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + app.pkg))};
+        for (Intent i : ways) {
+            if (i == null) continue;
+            try {
+                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (RuntimeException e) {
+                // It has nothing to show: the next one may.
+            }
+        }
+        Haptics.refuse(root);
+        toast(R.string.app_arriving_wait);
     }
 
     /** A page of icons: a touch on its empty part ends edit mode, a long one brings the home's menu. */
@@ -926,7 +970,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** A shortcut carries no count: what is unread belongs to the app it came from. */
     private int unreadOf(AppInfo a) {
-        return a.shortcut != null ? 0 : hubStore.unreadFor(a.pkg, a.serial, a.work);
+        return a.shortcut != null || a.arriving ? 0 : hubStore.unreadFor(a.pkg, a.serial, a.work);
     }
 
     public int hubUnreadFor(FrameInfo f) {
@@ -1028,12 +1072,44 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     public void showIconMenu(final IconView v) {
+        iconMenu(v, false);
+    }
+
+    /**
+     * An icon was held and let go where it was: its menu comes in over the home, which can be
+     * arranged by then. Closed without choosing, the home stays so; anything chosen but "Move"
+     * puts it back as it was.
+     */
+    public void iconHeld(IconView v) {
+        iconMenu(v, true);
+    }
+
+    private void iconMenu(final IconView v, boolean held) {
         ArrayList<SideMenu.Action> a = new ArrayList<>();
+        String title = iconActions(v, held, a);
+        if (title == null) return;
+        if (held) {
+            final String move = getString(R.string.menu_move);
+            ArrayList<SideMenu.Action> after = new ArrayList<>();
+            for (SideMenu.Action x : a) {
+                after.add(move.contentEquals(x.label) ? x : x.before(() -> setEditMode(false)));
+            }
+            a = after;
+        }
+        SideMenu.show(root, title, a);
+    }
+
+    /** Fills in what can be done with an icon, and gives the name to put over it; null for nothing. */
+    private String iconActions(final IconView v, final boolean held, ArrayList<SideMenu.Action> a) {
         final Layout.Item it = v.item;
+        // A finger carries the icon itself; without one it is picked up for the arrows.
+        final Runnable move = () -> {
+            if (!held) pickUp(it);
+        };
         if (it != null && it.isFolder()) {
             a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.open), () -> openFolder(it, false)));
             a.add(new SideMenu.Action(Glyph.COMPOSE, getString(R.string.folder_rename), () -> openFolder(it, true)));
-            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), () -> pickUp(it)));
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), move));
             a.add(new SideMenu.Action(Glyph.CLOSE, getString(R.string.folder_dissolve), () -> {
                 int page = layout.pageOf(it);
                 for (String key : new ArrayList<>(it.apps)) layout.takeOut(it, key, page, layout.pages.get(page).size());
@@ -1041,12 +1117,26 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 saveLayout();
                 syncPages(true);
             }));
-            SideMenu.show(root, it.title, a);
-            return;
+            return it.title == null ? "" : it.title;
         }
         final AppInfo app = v.app;
-        if (app == null) return;
-        a.add(new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> launchApp(app, null)));
+        if (app == null) return null;
+        SideMenu.Action open = new SideMenu.Action(Glyph.OPEN, getString(R.string.open), () -> launchApp(app, null));
+        a.add(open);
+        // The places inside the app that it offers, each with its own picture.
+        for (final ShortcutInfo s : AppShortcuts.of(apps, app)) {
+            open = new SideMenu.Action(Glyph.OPEN, AppShortcuts.label(s), () -> openShortcut(app, s))
+                    .icon(AppShortcuts.icon(apps, s, Ui.u(76)));
+            a.add(open);
+        }
+        if (a.size() > 1) open.last();
+        if (app.arriving) {
+            // There is nothing else to do with an app that is not there yet.
+            if (v.parentFolder == null && it != null) {
+                a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), move));
+            }
+            return app.label;
+        }
         // A shortcut has no page of its own in Android's settings, cannot be hidden and is not
         // uninstalled: it is taken off the home.
         final boolean shortcut = app.shortcut != null;
@@ -1071,7 +1161,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             }
         }
         if (v.parentFolder == null && it != null) {
-            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), () -> pickUp(it)));
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), move));
         } else if (v.parentFolder != null) {
             final Layout.Item parent = v.parentFolder;
             a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.folder_remove), () -> {
@@ -1086,8 +1176,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (shortcut) {
             a.add(new SideMenu.Action(Glyph.TRASH, getString(R.string.shortcut_remove), () -> removeShortcut(app))
                     .danger());
-            SideMenu.show(root, app.label, a);
-            return;
+            return app.label;
         }
         a.add(new SideMenu.Action(Glyph.EYE_OFF, getString(R.string.menu_hide), () -> {
             HashSet<String> hidden = new HashSet<>(hiddenApps());
@@ -1099,7 +1188,20 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         if (!app.system) {
             a.add(new SideMenu.Action(Glyph.TRASH, getString(R.string.menu_uninstall), () -> uninstall(app)).danger());
         }
-        SideMenu.show(root, app.label, a);
+        return app.label;
+    }
+
+    /** Opens a place inside an app, chosen from the menu of its icon. */
+    private void openShortcut(AppInfo app, ShortcutInfo s) {
+        try {
+            if (folder != null) closeFolder();
+            apps.launcherApps().startShortcut(s, null, launchOptions(null));
+            launched(app);
+        } catch (RuntimeException e) {
+            // Withdrawn by its app while the menu was open.
+            Haptics.refuse(root);
+            toast(R.string.app_not_found);
+        }
     }
 
     /** Starts moving an icon with the trackpad: arrows move it, Enter drops it. */
@@ -1320,6 +1422,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      * and the frame grows to fill the screen. It is the way home, played backwards.
      */
     public void launchApp(final AppInfo app, View source) {
+        if (app.arriving) {
+            openInstaller(app);
+            return;
+        }
         if (app.paused) {
             // Its work profile is paused: nothing of it opens until the profile is turned on.
             Sheet.confirm(this, getString(R.string.work_paused), getString(R.string.work_paused_text, app.label),

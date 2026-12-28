@@ -457,6 +457,44 @@ public final class HubStore {
         });
     }
 
+    /** How the accounts are set, for a file the user keeps. What is decided for a person is not in it. */
+    public org.json.JSONArray accountRules() throws org.json.JSONException {
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (java.util.Map.Entry<String, HubDb.Rule> e : rules.entrySet()) {
+            if (!e.getKey().startsWith("p:") && !e.getKey().startsWith("a:")) continue;
+            HubDb.Rule r = e.getValue();
+            out.put(new org.json.JSONObject().put("key", e.getKey()).put("hidden", r.hidden).put("muted", r.muted)
+                    .put("priority", r.priority).put("kind", r.kind).put("pos", r.pos));
+        }
+        return out;
+    }
+
+    /** The same, back from the file, in the place of how they are set now. */
+    public void setAccountRules(org.json.JSONArray saved) {
+        if (saved == null) return;
+        ArrayList<String> keys = new ArrayList<>();
+        for (String k : rules.keySet()) if (k.startsWith("p:") || k.startsWith("a:")) keys.add(k);
+        for (String k : keys) {
+            rules.put(k, new HubDb.Rule());
+            saveRule(k);
+        }
+        for (int i = 0; i < saved.length(); i++) {
+            org.json.JSONObject o = saved.optJSONObject(i);
+            String key = o == null ? "" : o.optString("key");
+            if (!key.startsWith("p:") && !key.startsWith("a:")) continue;
+            HubDb.Rule r = rule(key);
+            r.hidden = o.optBoolean("hidden");
+            r.muted = o.optBoolean("muted");
+            r.priority = o.optBoolean("priority");
+            r.kind = o.optInt("kind", -1);
+            r.pos = o.optInt("pos", -1);
+            saveRule(key);
+        }
+        for (int i = items.size() - 1; i >= 0; i--) if (hidden.contains(items.get(i).pkg)) removeAt(i);
+        HubService.resync();
+        changed();
+    }
+
     public StatusBarNotification liveFor(HubItem it) {
         return it.key == null ? null : live.get(it.key);
     }

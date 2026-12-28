@@ -63,6 +63,13 @@ public final class DragController {
     private float offX;
     private float offY;
     private boolean carried;
+    /** The icon that is held, when the home was not being arranged yet: let go in its place, it brings its menu. */
+    private IconView held;
+    /** Where the finger was first felt to move, and how far from there it has to go to carry the icon. */
+    private boolean felt;
+    private float feltX;
+    private float feltY;
+    private final int slop;
     private final ValueAnimator lift = ValueAnimator.ofFloat(0f, 1f);
     private final ValueAnimator carry = ValueAnimator.ofFloat(1f, 0f);
     private Landing landing;
@@ -77,6 +84,7 @@ public final class DragController {
 
     public DragController(HomeActivity home) {
         this.home = home;
+        slop = android.view.ViewConfiguration.get(home).getScaledTouchSlop();
         lift.setDuration(Motion.TOUCH);
         lift.setInterpolator(Motion.CURVE);
         lift.addUpdateListener(a -> home.root().invalidate());
@@ -107,12 +115,14 @@ public final class DragController {
             item = v.item;
             fromFolder = null;
         }
+        held = home.editMode() ? null : v;
         ghost = v.snapshot();
         active = true;
         // The icon leaves the page where it is and comes under the finger with the first move.
         x = homeX = rootX;
         y = homeY = rootY;
         carried = false;
+        felt = false;
         dropTarget = null;
         hoverItem = null;
         edgeDir = 0;
@@ -128,6 +138,13 @@ public final class DragController {
 
     public void move(float rootX, float rootY) {
         if (!carried) {
+            // A finger is never quite still: until it has clearly set off, the icon stays put.
+            if (!felt) {
+                felt = true;
+                feltX = rootX;
+                feltY = rootY;
+            }
+            if (Math.hypot(rootX - feltX, rootY - feltY) < slop) return;
             // From where the icon was to where the finger is, without a jump.
             carried = true;
             offX = homeX - rootX;
@@ -326,7 +343,9 @@ public final class DragController {
             into = dropTarget;
             layout.combine(item, dropTarget, home.getString(R.string.folder_default));
         }
+        final IconView asked = carried ? null : held;
         finish(into);
+        if (asked != null) home.iconHeld(asked);
     }
 
     public void cancel() {

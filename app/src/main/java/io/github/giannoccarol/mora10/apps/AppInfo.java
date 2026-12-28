@@ -38,6 +38,8 @@ public final class AppInfo {
     public final String folded;
     public final boolean system;
     public Bitmap icon;
+    /** Not there yet: it is being installed, and keeps the place it will have. */
+    public final boolean arriving;
     /** A dark colour taken from the icon, used behind Active Frames that have no screenshot. */
     public int tint = 0xFF202020;
 
@@ -54,7 +56,27 @@ public final class AppInfo {
         this.label = label;
         this.folded = fold(label);
         this.system = system;
+        this.arriving = false;
     }
+
+    /** An app that is being installed: see {@link Installs}. */
+    AppInfo(String pkg, String label, UserHandle user, long serial, boolean work) {
+        this.component = new ComponentName(pkg, "");
+        this.shortcut = null;
+        this.pkg = pkg;
+        this.user = user;
+        this.serial = serial;
+        this.work = work;
+        this.owner = owner(pkg, serial, work);
+        this.key = ARRIVING + owner;
+        this.label = label;
+        this.folded = fold(label);
+        this.system = true;
+        this.arriving = true;
+    }
+
+    /** What the key of an app that is being installed begins with, before its {@link #owner}. */
+    static final String ARRIVING = "install:";
 
     /** A shortcut kept on the home: see the class comment. */
     AppInfo(String pkg, String id, ComponentName activity, String label, UserHandle user, long serial, boolean work) {
@@ -69,6 +91,7 @@ public final class AppInfo {
         this.label = label;
         this.folded = fold(label);
         this.system = false;
+        this.arriving = false;
     }
 
     /** The name a shortcut has in the saved layout. */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:icon="@drawable/s_new" android:shortcutShortLabel="@string/s_new">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="demo.msg.chat"
+            android:targetClass="demo.msg.MainActivity"><extra android:name="page" android:value="New chat" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="saved" android:icon="@drawable/s_saved" android:shortcutShortLabel="@string/s_saved">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="demo.msg.chat"
+            android:targetClass="demo.msg.MainActivity"><extra android:name="page" android:value="Saved messages" /></intent>
+    </shortcut>
+</shortcuts>

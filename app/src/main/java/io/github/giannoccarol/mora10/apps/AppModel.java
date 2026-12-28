@@ -51,6 +51,9 @@ import java.util.Set;
 public final class AppModel {
     public interface Listener {
         void onAppsChanged();
+
+        /** Something that is being installed or updated went further ({@link #progress}). */
+        default void onInstallProgress() {}
     }
 
     private final Context context;
@@ -68,11 +71,33 @@ public final class AppModel {
     private volatile boolean loaded;
     /** Packages whose shortcuts changed since the last reading: their pictures are made again. */
     private final Set<String> staleShortcuts = Collections.synchronizedSet(new HashSet<String>());
+    /** Packages that were installed or updated since the last reading: their icons are made again. */
+    private final Set<String> staleIcons = Collections.synchronizedSet(new HashSet<String>());
+    /** The style the icons were last drawn in ({@link IconStyle#signature}); null before the first time. */
+    private volatile String drawnIn;
+    /**
+     * What the last reading found, for the next one to take the icons from. Not {@link #byKey}: that
+     * is set a moment later, on the main thread, and a second reading that came in between would
+     * take the icons of before the first one.
+     */
+    private HashMap<String, AppInfo> lastRead = new HashMap<>();
+    private final Installs installs;
 
     public AppModel(Context context) {
         this.context = context;
         users = (UserManager) context.getSystemService(Context.USER_SERVICE);
         launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+        installs = new Installs(context, this, new Installs.Watcher() {
+            @Override
+            public void onArrivals() {
+                if (loaded) for (Listener l : new ArrayList<>(listeners)) l.onAppsChanged();
+            }
+
+            @Override
+            public void onProgress() {
+                for (Listener l : new ArrayList<>(listeners)) l.onInstallProgress();
+            }
+        });
         // A work profile that comes, goes, or is paused and turned on again changes the list.
         IntentFilter profiles = new IntentFilter();
         profiles.addAction(Intent.ACTION_MANAGED_PROFILE_ADDED);
@@ -98,11 +123,13 @@ public final class AppModel {
 
             @Override
             public void onPackageAdded(String packageName, UserHandle user) {
+                staleIcons.add(packageName);
                 reload();
             }
 
             @Override
             public void onPackageChanged(String packageName, UserHandle user) {
+                staleIcons.add(packageName);
                 reload();
             }
 
@@ -147,8 +174,34 @@ public final class AppModel {
         return apps;
     }
 
+    /** The same, and the apps that are being installed: what has a place on the home. */
+    public List<AppInfo> onHome() {
+        List<AppInfo> arriving = installs.arrivals();
+        if (arriving.isEmpty()) return apps;
+        ArrayList<AppInfo> all = new ArrayList<>(apps);
+        all.addAll(arriving);
+        return all;
+    }
+
     public AppInfo get(String key) {
-        return byKey.get(key);
+        AppInfo a = byKey.get(key);
+        return a != null || key == null ? a : installs.entry(key);
+    }
+
+    /** How far the installing or updating of an app has come, 0 to 1; -1 when nothing is under way. */
+    public float progress(AppInfo app) {
+        return app == null || app.shortcut != null ? -1f : installs.progress(app.owner);
+    }
+
+    /** What the installer of an app that is on its way has to show, or null. */
+    public Intent installDetails(AppInfo app) {
+        return installs.details(app.owner);
+    }
+
+    /** Draws the icons again if they are to look otherwise now: another style, other colours, another day. */
+    public void checkStyle() {
+        String drawn = drawnIn;
+        if (drawn != null && !drawn.equals(IconStyle.signature(context))) reload();
     }
 
     /** The main launcher entry of a package in the launcher's own profile, or null when it has none. */
@@ -240,7 +293,14 @@ public final class AppModel {
             } catch (RuntimeException e) {
                 // Its own apps are enough to be a home screen.
             }
-            HashMap<String, AppInfo> old = byKey;
+            HashMap<String, AppInfo> old = lastRead;
+            final IconStyle style = IconStyle.now(context);
+            boolean restyled = !style.signature().equals(drawnIn);
+            HashSet<String> renewed;
+            synchronized (staleIcons) {
+                renewed = new HashSet<>(staleIcons);
+                staleIcons.clear();
+            }
             for (UserHandle user : profiles) {
                 boolean other = !user.equals(me);
                 long serial = users.getSerialNumberForUser(user);
@@ -269,16 +329,22 @@ public final class AppModel {
                     app.paused = paused;
                     AppInfo previous = old.get(app.key);
                     if (previous != null && previous.icon != null && previous.icon.getWidth() == size
-                            && previous.label.equals(app.label) && previous.paused == paused) {
+                            && previous.label.equals(app.label) && previous.paused == paused
+                            && !restyled && !renewed.contains(app.pkg)) {
                         app.icon = previous.icon;
                         app.tint = previous.tint;
                     } else {
+                        Drawable picture;
                         try {
-                            app.icon = render(info.getIcon(DisplayMetrics.DENSITY_XXHIGH), size);
+                            picture = info.getIcon(DisplayMetrics.DENSITY_XXHIGH);
+                            app.icon = render(picture, size);
                         } catch (RuntimeException e) {
-                            app.icon = render(context.getPackageManager().getDefaultActivityIcon(), size);
+                            picture = context.getPackageManager().getDefaultActivityIcon();
+                            app.icon = render(picture, size);
                         }
+                        // The app's colour is its own whatever its icon is made to look like.
                         app.tint = tintOf(app.icon);
+                        app.icon = style.of(cn, picture, app.icon, size);
                         if (other) app.icon = marked(app.icon, paused);
                     }
                     list.add(app);
@@ -327,7 +393,7 @@ public final class AppModel {
                     AppInfo previous = old.get(app.key);
                     if (previous != null && previous.icon != null && previous.icon.getWidth() == size
                             && previous.label.equals(app.label) && previous.paused == app.paused
-                            && !stale.contains(app.pkg)) {
+                            && !restyled && !stale.contains(app.pkg)) {
                         app.icon = previous.icon;
                     } else {
                         Bitmap picture = null;
@@ -351,6 +417,8 @@ public final class AppModel {
                 // Of two apps with one name, the user's own comes before the one of work.
                 return byName != 0 ? byName : Boolean.compare(a.work, b.work);
             });
+            lastRead = keys;
+            drawnIn = style.signature();
             App.MAIN.post(() -> {
                 apps = list;
                 byKey = keys;
@@ -359,6 +427,7 @@ public final class AppModel {
                 workSerials = work;
                 serialById = ids;
                 loaded = true;
+                installs.refresh();
                 for (Listener l : new ArrayList<>(listeners)) l.onAppsChanged();
             });
         });

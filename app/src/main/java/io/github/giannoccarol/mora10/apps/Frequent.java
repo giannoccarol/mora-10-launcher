@@ -207,6 +207,22 @@ public final class Frequent {
         e.remove("w").remove("order").putBoolean("seeded", true).apply();
     }
 
+    /** What was arranged by hand, for a file the user keeps: not what is opened and how often. */
+    public static org.json.JSONObject arrangement(Context c) throws org.json.JSONException {
+        SharedPreferences sp = sp(c);
+        return new org.json.JSONObject().put("pins", sp.getString("pins", ""))
+                .put("never", new org.json.JSONArray(sp.getStringSet("never", new HashSet<String>())));
+    }
+
+    /** The same, back from the file. What the page has learned stays. */
+    public static void arrange(Context c, org.json.JSONObject saved) {
+        if (saved == null) return;
+        HashSet<String> never = new HashSet<>();
+        org.json.JSONArray a = saved.optJSONArray("never");
+        for (int i = 0; a != null && i < a.length(); i++) never.add(a.optString(i));
+        sp(c).edit().putString("pins", saved.optString("pins", "")).putStringSet("never", never).apply();
+    }
+
     // ---- the page ------------------------------------------------------------------------
 
     private static boolean usable(AppModel model, Set<String> hidden, String key) {

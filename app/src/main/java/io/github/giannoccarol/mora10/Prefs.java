@@ -153,6 +153,8 @@ public final class Prefs {
 
     /** Icon size on the home, in percent of the normal size. */
     public static final String ICON_SIZE = "icon_size";
+    /** What the icons look like: apps.IconStyle, the apps' own (""), two tones, or the package of a pack. */
+    public static final String ICON_STYLE = "icon_style";
     /** false: icons are shown without their names. */
     public static final String ICON_LABELS = "icon_labels";
     /** false: apps hidden from the home are left out of the search too. */

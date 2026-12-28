@@ -180,6 +180,11 @@ public final class FolderOverlay extends FrameLayout {
         }
     }
 
+    /** Something in the folder that is being installed or updated went further. */
+    public void showProgress() {
+        for (int i = 0; i < cells.getChildCount(); i++) ((IconView) cells.getChildAt(i)).showProgress();
+    }
+
     public boolean typing() {
         return name.hasFocus();
     }

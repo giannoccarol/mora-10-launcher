@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <iconback img1="back_sand" img2="back_mint" />
+    <iconmask img1="mask" />
+    <iconupon img1="upon" />
+    <scale factor="0.7" />
+    <item component="ComponentInfo{demo.msg.chat/demo.msg.MainActivity}" drawable="chat" />
+    <item component="ComponentInfo{demo.msg.mail/demo.msg.MainActivity}" drawable="mail" />
+    <item component="not a component" drawable="mail" />
+    <item component="ComponentInfo{com.android.settings/com.android.settings.Settings}" drawable="there_is_none" />
+</resources>

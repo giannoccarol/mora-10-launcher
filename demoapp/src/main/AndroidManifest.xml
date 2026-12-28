@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="@string/label" android:icon="@mipmap/ic">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -7,6 +8,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".Put" android:exported="true" android:taskAffinity="" android:excludeFromRecents="true"
+            android:launchMode="singleTop" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".Tune" android:exported="true" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name=".Poster" android:exported="true">
             <intent-filter>

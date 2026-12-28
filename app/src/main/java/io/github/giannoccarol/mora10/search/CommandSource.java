@@ -37,7 +37,7 @@ final class CommandSource extends Source {
         if (q.folded.length() < 2) return;
         final HomeActivity home = c instanceof HomeActivity ? (HomeActivity) c : null;
         add(out, q, c.getString(Torch.isOn() ? R.string.cmd_torch_off : R.string.cmd_torch_on),
-                "torch torcia flashlight light luce", Glyph.TORCH, null, () -> Torch.toggle(c));
+                "torch torcia flashlight light luce linterna lampe lanterna taschenlampe zaklamp latarka fener feneri senter", Glyph.TORCH, null, () -> Torch.toggle(c));
         add(out, q, c.getString(R.string.cmd_volume), "volume sound suono audio", Glyph.BELL,
                 new Intent("android.settings.panel.action.VOLUME"), null);
         add(out, q, c.getString(R.string.cmd_internet), "internet network rete connection connessione wifi wi-fi mobile data dati",
@@ -51,7 +51,7 @@ final class CommandSource extends Source {
                 add(out, q, c.getString(R.string.widget_add), "widget widgets add aggiungi", Glyph.PLUS, null, home::addWidget);
             }
         }
-        add(out, q, c.getString(R.string.set_wallpaper), "wallpaper background sfondo", Glyph.IMAGE,
+        add(out, q, c.getString(R.string.set_wallpaper), "wallpaper background sfondo fondo fond papel hintergrund achtergrond tapeta duvar", Glyph.IMAGE,
                 new Intent(Intent.ACTION_SET_WALLPAPER), null);
         // The pages of the launcher's own settings, by what is on each.
         String own = c.getString(R.string.settings_title);

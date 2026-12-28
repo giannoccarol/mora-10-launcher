@@ -11,7 +11,6 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.text.TextPaint;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -79,7 +78,14 @@ public final class SideMenu extends FrameLayout {
         setBackground(scrim);
         setOnClickListener(v -> dismiss());
         setFocusable(false);
-        int width = Math.min(Ui.u(372), Math.round(Ui.screenW * 0.80f));
+        // Wide enough for its longest action, within the screen: the words are longer in some languages.
+        TextPaint words = new TextPaint();
+        words.setTypeface(Ui.regular);
+        words.setTextSize(Ui.uf(27));
+        float longest = 0f;
+        for (Action a : actions) longest = Math.max(longest, words.measureText(a.label.toString()));
+        int width = Math.max(Ui.u(372), Math.round(longest) + Ui.u(116));
+        width = Math.min(width, Math.round(Ui.screenW * 0.84f));
         travel = width + Ui.u(20);
 
         panel = new LinearLayout(c);
@@ -289,8 +295,8 @@ public final class SideMenu extends FrameLayout {
             }
             tp.setColor(ink);
             float x = left + chip + Ui.uf(18);
-            String label = TextUtils.ellipsize(action.label, tp, w - x - Ui.uf(24), TextUtils.TruncateAt.END).toString();
-            c.drawText(label, x, h / 2f + Ui.uf(9), tp);
+            tp.setTextSize(Ui.uf(27));
+            c.drawText(Ui.fit(action.label.toString(), tp, w - x - Ui.uf(24), 0.8f), x, h / 2f + Ui.uf(9), tp);
         }
 
         @Override

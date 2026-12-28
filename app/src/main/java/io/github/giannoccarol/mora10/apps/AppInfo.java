@@ -82,12 +82,6 @@ public final class AppInfo {
     }
 
     public static String fold(String s) {
-        String n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD);
-        StringBuilder b = new StringBuilder(n.length());
-        for (int i = 0; i < n.length(); i++) {
-            char c = n.charAt(i);
-            if (Character.getType(c) != Character.NON_SPACING_MARK) b.append(Character.toLowerCase(c));
-        }
-        return b.toString().trim();
+        return io.github.giannoccarol.mora10.search.Letters.fold(s);
     }
 }

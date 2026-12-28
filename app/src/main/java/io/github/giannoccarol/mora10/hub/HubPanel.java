@@ -477,7 +477,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         int unread = 0;
         for (HubItem it : visible) if (it.unread) unread++;
         boolean picking = list.picking();
-        title.setText(picking ? getContext().getString(R.string.hub_selected, list.picks().size()) : account.label);
+        // The name gives way to the arrow, the count and the key beside it, which a long one
+        // ("Benachrichtigungen") would push off a narrow screen.
+        android.text.TextPaint words = new android.text.TextPaint(title.getPaint());
+        words.setTextSize(Ui.uf(46));
+        String name = Ui.fit(picking ? getContext().getString(R.string.hub_selected, list.picks().size()) : account.label,
+                words, (getWidth() > 0 ? getWidth() : Ui.screenW) - Ui.uf(234), 0.68f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, words.getTextSize());
+        title.setText(name);
         counter.setText(String.valueOf(unread));
         counter.setVisibility(unread > 0 && !picking ? VISIBLE : INVISIBLE);
         arrow.setVisibility(picking ? INVISIBLE : VISIBLE);

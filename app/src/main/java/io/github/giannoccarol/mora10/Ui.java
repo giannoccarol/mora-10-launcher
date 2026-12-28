@@ -136,6 +136,18 @@ public final class Ui {
         return t;
     }
 
+    /**
+     * Makes a line of text fit the room it has: a little smaller at first, down to that part of
+     * its size, and cut with an ellipsis only when that is not enough. The same words are much
+     * longer in some languages than in others.
+     */
+    public static String fit(String text, android.text.TextPaint paint, float room, float least) {
+        float wide = paint.measureText(text);
+        if (wide <= room || room <= 0f) return text;
+        paint.setTextSize(paint.getTextSize() * Math.max(least, 0.99f * room / wide));
+        return android.text.TextUtils.ellipsize(text, paint, room, android.text.TextUtils.TruncateAt.END).toString();
+    }
+
     /** Flat background that lights up when pressed or focused with the trackpad. */
     public static StateListDrawable selector(int normal, int active) {
         StateListDrawable d = new StateListDrawable();

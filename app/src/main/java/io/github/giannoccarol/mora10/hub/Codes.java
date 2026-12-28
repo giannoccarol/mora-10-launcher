@@ -19,6 +19,8 @@ public final class Codes {
     private static final Pattern DIGITS = Pattern.compile("(?<![\\d.,/:+-])(\\d{3}[ -]\\d{3}|\\d{4,8})(?![\\d/:]|[.,]\\d)");
     private static final String[] WORDS = {"code", "codice", "código", "codigo", "kode", "otp", "pin", "passcode",
             "password", "verification", "verify", "verifica", "token", "clave", "passwort", "mot de passe",
+            "verifizierung", "bestätigung", "vérification", "verificación", "verificação", "weryfikac", "kod", "doğrulama",
+            "şifre", "verifikasi", "sandi", "contraseña", "senha", "kennwort", "wachtwoord", "hasło", "hasła",
             "autenticazione", "authentication", "sicurezza", "security", "login", "accesso"};
 
     /** The code, digits only, or null when the text does not look like one that carries a code. */

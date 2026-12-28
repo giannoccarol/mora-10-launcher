@@ -75,7 +75,20 @@ margins) is worked out from the size of the view, never from a device name.
 - Views are drawn by hand; colours come from `Look`, icons from `Glyph`, buttons are `KeyButton`.
   Icons are line icons on the keys of menus and panels, and filled ones (`Glyph.solid`) on the
   bottom row of the home and in the Hub. `python3 tools/glyph_preview.py out.png` draws them all.
-- Strings live in `tools/strings.py` (English and Italian); run it after changing them.
+- Strings live in `tools/strings.py` (English and Italian) and in `tools/languages/<code>.txt` for
+  the other languages, a `key = text` line each; run `tools/strings.py` after changing either.
+  A new text is added to the table, and to the other languages when it can be: the script names
+  those that lack it, and they show it in English. It refuses a text whose `%1$s` and `%d` are
+  not those of the English one. Portuguese is Brazil's; Indonesian is `in`, as Android has it.
+- Words are much longer in some languages: what is drawn by hand in a fixed room goes through
+  `Ui.fit`, which makes it smaller before it cuts it (`SideMenu`, `KeyButton`, the Hub's title).
+  To see a language on an emulator with Android 13 or later: `am force-stop` the launcher, then
+  `cmd locale set-app-locales io.github.giannoccarol.mora10 --user 0 --locales de-DE`.
+- What the search understands is not in the string tables: the verbs are in `search/Verbs.java`,
+  days, hours and cities in `When`, measures in `Units`, all of them in every language at once and
+  written without accents (`Letters.fold`). A new language needs its words there too:
+  `tools/search-check.sh` tries the examples that the search's help shows in each language, and
+  fails when one is not understood.
 - The pictures are drawn in `tools/setup_art.py`, which writes the vector drawables: those of
   the first-launch guide (`res/drawable/setup_*.xml`, for the coloured card of their step) and
   the spot pictures of empty pages (`spot_*.xml`, on a disc of their own, for any background).

@@ -4,11 +4,19 @@
  */
 import io.github.giannoccarol.mora10.search.Calc;
 import io.github.giannoccarol.mora10.search.Units;
+import io.github.giannoccarol.mora10.search.Verbs;
 import io.github.giannoccarol.mora10.search.When;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Tries the parts of the search that are plain Java: sums, measures, dates. Run by tools/search-check.sh. */
 public final class Checks {
@@ -79,7 +87,58 @@ public final class Checks {
         same("moment \"" + text + "\"", got, want);
     }
 
-    public static void main(String[] args) {
+    private static void verb(String text, String want) {
+        Verbs.Said s = Verbs.read(text);
+        same("verb \"" + text + "\"", s == null ? null : (s.verb == null ? "-" : s.verb) + " " + s.who, want);
+    }
+
+    private static String hour(String text) {
+        int[] h = Verbs.hour(text);
+        return h == null ? "none " : h[0] + ":" + h[1] + " ";
+    }
+
+    /** What the search's help tells to type, in every language there is, has to be understood. */
+    private static void examples(File res) throws java.io.IOException {
+        File[] dirs = res.listFiles((d, name) -> name.matches("values(-[a-z]{2})?"));
+        Arrays.sort(dirs);
+        for (File dir : dirs) {
+            File f = new File(dir, "strings.xml");
+            if (!f.exists()) continue;
+            HashMap<String, String> t = new HashMap<>();
+            Matcher m = Pattern.compile("<string name=\"([^\"]+)\">(.*?)</string>")
+                    .matcher(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            while (m.find()) t.put(m.group(1), m.group(2).replace("\\'", "'").replace("\\\"", "\""));
+            String[][] verbs = {{"call", Verbs.CALL}, {"text", Verbs.TEXT}, {"email", Verbs.EMAIL}, {"note", Verbs.NOTE},
+                    {"timer", Verbs.TIMER}, {"alarm", Verbs.ALARM}, {"map", Verbs.MAP}, {"web", Verbs.WEB},
+                    {"event_new", Verbs.EVENT}, {"play", Verbs.PLAY}, {"translate", Verbs.TRANSLATE}, {"copy", Verbs.COPY},
+                    {"reply", Verbs.REPLY}};
+            for (String[] v : verbs) {
+                String text = t.get("help_" + v[0] + "_ex");
+                // A language that lacks it shows the English one.
+                if (text == null) continue;
+                Verbs.Said s = Verbs.read(text);
+                same(dir.getName() + " \"" + text + "\"", s == null ? null : s.verb, v[1]);
+                if (s == null) continue;
+                if (v[0].equals("alarm")) same(dir.getName() + " \"" + text + "\"", hour(s.rest), "7:30 ");
+                if (v[0].equals("event_new")) moment(s.rest, "[" + s.rest.split(" ")[0]
+                        + (s.rest.split(" ").length > 3 ? " " + s.rest.split(" ")[1] : "") + "] 2026-12-20 20:0");
+            }
+            if (t.get("help_calc_ex") != null) sum(t.get("help_calc_ex"), ',', "92");
+            if (t.get("help_unit_ex") != null) measure(t.get("help_unit_ex"), "7.456454307 mi");
+            if (t.get("help_date_ex") != null) when(t.get("help_date_ex"), "until 6 2026-12-25");
+            if (t.get("help_zone_ex") != null) {
+                TimeZone rome = TimeZone.getTimeZone("Europe/Rome");
+                When.Answer a = When.parse(t.get("help_zone_ex"), 1797672600000L, rome);
+                same(dir.getName() + " \"" + t.get("help_zone_ex") + "\"", a == null ? null : a.zone, "Asia/Tokyo");
+            }
+            if (t.get("widget_countdown_hint") != null) {
+                String w = t.get("widget_countdown_hint");
+                moment(w, "[" + w.split(" ")[0] + "] 2027-8-14");
+            }
+        }
+    }
+
+    public static void main(String[] args) throws java.io.IOException {
         sum("2+2", '.', "4");
         sum("2 + 3 * 4", '.', "14");
         sum("(2 + 3) * 4", '.', "20");
@@ -169,6 +228,71 @@ public final class Checks {
         moment("lunch at 1 pm", "[lunch] 2026-12-19 13:0");
         moment("visita il 3 marzo 10:15", "[visita] 2027-3-3 10:15");
         moment("saturday", "[saturday] 2026-12-19");
+
+        // The other languages: a few ways to say each thing beside the examples of the help.
+        sum("raiz de 16", ',', "4");
+        sum("racine de 16", ',', "4");
+        sum("wurzel aus 16", ',', "4");
+        sum("15% von 80", ',', "12");
+        sum("15% de 80", ',', "12");
+        measure("70 f en c", "21.11111111 °C");
+        measure("3 pies en metros", "0.9144 m");
+        measure("5 kilomètres en milles", "3.106855961 mi");
+        measure("10 zoll in cm", "25.4 cm");
+        measure("2 heures en minutes", "120 min");
+        measure("3 godziny na minuty", "180 min");
+        measure("100 km/h em mph", "62.13711922 mph");
+        when("¿cuántos días faltan para navidad?", null);
+        when("cuánto falta para navidad", "until 6 2026-12-25");
+        when("días desde el 1 de diciembre", "since 18 2026-12-1");
+        when("días hasta el 25 de diciembre de 2027", "until 371 2027-12-25");
+        when("jours avant noël", "until 6 2026-12-25");
+        when("jours depuis le 1er décembre", "since 18 2026-12-1");
+        when("faltam dias para o natal", "until 6 2026-12-25");
+        when("dias desde 1 de dezembro", "since 18 2026-12-1");
+        when("tage seit 1. dezember", "since 18 2026-12-1");
+        when("noch tage bis weihnachten", "until 6 2026-12-25");
+        when("dagen sinds 1 december", "since 18 2026-12-1");
+        when("dni od 1 grudnia", "since 18 2026-12-1");
+        when("25 aralık'a kaç gün kaldı", "until 6 2026-12-25");
+        when("yılbaşı kaç gün", "until 13 2027-1-1");
+        when("hari sejak 1 desember", "since 18 2026-12-1");
+        when("qué día es el 25 de diciembre", "weekday 6 2026-12-25");
+        when("welcher tag ist der 3. märz", "weekday 3 2026-3-3");
+        when("semana", "week 51");
+        when("kalenderwoche", "week 51");
+        when("hora en londres", "time Europe/London Londres");
+        when("heure à pékin", "time Asia/Shanghai Pekin");
+        when("uhrzeit in münchen", "time Europe/Berlin Munchen");
+        when("godzina w warszawie", "time Europe/Warsaw Warszawie");
+        when("akıllı saat", null);
+        when("to do", null);
+        when("para ana", null);
+        moment("cena mañana a las 20:00", "[cena] 2026-12-20 20:0");
+        moment("cita el 3 de marzo 10:15", "[cita] 2027-3-3 10:15");
+        moment("dîner vendredi 20h30", "[dîner] 2026-12-25 20:30");
+        moment("dîner demain 20h", "[dîner] 2026-12-20 20:0");
+        moment("jantar amanhã às 20:00", "[jantar] 2026-12-20 20:0");
+        moment("reunião segunda-feira 15:00", "[reunião] 2026-12-21 15:0");
+        moment("abendessen morgen um 20 uhr", "[abendessen] 2026-12-20 20:0");
+        moment("zahnarzt am 3. märz um 10:15 uhr", "[zahnarzt] 2027-3-3 10:15");
+        moment("urlaub 14. august", "[urlaub] 2027-8-14");
+        moment("kolacja w piątek o 20:00", "[kolacja] 2026-12-25 20:0");
+        moment("toplantı pazartesi saat 15:00", "[toplantı] 2026-12-21 15:0");
+        moment("makan malam hari ini pukul 20:00", "[makan malam] 2026-12-19 20:0");
+        verb("call anna", "call anna");
+        verb("chiama anna", "call anna");
+        verb("ruf anna an", "call anna");
+        verb("Anna Müller anrufen", "call Anna Müller");
+        verb("ligar para ana", "call ana");
+        verb("écris à marc salut", "text marc salut");
+        verb("zadzwoń do anna", "call anna");
+        verb("anna", null);
+        verb("gemini how tall is everest", "- how tall is everest");
+        same("hour", hour("um 7:30 uhr") + hour("7h30") + hour("a las 7:30") + hour("7.30") + hour("25:00"),
+                "7:30 7:30 7:30 7:30 none ");
+
+        examples(new File(args[0]));
 
         System.out.println(failed == 0 ? "search-check: OK (" + tried + " cases)"
                 : "search-check: " + failed + " of " + tried + " FAILED");

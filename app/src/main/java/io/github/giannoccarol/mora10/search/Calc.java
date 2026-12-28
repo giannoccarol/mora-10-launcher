@@ -81,13 +81,18 @@ public final class Calc {
                 } else if (eat("/")) {
                     a = new Value(part(a) / part(factor()), false);
                     done++;
-                } else if (eat("of") || eat("di")) {
+                } else if (of()) {
                     a = new Value(part(a) * part(factor()), false);
                     done++;
                 } else {
                     return a;
                 }
             }
+        }
+
+        /** "15% of 80", in each language; Indonesian "dari". */
+        boolean of() {
+            return eat("of") || eat("di") || eat("de") || eat("von") || eat("van") || eat("z") || eat("dari");
         }
 
         /** In a product a percentage counts as so many hundredths. */
@@ -122,8 +127,11 @@ public final class Calc {
                 if (!eat(")")) throw new IllegalArgumentException();
                 return new Value(part(a), false);
             }
-            for (String f : new String[] {"sqrt", "radice", "√", "abs", "log", "ln"}) {
+            for (String f : new String[] {"sqrt", "radice", "raiz", "racine", "wurzel", "wortel", "pierwiastek",
+                    "karekok", "akar", "√", "abs", "log", "ln"}) {
                 if (eat(f)) {
+                    // "raiz de 16", "wurzel aus 16".
+                    if (Character.isLetter(f.charAt(0)) && !of()) eat("aus");
                     double x = part(primary());
                     done++;
                     switch (f) {
@@ -178,7 +186,7 @@ public final class Calc {
      */
     public static Double eval(String text, char decimal) {
         if (text == null) return null;
-        String s = text.trim().toLowerCase(java.util.Locale.ROOT);
+        String s = Letters.fold(text);
         if (s.endsWith("=")) s = s.substring(0, s.length() - 1).trim();
         if (s.startsWith("=")) s = s.substring(1).trim();
         if (s.isEmpty() || s.length() > 80) return null;

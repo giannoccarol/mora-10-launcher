@@ -18,7 +18,7 @@ import android.view.View;
  */
 public final class KeyButton extends View {
     private final Look look;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.text.TextPaint paint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path scratch = new Path();
     private final RectF rect = new RectF();
     private String glyph;
@@ -184,8 +184,15 @@ public final class KeyButton extends View {
         paint.setTypeface(Ui.semibold);
         paint.setTextSize(Ui.uf(23));
         float tw = paint.measureText(label);
+        String shown = label;
         float gap = glyph != null ? Ui.uf(10) : 0;
         float gw = glyph != null ? g * 0.86f : 0;
+        float room = w - Ui.uf(18) - gw - gap;
+        if (tw > room && (glyph == null || tw * 0.75f <= room)) {
+            // Words that are long in this language: smaller, before they are cut or left out.
+            shown = Ui.fit(label, paint, room, 0.75f);
+            tw = paint.measureText(shown);
+        }
         if (glyph != null && gw + gap + tw > w - Ui.uf(18)) {
             // Too narrow for icon and word (a small screen): the icon alone.
             Glyph.draw(c, glyph, (w - g) / 2f, (h - g) / 2f, g, paint, 1.9f, scratch);
@@ -194,7 +201,7 @@ public final class KeyButton extends View {
         float x = (w - (gw + gap + tw)) / 2f;
         if (glyph != null) Glyph.draw(c, glyph, x, (h - gw) / 2f, gw, paint, 2.0f, scratch);
         paint.setStyle(Paint.Style.FILL);
-        c.drawText(label, x + gw + gap, h / 2f + Ui.uf(8), paint);
+        c.drawText(shown, x + gw + gap, h / 2f + Ui.uf(8), paint);
     }
 
     @Override

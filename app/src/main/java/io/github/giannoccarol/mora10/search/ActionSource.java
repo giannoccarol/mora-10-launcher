@@ -17,17 +17,14 @@ import io.github.giannoccarol.mora10.apps.AppInfo;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * What can be done by typing it: a number to call or text, an address to open, and the verbs
- * ("call anna", "text marco running late", "timer 5"), in English and in Italian.
+ * ("call anna", "text marco running late", "timer 5"), in the languages {@link Verbs} knows.
  */
 final class ActionSource extends Source {
     private static final Pattern NUMBER = Pattern.compile("^[+*#0-9][0-9 *#()\\-]{2,}$");
-    private static final Pattern VERB = Pattern.compile("^(\\p{L}+)\\s+(.+)$");
-    private static final Pattern TIME = Pattern.compile("^(\\d{1,2})[:.](\\d{2})$");
     private static final Pattern URL = Pattern.compile("^(https?://)?[\\w\\-]+(\\.[\\w\\-]+)+(/\\S*)?$");
 
     @Override
@@ -50,33 +47,27 @@ final class ActionSource extends Source {
             out.add(action(c.getString(R.string.act_text, q), null, Glyph.SMS,
                     new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null))));
         }
-        Matcher verb = VERB.matcher(q);
-        if (verb.matches()) {
-            String v = AppInfo.fold(verb.group(1));
-            String rest = verb.group(2).trim();
-            switch (v) {
-                case "call":
-                case "chiama":
-                case "tel":
+        Verbs.Said said = Verbs.read(q);
+        if (said != null) {
+            String v = AppInfo.fold(said.word);
+            String rest = said.rest;
+            // A keyword of the user's own wins over a verb of some language that is written the same.
+            switch (said.verb == null || WebSource.own(c, v) ? "" : said.verb) {
+                case Verbs.CALL:
                     if (NUMBER.matcher(rest).matches()) {
                         out.add(action(c.getString(R.string.act_call, rest), null, Glyph.PHONE,
                                 SearchEngine.dial(c, rest.replaceAll("[ ()\\-]", ""))));
                     } else if (contacts) {
-                        for (SearchEngine.Contact ct : SearchEngine.phones(c, rest, 3)) {
+                        for (SearchEngine.Contact ct : SearchEngine.phones(c, said.who, 3)) {
                             out.add(action(c.getString(R.string.act_call, ct.name), ct.number, Glyph.PHONE,
                                     SearchEngine.dial(c, ct.number)));
                         }
                     }
                     break;
-                case "text":
-                case "sms":
-                case "msg":
-                case "message":
-                case "messaggio":
-                case "scrivi":
+                case Verbs.TEXT:
                     if (contacts) {
                         // "text anna running late": the longest contact match takes the name, the rest is the message.
-                        String[] words = rest.split("\\s+");
+                        String[] words = said.who.split("\\s+");
                         boolean found = false;
                         for (int n = Math.min(3, words.length); n >= 1 && !found; n--) {
                             String name = TextUtils.join(" ", Arrays.copyOfRange(words, 0, n));
@@ -91,26 +82,23 @@ final class ActionSource extends Source {
                         }
                     }
                     break;
-                case "email":
-                case "mail":
+                case Verbs.EMAIL:
                     if (rest.contains("@")) {
-                        out.add(action(c.getString(R.string.act_email, rest), null, Glyph.MAIL,
-                                new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", rest, null))));
+                        out.add(action(c.getString(R.string.act_email, said.who), null, Glyph.MAIL,
+                                new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", said.who, null))));
                     } else if (contacts) {
-                        for (SearchEngine.Contact ct : SearchEngine.emails(c, rest, 3)) {
+                        for (SearchEngine.Contact ct : SearchEngine.emails(c, said.who, 3)) {
                             out.add(action(c.getString(R.string.act_email, ct.name), ct.number, Glyph.MAIL,
                                     new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", ct.number, null))));
                         }
                     }
                     break;
-                case "note":
-                case "nota":
-                case "appunto":
+                case Verbs.NOTE:
                     out.add(action(c.getString(R.string.act_note), rest, Glyph.NOTE,
                             Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_TEXT, rest), null)));
                     break;
-                case "timer": {
+                case Verbs.TIMER: {
                     try {
                         int minutes = Integer.parseInt(rest.replaceAll("\\D", ""));
                         out.add(action(c.getString(R.string.act_timer, minutes), null, Glyph.CLOCK,
@@ -120,44 +108,27 @@ final class ActionSource extends Source {
                     }
                     break;
                 }
-                case "alarm":
-                case "sveglia": {
-                    Matcher t = TIME.matcher(rest);
-                    if (t.matches()) {
-                        int hh = Integer.parseInt(t.group(1));
-                        int mm = Integer.parseInt(t.group(2));
-                        if (hh < 24 && mm < 60) {
-                            out.add(action(c.getString(R.string.act_alarm, String.format(Locale.ROOT, "%d:%02d", hh, mm)),
-                                    null, Glyph.CLOCK, new Intent(AlarmClock.ACTION_SET_ALARM)
-                                            .putExtra(AlarmClock.EXTRA_HOUR, hh).putExtra(AlarmClock.EXTRA_MINUTES, mm)));
-                        }
+                case Verbs.ALARM: {
+                    int[] at = Verbs.hour(rest);
+                    if (at != null) {
+                        out.add(action(c.getString(R.string.act_alarm, String.format(Locale.ROOT, "%d:%02d", at[0], at[1])),
+                                null, Glyph.CLOCK, new Intent(AlarmClock.ACTION_SET_ALARM)
+                                        .putExtra(AlarmClock.EXTRA_HOUR, at[0]).putExtra(AlarmClock.EXTRA_MINUTES, at[1])));
                     }
                     break;
                 }
-                case "map":
-                case "maps":
-                case "mappa":
-                case "naviga":
+                case Verbs.MAP:
                     out.add(action(c.getString(R.string.act_map, rest), null, Glyph.PIN,
                             new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(rest)))));
                     break;
-                case "web":
-                case "search":
-                case "cerca": {
+                case Verbs.WEB: {
                     SearchEngine.Result w = WebSource.of(c, rest);
                     w.type = SearchEngine.ACTION;
                     w.score = 200;
                     out.add(w);
                     break;
                 }
-                case "event":
-                case "evento":
-                case "appuntamento":
-                case "meeting":
-                case "remind":
-                case "ricorda":
-                case "ricordami":
-                case "promemoria": {
+                case Verbs.EVENT: {
                     // "event dinner tomorrow 20:00": the day and the hour come off the end, the rest is its name.
                     When.Moment m = When.moment(rest, System.currentTimeMillis(), java.util.TimeZone.getDefault());
                     if (m == null) break;
@@ -173,46 +144,38 @@ final class ActionSource extends Source {
                     out.add(action(c.getString(R.string.act_event, m.title), when, Glyph.CALENDAR, i));
                     break;
                 }
-                case "play":
-                case "suona":
-                case "ascolta":
+                case Verbs.PLAY:
                     out.add(action(c.getString(R.string.act_play, rest), null, Glyph.SEND,
                             new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                                     .putExtra(android.app.SearchManager.QUERY, rest)
                                     .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")));
                     break;
-                case "translate":
-                case "traduci": {
+                case Verbs.TRANSLATE: {
                     Intent i = new Intent(Intent.ACTION_TRANSLATE).putExtra(Intent.EXTRA_TEXT, rest);
-                    if (i.resolveActivity(c.getPackageManager()) == null) i = WebSource.of(c, verb.group(1) + " " + rest).intent;
+                    if (i.resolveActivity(c.getPackageManager()) == null) i = WebSource.of(c, said.word + " " + rest).intent;
                     out.add(action(c.getString(R.string.act_translate, rest), null, Glyph.GLOBE, i));
                     break;
                 }
-                case "define":
-                case "definisci":
-                case "definizione": {
+                case Verbs.DEFINE: {
                     Intent i = new Intent(Intent.ACTION_DEFINE).putExtra(Intent.EXTRA_TEXT, rest);
-                    if (i.resolveActivity(c.getPackageManager()) == null) i = WebSource.of(c, verb.group(1) + " " + rest).intent;
+                    if (i.resolveActivity(c.getPackageManager()) == null) i = WebSource.of(c, said.word + " " + rest).intent;
                     out.add(action(c.getString(R.string.act_define, rest), null, Glyph.NOTE, i));
                     break;
                 }
-                case "share":
-                case "condividi":
+                case Verbs.SHARE:
                     out.add(action(c.getString(R.string.act_share, rest), null, Glyph.SEND,
                             Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_TEXT, rest), null)));
                     break;
-                case "copy":
-                case "copia": {
+                case Verbs.COPY: {
                     final String words = rest;
                     SearchEngine.Result r = action(c.getString(R.string.act_copy, rest), null, Glyph.NOTE, null);
                     r.run = () -> io.github.giannoccarol.mora10.Clip.copy(c, words, false);
                     out.add(r);
                     break;
                 }
-                case "reply":
-                case "rispondi":
-                    reply(c, rest, out);
+                case Verbs.REPLY:
+                    reply(c, said.who, out);
                     break;
                 default: {
                     // A keyword and its words: "w rome", "yt bb10 review".

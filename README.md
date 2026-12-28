@@ -448,6 +448,10 @@ marks and counts on the wallpaper, and puts the launcher's berry beside the Hub'
 [0.7.14](docs/release/release-0.7.14.md). Checked on the emulators, not on a phone; sent for
 review to the closed test on Google Play on 20 December 2026.
 
+Version 0.7.15 speaks eight more languages, in the interface and in what the search understands:
+Spanish, French, Portuguese, German, Dutch, Polish, Turkish and Indonesian:
+[0.7.15](docs/release/release-0.7.15.md). Checked on an emulator, not on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -644,12 +648,17 @@ testapp/      chat simulator for development
 demoapp/      "Chat" and "Mail" demo apps for the store screenshots
 tools/        emulator script (emu.sh), strings, store screenshots and artwork (store/)
 docs/release/ Google Play listing, answers, artwork; docs/privacy.md is the privacy policy
-tools/        emulator helper, test-key signing, string table (English and Italian)
+tools/        emulator helper, test-key signing, string tables (languages/ has one file a language)
 docs/         ROM integration guide, icon, screenshots
 Android.bp    ROM build
 ```
 
-The interface is in English and Italian. Both come from one table in `tools/strings.py`.
+The interface is in English, Italian, Spanish, French, Portuguese (as in Brazil), German, Dutch,
+Polish, Turkish and Indonesian, and follows the language of the phone. English and Italian come
+from the table in `tools/strings.py`; every other language is a file of `tools/languages` with a
+`key = text` line for each text, so that a correction needs no code: change the line, run
+`python3 tools/strings.py`, and send both. The eight that came with 0.7.15 were written with the
+help of a machine and not yet read by people who speak them: corrections are welcome.
 
 ## Credits
 

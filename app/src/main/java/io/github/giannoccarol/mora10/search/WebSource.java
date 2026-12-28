@@ -116,6 +116,12 @@ final class WebSource extends Source {
         return out;
     }
 
+    /** Whether the user made this word a keyword. */
+    static boolean own(Context c, String word) {
+        for (Keyword k : keywords(c)) if (k.own && k.word.equals(word)) return true;
+        return false;
+    }
+
     /** The result for a keyword and the words after it, or null when the first word is not a keyword. */
     static SearchEngine.Result keyword(Context c, String word, String rest) {
         for (Keyword k : keywords(c)) {

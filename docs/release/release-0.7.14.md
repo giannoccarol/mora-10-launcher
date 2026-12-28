@@ -6,7 +6,8 @@ Version code 71400, version name 0.7.14. Two things asked for while using 0.7.12
 
 Built on 20 December 2026 and on GitHub. **Sent for review on Google Play the same evening**, as
 a release of the closed test (it takes the place of 71300, which had been approved and was
-available to the testers since 22:28). The bundle is that of commit 1b61f49. The only message of
+available to the testers since 22:28), **and approved**: available to the testers from 23:50 of
+that day. The bundle is that of commit 1b61f49. The only message of
 the Console was the usual one about the missing deobfuscation file. The store listing was not
 touched.
 

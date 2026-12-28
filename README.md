@@ -445,12 +445,13 @@ Play on 20 December 2026.
 
 Version 0.7.14 takes the ground away from the strip of the peek, which is now the accounts'
 marks and counts on the wallpaper, and puts the launcher's berry beside the Hub's title:
-[0.7.14](docs/release/release-0.7.14.md). Checked on the emulators, not on a phone; sent for
-review to the closed test on Google Play on 20 December 2026.
+[0.7.14](docs/release/release-0.7.14.md). Checked on the emulators, not on a phone; approved and
+available to the testers of the closed test on Google Play on 20 December 2026.
 
 Version 0.7.15 speaks eight more languages, in the interface and in what the search understands:
 Spanish, French, Portuguese, German, Dutch, Polish, Turkish and Indonesian:
-[0.7.15](docs/release/release-0.7.15.md). Checked on an emulator, not on a phone.
+[0.7.15](docs/release/release-0.7.15.md). Checked on an emulator, not on a phone; sent for review
+to the closed test on Google Play on 28 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

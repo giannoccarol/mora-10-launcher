@@ -5,7 +5,30 @@ in Spanish, French, Portuguese, German, Dutch, Polish, Turkish and Indonesian.
 
 ## Status
 
-Built on 28 December 2026 and on GitHub.
+Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 71400, which had been approved and was
+available to the testers since 23:50 of 20 December). The bundle is that of commit acd18e0. The
+only message of the Console was the usual one about the missing deobfuscation file. The store
+listing was not touched.
+
+The notes sent to Google Play:
+
+```
+<en-US>
+New: Mora 10 speaks Spanish, French, Portuguese, German, Dutch, Polish, Turkish and Indonesian. It follows the language of your phone.
+The search understands them too: "llama a ana", "anna anrufen", "réveil 7:30", days, measures and cities.
+Names with special letters are found as you type them: lodz finds Łódź.
+Long words fit in menus, keys and in the Hub's title.
+Found a wrong word? Write to us and it gets fixed.
+</en-US>
+<it-IT>
+Novità: Mora 10 parla spagnolo, francese, portoghese, tedesco, olandese, polacco, turco e indonesiano. Segue la lingua del telefono.
+Anche la ricerca le capisce: "llama a ana", "anna anrufen", "réveil 7:30", giorni, misure e città.
+I nomi con lettere speciali si trovano come li scrivi: lodz trova Łódź.
+Le parole lunghe ci stanno in menu, tasti e titolo dell'Hub.
+Trovi una parola sbagliata? Scrivici e la correggiamo.
+</it-IT>
+```
 
 ## What changed from 0.7.14
 

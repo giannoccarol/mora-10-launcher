@@ -6,7 +6,10 @@ are back.
 
 ## Status
 
-Built on 28 December 2026 and on GitHub.
+Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 71600, approved and available to the testers
+since 16:31 of that day). The bundle is that of commit bb3890c. The only message of the Console was
+the usual one about the missing deobfuscation file.
 
 The notes sent to Google Play:
 

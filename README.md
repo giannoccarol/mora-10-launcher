@@ -473,13 +473,14 @@ available to the testers of the closed test on Google Play on 28 December 2026.
 Version 0.7.16 makes every movement one of a kind: whole blocks instead of parts that set off one
 after the other, three times instead of a dozen, one curve and no springs. The search and the
 answer in a conversation now ride on the on-screen keyboard:
-[0.7.16](docs/release/release-0.7.16.md). Checked on the emulators, not on a phone; sent for review
-to the closed test on Google Play on 28 December 2026.
+[0.7.16](docs/release/release-0.7.16.md). Checked on the emulators, not on a phone; approved and
+available to the testers of the closed test on Google Play on 28 December 2026.
 
 Version 0.7.17 takes its sizes and the reach of its gestures from BB10, and brings back some of
 what BB10's home could do: frames put in order by hand, folders merged, a word after a gesture
 that failed, a bedside clock. Menus opened with the trackpad can be used with it again:
-[0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone.
+[0.7.17](docs/release/release-0.7.17.md). Checked on the emulators, not on a phone; sent for review
+to the closed test on Google Play on 28 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

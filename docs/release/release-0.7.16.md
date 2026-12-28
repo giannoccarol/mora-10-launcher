@@ -6,7 +6,8 @@ one kind.
 
 ## Status
 
-Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day** and
+approved: available to the testers since 16:31. It went as a
 release of the closed test (it takes the place of 71500, approved and available to the testers
 since 15:18 of that day). The bundle is that of commit 8ecf7f6. The only message of the Console was
 the usual one about the missing deobfuscation file. The store listing in the eight languages of

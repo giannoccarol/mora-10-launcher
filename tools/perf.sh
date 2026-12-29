@@ -49,10 +49,20 @@ gesture() {
     menu)   echo "for i in 1 2 3; do input keyevent 82; sleep 0.8; input keyevent 4; sleep 0.8; done" ;;
     # The search, on a letter, and away.
     search) echo "for i in 1 2 3; do input text c; sleep 1; input keyevent 4; sleep 0.8; input keyevent 4; sleep 0.8; done" ;;
-    # The peek: up from the bottom, then held to the right.
-    peek)   echo "for i in 1 2 3; do input swipe $(x 50) $(y 99) $(x 50) $(y 55) 500; sleep 0.8; done" ;;
+    # The peek: a finger goes up on the page, rests until the strip is in, and leaves.
+    peek)   echo "for i in 1 2 3; do CLASSPATH=$FINGER app_process /data/local/tmp Finger 'down $(x 14) $(y 78), move $(x 14) $(y 58) 150, wait 600, up'; sleep 0.8; done" ;;
   esac
 }
+# The finger of the peek (tools/finger) is compiled once, with the tools of the SDK, and put on the phone.
+FINGER=/data/local/tmp/mora-finger.dex
+case " ${what[*]} " in *" peek "*)
+  if [ ! "$ROOT/local/finger/classes.dex" -nt "$ROOT/tools/finger/Finger.java" ]; then
+    mkdir -p "$ROOT/local/finger"
+    javac --release 8 -nowarn -cp "$(ls -d "$SDK"/platforms/android-* | tail -1)/android.jar" -d "$ROOT/local/finger" "$ROOT/tools/finger/Finger.java" 2> /dev/null
+    "$(ls -d "$SDK"/build-tools/* | tail -1)/d8" --min-api 30 --output "$ROOT/local/finger" "$ROOT/local/finger/Finger.class"
+  fi
+  adb_ push "$ROOT/local/finger/classes.dex" "$FINGER" > /dev/null ;;
+esac
 # What the emulator has used of the processor so far, in microseconds; nothing for a phone.
 STAT="/sys/fs/cgroup$(systemctl --user show "mora-emulator-${MORA_AVD:-mora720}.scope" -p ControlGroup --value 2> /dev/null)/cpu.stat"
 used() { if [ -z "${serial:-}" ] && [ -r "$STAT" ]; then awk '/^usage_usec/ {print $2}' "$STAT"; else echo 0; fi; }

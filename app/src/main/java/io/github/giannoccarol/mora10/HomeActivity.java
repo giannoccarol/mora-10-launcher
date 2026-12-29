@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
@@ -217,6 +218,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY));
         Motion.beforeDraw(root, () -> root.post(() -> Looper.myQueue().addIdleHandler(() -> {
             if (!isDestroyed()) hub();
+            readySearch();
             return false;
         })));
         applyLook();
@@ -256,8 +258,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // status bar, and at the bottom the Hub's own colour comes in with the Hub. Dark bar icons
         // over a light Hub.
         // The strip of the peek has no ground of its own: over it the bars stay the wallpaper's.
-        Bars.set(this, Ui.blend(dimColor(), look.base, p), dimColor(), look.base, p * w,
-                !look.dark && p > 0.5f);
+        int dim = dimColor();
+        Bars.set(this, Ui.blend(dim, look.base, p), dim, look.base, p * w, !look.dark && p > 0.5f, p > 0f && p < 1f);
     }
 
     /** The Hub, made now if it has not been yet. */
@@ -1889,12 +1891,14 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     public void setHubProgress(float p) {
         hubProgress = p;
+        if (p < 1f) setSolid(false);
         int w = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
         if (hub != null || p > 0f) {
             // Out of sight it keeps its size, so that it does not have to be laid out as it comes in.
-            hub().setVisibility(p > 0f ? View.VISIBLE : View.INVISIBLE);
+            boolean near = p > 0f || hubAwaited;
+            hub().setVisibility(near ? View.VISIBLE : View.INVISIBLE);
             hub.setTranslationX(Motion.px((p - 1f) * w));
-            Motion.hold(hub, p > 0f && p < 1f);
+            Motion.hold(hub, near && p < 1f);
         }
         // The home, and what a held swipe up has brought in (HomeRoot), go with the Hub.
         root.hubMoved();
@@ -1904,6 +1908,20 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         root.invalidate();
     }
 
+    /** A finger is on the edge the Hub comes in from. */
+    private boolean hubAwaited;
+
+    /**
+     * A finger has come down on the edge the Hub comes in from, or has left it. The pictures the
+     * two go by as (see holdPages) are made while the finger has not moved yet: made with the
+     * first step, both at once, they would hold it up.
+     */
+    void awaitHub(boolean on) {
+        if (hubAwaited == on || hub == null) return;
+        hubAwaited = on;
+        if (hubProgress == 0f && !hubSlide.running()) setHubProgress(0f);
+    }
+
     public void cancelHubAnimation() {
         hubSlide.stop();
     }
@@ -1911,11 +1929,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** The Hub is on its way in or out by itself. */
     boolean hubMoving() {
         return hubSlide.running();
-    }
-
-    /** The strip of the peek has moved while the Hub has not: the strips of the bars follow it. */
-    public void onPeekMoved() {
-        tintStatusBar(hubProgress);
     }
 
     public void openHub(boolean fromKeys) {
@@ -1953,8 +1966,28 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         content.setDescendantFocusability(open ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
     }
 
+    /** The window is opaque: see {@link #setSolid}. */
+    private boolean solid;
+    private final Runnable makeSolid = () -> setSolid(true);
+
+    /**
+     * Tells the system whether something of the wallpaper shows. The home is a see-through window
+     * over it, and the graphics card lays the one and mixes in the other at every frame. With the
+     * Hub over all of it there is nothing to see through: the wallpaper is left out, and a frame
+     * costs about half. The system only marks the window, it does not make it again.
+     */
+    private void setSolid(boolean on) {
+        App.MAIN.removeCallbacks(makeSolid);
+        if (solid == on) return;
+        solid = on;
+        getWindow().setFormat(on ? PixelFormat.OPAQUE : PixelFormat.UNKNOWN);
+    }
+
     private void finishHub(boolean open, boolean fromKeys) {
         boolean was = hubOpen;
+        // Not before the last picture with some of the home in it has left the screen.
+        App.MAIN.removeCallbacks(makeSolid);
+        if (open) App.MAIN.postDelayed(makeSolid, 120);
         setHubOpen(open);
         root.hubRests();
         if (open) {
@@ -1986,7 +2019,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             // the pages dim. What is typed meanwhile goes into it.
             indicator.startSearch();
             dimPages(true);
-            search = new SearchOverlay(this);
+            search = nextSearch != null && nextSearch.madeWith(Look.get(this)) ? nextSearch : new SearchOverlay(this);
+            nextSearch = null;
             root.addView(search, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             search.enter();
@@ -2000,6 +2034,17 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
     }
 
+    /** The search that opens next, made ahead: its field alone takes longer than a frame lasts. */
+    private SearchOverlay nextSearch;
+
+    /** Makes the next search, once the phone has nothing else to do. */
+    private void readySearch() {
+        Looper.myQueue().addIdleHandler(() -> {
+            if (nextSearch == null && !isDestroyed()) nextSearch = new SearchOverlay(this);
+            return false;
+        });
+    }
+
     /** The search goes back under the edge, all of it together, and the home lights up again. */
     public void closeSearch() {
         if (search == null) return;
@@ -2011,7 +2056,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         hideKeyboard(s);
         s.release();
         indicator.endSearch();
-        s.leave(() -> root.removeView(s));
+        s.leave(() -> {
+            root.removeView(s);
+            readySearch();
+        });
         if (!root.isInTouchMode()) focusCurrentPage();
         // The home takes its own size again once the keyboard has gone; at the latest, soon.
         if (root.getHeight() >= content.getHeight()) unpinContent();
@@ -2039,7 +2087,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      * every letter.
      */
     void holdPages() {
-        Motion.hold(pager, dimmed || hubProgress > 0f && hubProgress < 1f || root.carrying());
+        Motion.hold(pager, dimmed || (hubProgress > 0f || hubAwaited) && hubProgress < 1f || root.carrying());
     }
 
     /**

@@ -68,6 +68,8 @@ public final class SearchOverlay extends FrameLayout {
     private static final int MAX_WEB = 5;
     /** The ways to reach a person are few and all wanted: they are all shown. */
     private static final int MAX_REACH = 5;
+    /** As many rows as stand above the bar on a square screen. */
+    private static final int USUAL_ROWS = 6;
 
     private final HomeActivity home;
     private final Look look;
@@ -79,6 +81,11 @@ public final class SearchOverlay extends FrameLayout {
     private final ArrayList<String> headers = new ArrayList<>();
     /** The row views, in the order of {@link #rows}: the first is the lowest on the screen. */
     private final ArrayList<Row> rowViews = new ArrayList<>();
+    /** All the rows made so far, whether the last results needed them or not. */
+    private final ArrayList<Row> madeRows = new ArrayList<>();
+    private final LinearLayout card;
+    /** How the card is laid out now: a sign for each row, and whether a line stands under it. */
+    private String laidOut = "";
     /** Everything the last query found; {@link #rows} is the part of it that fits on the screen. */
     private List<SearchEngine.Result> found = new ArrayList<>();
     private int generation;
@@ -131,6 +138,14 @@ public final class SearchOverlay extends FrameLayout {
         LayoutParams slp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         slp.bottomMargin = Ui.u(BAR_H + MARGIN);
         addView(scroll, slp);
+        card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(look.sheet());
+        card.setElevation(Ui.uf(14));
+        card.setClickable(true);
+        card.setPadding(0, Ui.u(LIT_INSET - 1), 0, Ui.u(LIT_INSET - 1));
+        // The rows it usually takes: made with the rest, not as the first letter is typed.
+        for (int i = 0; i < USUAL_ROWS; i++) madeRows.add(new Row(c));
 
         // The field is one long key: search mark (or the key that narrows the search), text, close.
         bar = new LinearLayout(c);
@@ -260,6 +275,11 @@ public final class SearchOverlay extends FrameLayout {
             return true;
         }
         return super.dispatchKeyEventPreIme(event);
+    }
+
+    /** Made with this look, so that it can still be shown. */
+    public boolean madeWith(Look now) {
+        return look == now;
     }
 
     public String query() {
@@ -482,23 +502,57 @@ public final class SearchOverlay extends FrameLayout {
 
     /**
      * Lays the chosen results out in one card, the first result lowest: every later one goes
-     * above the ones before it, with a line where another kind begins.
+     * above the ones before it, with a line where another kind begins. The card and its rows are
+     * the same from one letter to the next: only what they say changes, and they are laid out
+     * again only when there are more of them, or fewer, or a line stands somewhere else.
      */
     private void rebuild() {
-        Context c = getContext();
-        cards.removeAllViews();
-        rowViews.clear();
-        LinearLayout card = null;
+        if (rows.isEmpty()) {
+            cards.removeAllViews();
+            card.removeAllViews();
+            rowViews.clear();
+            laidOut = "";
+            cardsShown = false;
+            return;
+        }
+        StringBuilder now = new StringBuilder(picking ? "p" : "r");
+        for (int i = 0; i < rows.size(); i++) now.append(i > 0 && headers.get(i) != null ? '|' : '.');
+        if (!laidOut.contentEquals(now)) {
+            laidOut = now.toString();
+            layOut();
+        }
         String group = null;
         for (int i = 0; i < rows.size(); i++) {
-            if (card == null) {
-                card = new LinearLayout(c);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setBackground(look.sheet());
-                card.setElevation(Ui.uf(14));
-                card.setClickable(true);
-                card.setPadding(0, Ui.u(LIT_INSET - 1), 0, Ui.u(LIT_INSET - 1));
-            } else if (headers.get(i) != null) {
+            if (headers.get(i) != null) group = headers.get(i);
+            // A kind is named on its topmost row, the last of it that was found.
+            boolean top = i == rows.size() - 1 || headers.get(i + 1) != null;
+            // The kinds to choose from were listed from the last to the first.
+            int pick = picking ? SCOPES[SCOPES.length - 1 - i] : SearchEngine.ALL;
+            rowViews.get(i).bind(rows.get(i), i == 0 && !picking, top && !picking ? group : null, picking && pick == scope, pick);
+        }
+        if (!cardsShown) {
+            cardsShown = true;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.u(12);
+            cards.addView(card, lp);
+            // The first time something is found the card rises into place; while typing goes on
+            // only what it says changes.
+            card.animate().cancel();
+            card.setAlpha(0f);
+            card.setTranslationY(Ui.uf(36));
+            Motion.arrive(card);
+        }
+        // Keep the foot of the card, the best match, in view.
+        scroll.post(() -> scroll.scrollTo(0, cards.getHeight()));
+    }
+
+    /** Puts as many rows in the card as there are results, with the lines between the kinds. */
+    private void layOut() {
+        Context c = getContext();
+        card.removeAllViews();
+        rowViews.clear();
+        for (int i = 0; i < rows.size(); i++) {
+            if (i > 0 && headers.get(i) != null) {
                 int gap = Ui.u(GROUP_GAP);
                 int line = Math.max(1, Ui.u(1.5f));
                 View rule = new View(c);
@@ -507,44 +561,12 @@ public final class SearchOverlay extends FrameLayout {
                         gap - line - (gap - line) / 2));
                 card.addView(rule, 0, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, gap));
             }
-            if (headers.get(i) != null) group = headers.get(i);
-            // A kind is named on its topmost row, the last of it that was found.
-            boolean top = i == rows.size() - 1 || headers.get(i + 1) != null;
-            final SearchEngine.Result result = rows.get(i);
-            // The kinds to choose from were listed from the last to the first.
-            final int pick = picking ? SCOPES[SCOPES.length - 1 - i] : SearchEngine.ALL;
-            Row row = new Row(c);
-            row.bind(result, i == 0 && !picking, top && !picking ? group : null, picking && pick == scope);
-            if (picking) {
-                row.setOnClickListener(v -> setScope(pick));
-            } else {
-                row.setOnClickListener(v -> run(result));
-                row.setOnLongClickListener(v -> {
-                    if (result.more.isEmpty()) return false;
-                    Haptics.hold(v);
-                    showMore(result);
-                    return true;
-                });
-            }
+            if (madeRows.size() == i) madeRows.add(new Row(c));
+            Row row = madeRows.get(i);
             card.addView(row, 0, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.u(picking ? PICK_H : ROW_H)));
             rowViews.add(row);
         }
-        if (!rowViews.isEmpty()) rowViews.get(0).setNextFocusDownId(field.getId());
-        if (card != null) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Ui.u(12);
-            cards.addView(card, lp);
-            // The first time something is found the card rises into place; while typing goes on
-            // it is simply replaced.
-            if (!cardsShown) {
-                card.setAlpha(0f);
-                card.setTranslationY(Ui.uf(36));
-                Motion.arrive(card);
-            }
-        }
-        cardsShown = card != null;
-        // Keep the foot of the card, the best match, in view.
-        scroll.post(() -> scroll.scrollTo(0, cards.getHeight()));
+        rowViews.get(0).setNextFocusDownId(field.getId());
     }
 
     private void search(final String q) {
@@ -668,20 +690,47 @@ public final class SearchOverlay extends FrameLayout {
         private boolean first;
         private String kind;
         private boolean chosen;
+        /** Among the kinds to choose from, the one this row stands for. */
+        private int pick;
+        private boolean low;
 
         Row(Context c) {
             super(c);
             setFocusable(true);
+            setOnClickListener(v -> {
+                if (picking) setScope(pick);
+                else if (result != null) run(result);
+            });
+            setOnLongClickListener(v -> {
+                if (picking || result == null || result.more.isEmpty()) return false;
+                Haptics.hold(v);
+                showMore(result);
+                return true;
+            });
             // It shows the focus itself: none of Android's own grey rectangle over it.
             setDefaultFocusHighlightEnabled(false);
         }
 
-        void bind(SearchEngine.Result r, boolean isFirst, String kindName, boolean isChosen) {
+        void bind(SearchEngine.Result r, boolean isFirst, String kindName, boolean isChosen, int standsFor) {
+            SearchEngine.Result was = result;
+            boolean same = was != null && was.type == r.type && was.icon == r.icon && pick == standsFor && low == picking
+                    && was.moreOf == r.moreOf && TextUtils.equals(was.title, r.title)
+                    && TextUtils.equals(was.subtitle, r.subtitle) && TextUtils.equals(was.glyph, r.glyph);
+            if (!same) {
+                // A finger that is on it came down on something else: letting go must not open this.
+                setPressed(false);
+                cancelLongPress();
+            }
+            boolean drawn = same && first == isFirst && chosen == isChosen && TextUtils.equals(kind, kindName)
+                    && was.markAt == r.markAt && was.markLen == r.markLen;
             result = r;
             first = isFirst;
             kind = kindName;
             chosen = isChosen;
-            invalidate();
+            pick = standsFor;
+            low = picking;
+            // The first answer to a letter and the whole one, which comes a moment later, are often alike.
+            if (!drawn) invalidate();
         }
 
         @Override

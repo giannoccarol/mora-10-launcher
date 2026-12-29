@@ -534,6 +534,11 @@ the colour you pick from a berry, from white to black, or from your wallpaper:
 [0.7.21](docs/release/release-0.7.21.md). Checked on the emulators, not on a phone; sent for review
 to the closed test on Google Play on 29 December 2026.
 
+Version 0.8.0 looks and works the same, with a lighter Hub: its list asks a third less of the
+graphics card, and the launcher has less than half as much to do while the Hub opens; the rest costs
+what it did:
+[0.8.0](docs/release/release-0.8.0.md). Measured on the emulators, not on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see

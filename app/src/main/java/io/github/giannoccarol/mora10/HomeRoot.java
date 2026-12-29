@@ -57,6 +57,8 @@ public final class HomeRoot extends FrameLayout {
     /** When the finger last moved, and how long without a move means that it left from rest. */
     private List<Accounts.Account> peek = new ArrayList<>();
     private Look peekLook;
+    /** How far from the left edge a finger may come down to draw the Hub in from any page. */
+    private static final int EDGE = 30;
     /** Width of the strip of the peek. */
     private final float peekWidth = Ui.uf(92);
     /** How much of the strip a drag of the Hub has brought in, in pixels, and how much it may. */
@@ -157,7 +159,10 @@ public final class HomeRoot extends FrameLayout {
     public boolean dispatchTouchEvent(MotionEvent e) {
         watchTaps(e);
         watchMisses(e);
-        return super.dispatchTouchEvent(e);
+        boolean taken = super.dispatchTouchEvent(e);
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) home.awaitHub(false);
+        return taken;
     }
 
     /** How long a swipe has to be for it to have been meant as one, when nothing took it. */
@@ -269,6 +274,7 @@ public final class HomeRoot extends FrameLayout {
                     mode = HUB;
                     return true;
                 }
+                if (downX < Ui.u(EDGE) && !home.hubOpen() && quiet()) home.awaitHub(true);
                 break;
             case MotionEvent.ACTION_MOVE: {
                 finger.add(e);
@@ -296,7 +302,7 @@ public final class HomeRoot extends FrameLayout {
                 float dy = e.getY() - downY;
                 boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f;
                 if (!home.hubOpen()) {
-                    boolean fromEdge = downX < Ui.u(30);
+                    boolean fromEdge = downX < Ui.u(EDGE);
                     if (horizontal && dx > 0 && (fromEdge || home.pagerAtFirstPage())) {
                         mode = HUB;
                         peek = home.peekAccounts();
@@ -597,6 +603,8 @@ public final class HomeRoot extends FrameLayout {
             float gone = Math.max(0f, riseY - y);
             lift = Motion.on() ? gone / (gone + reach) : 0f;
             place();
+            // From the first move, so that the strip does not have to wait for it as it comes in.
+            home.holdPages();
         }
     }
 
@@ -734,12 +742,11 @@ public final class HomeRoot extends FrameLayout {
         moved();
     }
 
-    /** The strip or the home of a held swipe has moved: the home, the bars and the drawing follow. */
+    /** The strip or the home of a held swipe has moved: the home and the drawing follow. */
     private void moved() {
         place();
         home.holdPages();
         invalidate();
-        home.onPeekMoved();
     }
 
     /**
@@ -849,10 +856,9 @@ public final class HomeRoot extends FrameLayout {
             float cy = top + i * step + step / 2f;
             if (a.icon != null) {
                 rect.set(cx - s / 2, cy - s / 2 - Ui.uf(10), cx + s / 2, cy + s / 2 - Ui.uf(10));
+                Shade.picture(c, a.icon, rect.left, rect.top + Ui.uf(1), s, Ui.uf(4), dark);
                 paint.setColor(0xFFFFFFFF);
-                paint.setShadowLayer(Ui.uf(4), 0, Ui.uf(1), dark);
                 c.drawBitmap(a.icon, null, rect, paint);
-                paint.clearShadowLayer();
             } else if (a.glyph != null) {
                 Shade.glyph(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(9), s, 1.8f, Ui.uf(4), dark);
                 paint.setColor(0xFFFFFFFF);

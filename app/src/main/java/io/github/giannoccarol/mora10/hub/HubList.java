@@ -1154,17 +1154,25 @@ final class HubList extends ListView {
             radii[0] = radii[1] = radii[2] = radii[3] = topR;
             radii[4] = radii[5] = radii[6] = radii[7] = botR;
             rect.set(l, 0, r, last ? h - Ui.uf(2) : h);
-            shape.rewind();
-            shape.addRoundRect(rect, radii, Path.Direction.CW);
+            // Only the ends of the block are round: for the rows between them a plain rectangle does,
+            // which the graphics card fills and cuts to without a mask.
+            boolean round = header != null || last;
+            if (round) {
+                shape.rewind();
+                shape.addRoundRect(rect, radii, Path.Direction.CW);
+            }
             paint.setStyle(Paint.Style.FILL);
             boolean picked = picking && picks.containsAll(entry.all());
             boolean active = isSelected() || (isPressed() && !onDay(this)) || picked;
             int fill = active ? look.tonal : look.surface;
             paint.setColor(fill);
-            c.drawPath(shape, paint);
+            if (round) c.drawPath(shape, paint);
+            else c.drawRect(rect, paint);
 
             c.save();
-            c.clipPath(shape);
+            // What a row says stands clear of its corners; its keys and the colour of its account do not.
+            if (round && (pull > 0f || strip != 0)) c.clipPath(shape);
+            else c.clipRect(rect);
             if (pull > 0f) drawKeys(c, r, h);
             // What the row says moves aside with the finger, over the keys it uncovers.
             c.clipRect(l, 0, r - pull, h);

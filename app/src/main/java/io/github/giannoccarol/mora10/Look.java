@@ -209,11 +209,24 @@ public final class Look {
     public static Look get(Context c) {
         readAccent(c);
         int mode = Prefs.get(c).getInt(Prefs.HUB_THEME, 0);
-        if (mode == 1) return new Look(false, false);
-        if (mode == 2) return new Look(true, blackTheme(c));
+        if (mode == 1) return of(false, false);
+        if (mode == 2) return of(true, blackTheme(c));
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         boolean dark = night == Configuration.UI_MODE_NIGHT_YES;
-        return new Look(dark, dark && blackTheme(c));
+        return of(dark, dark && blackTheme(c));
+    }
+
+    private static volatile Look last;
+
+    /**
+     * The look with the accent there is now: the same one as the last time while nothing has
+     * changed. It is asked for at every frame of some movements, and its colours take a while to
+     * work out.
+     */
+    private static Look of(boolean dark, boolean black) {
+        Look l = last;
+        if (l == null || l.dark != dark || l.black != black || l.accentFill != fill) last = l = new Look(dark, black);
+        return l;
     }
 
     /** LineageOS keeps its settings in a provider of its own; elsewhere there is none. */

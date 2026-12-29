@@ -9,6 +9,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -67,7 +68,25 @@ public final class Bars {
 
     /** Colours both strips, and sets dark bar icons when they sit on something light. */
     public static void set(Activity a, int color, boolean lightBars) {
-        set(a, color, color, color, 0f, lightBars);
+        set(a, color, color, color, 0f, lightBars, false);
+    }
+
+    /**
+     * Paints the strips that the window has made for itself, without its knowing.
+     *
+     * @return false if one of them is not of a plain colour, so that only the window can paint it
+     */
+    private static boolean paint(View decor, int color) {
+        if (!(decor instanceof ViewGroup)) return false;
+        ViewGroup all = (ViewGroup) decor;
+        boolean plain = true;
+        for (int i = all.getChildCount() - 1; i >= 0; i--) {
+            View v = all.getChildAt(i);
+            if (v.getId() != android.R.id.statusBarBackground && v.getId() != android.R.id.navigationBarBackground) continue;
+            if (!(v.getBackground() instanceof ColorDrawable)) plain = false;
+            else if (((ColorDrawable) v.getBackground()).getColor() != color) v.setBackgroundColor(color);
+        }
+        return plain;
     }
 
     /**
@@ -81,17 +100,23 @@ public final class Bars {
      * @param color the colour of what is slid over, to the right of the edge
      * @param over the colour of what slides in, to the left of the edge
      * @param edge where the edge is, in pixels from the left; 0 when nothing has come in
+     * @param moving it is on its way, and this is asked for at every frame of it
      */
-    public static void set(Activity a, int mixed, int color, int over, float edge, boolean lightBars) {
+    public static void set(Activity a, int mixed, int color, int over, float edge, boolean lightBars, boolean moving) {
         Frame f = frame(a);
-        // Where a Frame paints the strips the window's own stay clear, or the tint would count twice.
-        // Asked for at every frame of the Hub's way: the window works on it even when it is the same.
-        int strip = f != null ? 0 : mixed;
         Window win = a.getWindow();
-        if (win.getStatusBarColor() != strip) win.setStatusBarColor(strip);
-        if (win.getNavigationBarColor() != strip) win.setNavigationBarColor(strip);
+        View decor = win.getDecorView();
+        // Where a Frame paints the strips the window's own stay clear, or the tint would count twice.
+        int strip = f != null ? 0 : mixed;
         if (f != null) f.setStrips(mixed, color, over, edge);
-        View decor = a.getWindow().getDecorView();
+        boolean painted = f != null || paint(decor, strip);
+        // The window goes through its insets and all its strips for every colour it is told, which is
+        // most of what a frame of the Hub's way would cost: on the way only its strips are painted,
+        // once it has made them (it does for a colour that can be seen), and it is told at the end.
+        if (!moving || !painted || win.getStatusBarColor() >>> 24 == 0) {
+            if (win.getStatusBarColor() != strip) win.setStatusBarColor(strip);
+            if (win.getNavigationBarColor() != strip) win.setNavigationBarColor(strip);
+        }
         if (edgeToEdge(a)) {
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -103,14 +128,19 @@ public final class Bars {
         }
     }
 
+    private static int navigation = -1;
+
     /**
      * True where the system is moved with gestures, not with keys: the phone says so in a
      * setting of the system's own, 2 for gestures.
      */
     public static boolean gestureNavigation(Context c) {
         try {
-            int id = c.getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
-            return id != 0 && c.getResources().getInteger(id) == 2;
+            // Looked up by name once: it is asked for at every frame of the Hub's way.
+            if (navigation < 0) {
+                navigation = c.getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
+            }
+            return navigation != 0 && c.getResources().getInteger(navigation) == 2;
         } catch (RuntimeException e) {
             return false;
         }

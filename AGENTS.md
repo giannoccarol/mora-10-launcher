@@ -73,7 +73,8 @@ that is painted and hardly anything for a blur, so a blur that is gone does not 
 Read `made` first, the shapes that had to be made anew during a movement: it should stay at 0 or
 close to it. `work`, taken with the emulator running freely, compares two versions; a page turn with
 nothing drawn on the pages is about 35. One run differs from the next: take the versions in turn,
-and say how far apart the runs were. The columns are explained at the top of the script.
+and say how far apart the runs were. Builds of other projects on the same computer can double every
+time: look at `/proc/loadavg`, and leave out the first run after an install. The columns are explained at the top of the script.
 
 The answer that counts is a phone's: `tools/perf.sh -s SERIAL`. There the two versions have to be
 alike in all the rest: built the same way and not debuggable, signed alike, both compiled after the
@@ -88,6 +89,17 @@ install (`cmd package compile -m speed -f`), the version read back from the phon
   has the picture made at once and the UI thread waits for it.
 - What is not seen at the start is not made at the start: the Hub is made once the home has been
   drawn (`HomeActivity.hub()`), and the pages not yet seen are got ready a few icons at a time.
+- The window is see-through because of the wallpaper, and on a Classic both are put together by the
+  graphics card at every frame. While the Hub covers the home the window says that it is opaque
+  (`HomeActivity.setSolid`) and the wallpaper is left out; it has to say so late, once nothing of
+  the home shows, and take it back before the first pixel of the home comes in.
+- During a movement the bars are painted in the window's own strips (`Bars.paint`); the window is
+  told their colour at the two ends only, because telling it lays everything out again.
+- `Look.of` gives the same `Look` until the theme or the colour changes: nothing in it may be
+  written after it is made. Whatever keeps views made ahead (the search) asks whether they were made
+  with the present one.
+- The rows of the search are used again for the next results: `Row.bind` redraws what is different
+  and drops a press whose result has changed under the finger.
 - At rest nothing is drawn: `dumpsys gfxinfo` must count no frames on a home left alone.
 
 ## Sizes

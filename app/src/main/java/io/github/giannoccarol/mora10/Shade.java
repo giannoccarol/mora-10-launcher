@@ -14,6 +14,7 @@ import android.util.SparseArray;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
+import java.util.WeakHashMap;
 
 /**
  * The soft shadows of what stands on the wallpaper, each blurred once and kept as a picture.
@@ -38,6 +39,7 @@ public final class Shade {
     private static final HashMap<String, SparseArray<Bitmap>> WORDS = new HashMap<>();
     private static final int MOST_WORDS = 64;
     private static final HashMap<String, WeakReference<Bitmap>> KEPT = new HashMap<>();
+    private static final WeakHashMap<Bitmap, Bitmap> PICTURES = new WeakHashMap<>();
 
     private static final Paint BLUR = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint INK = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -107,6 +109,28 @@ public final class Shade {
         }
         float middle = like.getTextAlign() == Paint.Align.CENTER ? x : x + width / 2f;
         draw(c, b, middle - half, y - up, color);
+    }
+
+    /**
+     * The shadow of a square picture that is drawn at the same place, without its offset. It has
+     * the outline of what the picture shows: a shadow layer would blur its square, in its colours.
+     */
+    public static void picture(Canvas c, Bitmap what, float left, float top, float side, float blur, int color) {
+        int kept = Math.max(1, Math.round(side));
+        int m = margin(blur);
+        Bitmap b = PICTURES.get(what);
+        if (b == null || b.getWidth() != kept + 2 * m) {
+            Paint soft = new Paint();
+            soft.setMaskFilter(new BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL));
+            int[] at = new int[2];
+            Bitmap shape = Bitmap.createScaledBitmap(what, kept, kept, true).extractAlpha(soft, at);
+            // Pixel for pixel, also where the picture was made before the size of the display changed.
+            shape.setDensity(Bitmap.DENSITY_NONE);
+            b = mask(kept + 2 * m, kept + 2 * m);
+            new Canvas(b).drawBitmap(shape, m + at[0], m + at[1], null);
+            PICTURES.put(what, b);
+        }
+        draw(c, b, left - m, top - m, color);
     }
 
     /** A shadow of a caller's own, if it is still in use somewhere. */

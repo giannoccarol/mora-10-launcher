@@ -5,7 +5,7 @@ permalink: /it/privacy
 
 # Mora 10 Launcher: informativa sulla privacy
 
-Ultimo aggiornamento: 28 dicembre 2026 · [English](../privacy)
+Ultimo aggiornamento: 29 dicembre 2026 · [English](../privacy)
 
 Mora 10 Launcher ("il launcher") è un'app per la schermata home di Android. La realizza Lorenzo
 Giannoccaro come progetto indipendente, non commerciale e open source; il codice è su
@@ -82,9 +82,10 @@ non vengono da Google Play" più sotto.
   "Salva in un file", nelle impostazioni, le scrive in un file nel posto che scegli, solo quando
   lo chiedi: quali app sono nella home e dove, le cartelle, le app fissate e nascoste, le
   impostazioni, come l'Hub tratta ciascuna app, e i widget del launcher con ciò che contengono,
-  come il testo di una nota e le persone che hai scelto. Non contiene messaggi, notifiche, la
-  cronologia delle ricerche né le tue regole per la Priorità. Il launcher non manda quel file da nessuna parte; chi lo riceve da
-  te può leggerlo.
+  come il testo di una nota e le persone che hai scelto. Se scegli una tua immagine come icona di
+  un'app, il launcher ne conserva una piccola copia in quella memoria, e anche quella copia finisce
+  nel file. Il file non contiene messaggi, notifiche, la cronologia delle ricerche né le tue regole
+  per la Priorità. Il launcher non lo manda da nessuna parte; chi lo riceve da te può leggerlo.
 
 ## Build che non vengono da Google Play
 

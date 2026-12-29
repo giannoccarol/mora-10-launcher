@@ -5,8 +5,8 @@ with less to do for the phone at every frame.
 
 ## Status
 
-Built on 28 December 2026. Not on Google Play. Measured on a BlackBerry Classic (Android 11) in the
-night of the 29th, and on the emulator.
+Built on 28 December 2026. It was not sent to Google Play on its own: it goes there inside 0.7.21.
+Measured on a BlackBerry Classic (Android 11) in the night of the 29th, and on the emulator.
 
 ## What was slow
 

@@ -521,17 +521,18 @@ Google Play inside 0.7.19.
 Version 0.7.19 is about sorting the Hub: accounts with a colour and a place, priority by words,
 two keys of your choice while tidying up, whole days dealt with at once, a search that can be
 narrowed, and an agenda that says how near things are:
-[0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone; sent for review
-to the closed test on Google Play on 28 December 2026.
+[0.7.19](docs/release/release-0.7.19.md). Checked on the emulators, not on a phone; approved and
+available to the testers of the closed test on Google Play on 28 December 2026.
 
 Version 0.7.20 looks and works the same and is lighter on slow phones: shadows are blurred once
 instead of at every frame, what moves goes by as one picture, and the Hub is made after the home
 has been drawn: [0.7.20](docs/release/release-0.7.20.md). Measured on a Classic, where the Hub gains
-most.
+most; it goes to Google Play inside 0.7.21.
 
 Version 0.7.21 makes the launcher more your own: another icon for a single app, and the accent in
 the colour you pick from a berry, from white to black, or from your wallpaper:
-[0.7.21](docs/release/release-0.7.21.md). Checked on the emulators, not on a phone.
+[0.7.21](docs/release/release-0.7.21.md). Checked on the emulators, not on a phone; sent for review
+to the closed test on Google Play on 29 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

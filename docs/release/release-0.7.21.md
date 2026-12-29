@@ -6,8 +6,11 @@ blue.
 
 ## Status
 
-Built on 29 December 2026. Checked on the emulators, not on a phone. Not on Google Play, nor in the
-ROM for the Classic, which has 0.7.19. A build for Google Play also brings what 0.7.20 changed.
+Built on 29 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 71900, approved and available to the testers since
+18:34 of the 28th); it also brings what 0.7.20 changed. The bundle is that of commit 0b635ed. The
+only message of the Console was the usual one about the missing deobfuscation file. Checked on the
+emulators, not on a phone. Not in the ROM for the Classic, which has 0.7.19.
 
 ## What changed from 0.7.20
 
@@ -70,5 +73,9 @@ one upright and on its side; Italian and German.
 - Icons: from a pack, from its search, from a picture; the pack removed; all put back.
 - Save in a file, everything put back, then restored from it: colour and icons return.
 - `tools/hub-check.sh` and `tools/search-check.sh` pass, and the sources compile against Android 11.
+- On Android 16 (1080x1920) as well: a colour picked by tap and by finger and carried to the home, the
+  Hub's counts and the search; the icon of one app from a pack, still there after the launcher was
+  stopped, the same in the search, and back to its own once the pack was removed. A pack shows up in
+  the choice a few seconds after it is installed.
 - Not seen: the black theme of the ROM, which the emulator does not have, and how the vibration at
   each drupelet feels.

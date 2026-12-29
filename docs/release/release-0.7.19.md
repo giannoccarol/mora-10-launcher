@@ -8,7 +8,8 @@ one could not yet.
 Built on 28 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
 release of the closed test (it takes the place of 71700, approved and available to the testers
 since 17:10 of that day). The bundle is that of commit 7246dc5. The only message of the Console was
-the usual one about the missing deobfuscation file.
+the usual one about the missing deobfuscation file. Approved and available to the testers since 18:34
+of the same day.
 
 0.7.18 did not go to Google Play by itself: this bundle has it too, and the notes tell of both.
 

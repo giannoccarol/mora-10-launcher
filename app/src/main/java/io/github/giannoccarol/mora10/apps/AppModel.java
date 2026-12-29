@@ -38,6 +38,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -201,7 +202,7 @@ public final class AppModel {
     /** Draws the icons again if they are to look otherwise now: another style, other colours, another day. */
     public void checkStyle() {
         String drawn = drawnIn;
-        if (drawn != null && !drawn.equals(IconStyle.signature(context))) reload();
+        if (drawn != null && !drawn.equals(IconStyle.signature(context) + IconPicks.signature(context))) reload();
     }
 
     /** The main launcher entry of a package in the launcher's own profile, or null when it has none. */
@@ -295,7 +296,9 @@ public final class AppModel {
             }
             HashMap<String, AppInfo> old = lastRead;
             final IconStyle style = IconStyle.now(context);
-            boolean restyled = !style.signature().equals(drawnIn);
+            final String drawing = style.signature() + IconPicks.signature(context);
+            boolean restyled = !drawing.equals(drawnIn);
+            final IconPicks.Reading picks = new IconPicks.Reading(context);
             HashSet<String> renewed;
             synchronized (staleIcons) {
                 renewed = new HashSet<>(staleIcons);
@@ -327,9 +330,11 @@ public final class AppModel {
                     boolean system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                     AppInfo app = new AppInfo(cn, String.valueOf(info.getLabel()), system, user, serial, other);
                     app.paused = paused;
+                    app.drawnFrom = picks.source(app.key);
                     AppInfo previous = old.get(app.key);
                     if (previous != null && previous.icon != null && previous.icon.getWidth() == size
                             && previous.label.equals(app.label) && previous.paused == paused
+                            && Objects.equals(previous.drawnFrom, app.drawnFrom)
                             && !restyled && !renewed.contains(app.pkg)) {
                         app.icon = previous.icon;
                         app.tint = previous.tint;
@@ -344,7 +349,9 @@ public final class AppModel {
                         }
                         // The app's colour is its own whatever its icon is made to look like.
                         app.tint = tintOf(app.icon);
-                        app.icon = style.of(cn, picture, app.icon, size);
+                        Bitmap picked = app.drawnFrom == null ? null
+                                : picks.draw(app.key, cn, picture, app.icon, size);
+                        app.icon = picked != null ? picked : style.of(cn, picture, app.icon, size);
                         if (other) app.icon = marked(app.icon, paused);
                     }
                     list.add(app);
@@ -390,15 +397,18 @@ public final class AppModel {
                     AppInfo app = new AppInfo(info.getPackage(), info.getId(), info.getActivity(), String.valueOf(name),
                             user, serial, other);
                     app.paused = host != null && host.paused;
+                    app.drawnFrom = picks.source(app.key);
                     AppInfo previous = old.get(app.key);
                     if (previous != null && previous.icon != null && previous.icon.getWidth() == size
                             && previous.label.equals(app.label) && previous.paused == app.paused
+                            && Objects.equals(previous.drawnFrom, app.drawnFrom)
                             && !restyled && !stale.contains(app.pkg)) {
                         app.icon = previous.icon;
                     } else {
                         Bitmap picture = null;
+                        Drawable d = null;
                         try {
-                            Drawable d = launcherApps.getShortcutIconDrawable(info, DisplayMetrics.DENSITY_XXHIGH);
+                            d = launcherApps.getShortcutIconDrawable(info, DisplayMetrics.DENSITY_XXHIGH);
                             if (d != null) picture = render(d, size);
                         } catch (RuntimeException e) {
                             // Its app's own icon will do.
@@ -406,6 +416,10 @@ public final class AppModel {
                         app.icon = picture == null ? (host != null ? host.icon : render(
                                 context.getPackageManager().getDefaultActivityIcon(), size))
                                 : host != null ? from(picture, host.icon) : picture;
+                        // One that was chosen for it needs no mark of where it came from.
+                        Bitmap picked = app.drawnFrom == null || picture == null && !IconPicks.elsewhere(app.drawnFrom)
+                                ? null : picks.draw(app.key, app.component, d, picture, size);
+                        if (picked != null) app.icon = picked;
                     }
                     if (host != null) app.tint = host.tint;
                     list.add(app);
@@ -418,7 +432,7 @@ public final class AppModel {
                 return byName != 0 ? byName : Boolean.compare(a.work, b.work);
             });
             lastRead = keys;
-            drawnIn = style.signature();
+            drawnIn = drawing;
             App.MAIN.post(() -> {
                 apps = list;
                 byKey = keys;

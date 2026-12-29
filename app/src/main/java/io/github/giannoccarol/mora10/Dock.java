@@ -123,7 +123,7 @@ public final class Dock extends LinearLayout {
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
         private int tint = Ui.TEXT;
-        private int active = Ui.ACCENT;
+        private int active = Look.dot();
         private boolean onWallpaper;
         private boolean disc;
         private String label;
@@ -227,9 +227,10 @@ public final class Dock extends LinearLayout {
                 c.drawBitmap(icon, null, rect, paint);
             } else if (glyph != null) {
                 if (disc) {
-                    paint.setColor(on ? Ui.ACCENT_DARK : Ui.ACCENT);
+                    paint.setColor(on ? Ui.blend(Look.fill(), 0xFF000000, 0.25f) : Look.fill());
                     c.drawCircle(w / 2f, cy, s * 0.72f, paint);
-                    paint.setColor(0xFFFFFFFF);
+                    Look.rimOnHome(c, w / 2f, cy, s * 0.72f, paint, 1f);
+                    paint.setColor(Look.ink());
                     float g = s * 0.78f;
                     Glyph.draw(c, glyph, w / 2f - g / 2, cy - g / 2, g, paint, 2.0f, scratch);
                 } else {

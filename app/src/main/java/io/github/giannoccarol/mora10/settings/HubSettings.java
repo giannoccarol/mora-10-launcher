@@ -41,6 +41,7 @@ final class HubSettings {
         final HubStore store = App.get().hub();
         a.header(0);
         a.hubAccessRow();
+        a.accentRow();
 
         a.header(R.string.set_grp_hub_accounts);
         int accounts = Accounts.build(a, store, true).size() - 1;

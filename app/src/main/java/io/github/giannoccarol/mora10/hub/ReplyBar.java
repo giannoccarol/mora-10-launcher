@@ -84,6 +84,7 @@ final class ReplyBar extends LinearLayout {
         input.setTypeface(Ui.regular);
         input.setTextColor(look.text);
         input.setHintTextColor(look.textFaint);
+        look.mark(input);
         input.setHint(R.string.hub_reply_hint);
         input.setBackground(look.keycap(look.key, Look.R_KEY));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -340,7 +341,7 @@ final class ReplyBar extends LinearLayout {
             }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Ui.uf(2));
-            paint.setColor(Ui.blend(look.accent, look.accentFill, lit));
+            paint.setColor(Ui.blend(look.accent, look.accentLine, lit));
             c.drawPath(shape, paint);
             int ink = Ui.blend(look.accent, look.onAccent, lit);
             tp.setColor(ink);

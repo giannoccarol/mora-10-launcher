@@ -162,6 +162,7 @@ public final class SearchOverlay extends FrameLayout {
         field.setTypeface(Ui.regular);
         field.setTextColor(look.text);
         field.setHintTextColor(look.textFaint);
+        look.mark(field);
         field.setHint(R.string.search_hint);
         field.setBackground(null);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -712,6 +713,7 @@ public final class SearchOverlay extends FrameLayout {
                 rect.set(Ui.uf(LIT_INSET), Ui.uf(1), w - Ui.uf(LIT_INSET), h - Ui.uf(1));
                 paint.setColor(active ? look.accentFill : look.tonal);
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+                if (active) look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
             }
             int ink = active ? look.onAccent : look.text;
             int inkDim = active ? look.onAccent : quiet ? look.tonalText : look.textDim;
@@ -730,6 +732,7 @@ public final class SearchOverlay extends FrameLayout {
                 paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
                         : lit ? look.accentFill : chosen ? look.surface : look.key);
                 c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
+                if (lit) look.rim(c, rect, Ui.uf(Look.R_SMALL), paint, 1f);
                 float g = Ui.uf(picking ? 26 : 30);
                 paint.setColor(active || lit ? look.onAccent : chosen ? look.tonalText : picking ? look.text
                         : result.type == SearchEngine.ACTION || result.type == SearchEngine.REACH ? look.accent : look.text);
@@ -749,6 +752,7 @@ public final class SearchOverlay extends FrameLayout {
                 rect.set(w - Ui.uf(22) - kw, (h - kh) / 2f, w - Ui.uf(22), (h + kh) / 2f);
                 paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f) : look.accentFill);
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+                look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
                 paint.setColor(look.onAccent);
                 Glyph.draw(c, Glyph.ENTER, rect.left + Ui.uf(16), (h - g) / 2f, g, paint, 2.0f, scratch);
                 paint.setStyle(Paint.Style.FILL);
@@ -867,6 +871,7 @@ public final class SearchOverlay extends FrameLayout {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.blend(narrowed ? look.tonal : look.surface, look.accentFill, lit));
             c.drawRoundRect(rect, h / 2f, h / 2f, paint);
+            look.rim(c, rect, h / 2f, paint, lit);
             paint.setColor(Ui.blend(narrowed ? look.tonalText : look.text, look.onAccent, lit));
             font();
             c.drawText(label, Ui.uf(22), h / 2f + Ui.uf(8), paint);

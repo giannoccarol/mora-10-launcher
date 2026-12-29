@@ -92,6 +92,12 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   tones of one colour, from the shape the app gives for that or, without one, from the icon
   itself, and in the wallpaper's colours on Android 12 and later; or an icon pack installed as an
   app, with its own drawing for the apps it knows and its frame for the others.
+- **Another icon for one app** (hold it, Change icon): from any installed pack, with the icons that
+  suit the app first and a search by name; a picture of yours; or the app's own while the others
+  follow a pack. The home, the folders, the Hub, the search and Active Frames show the same one.
+- **Your colour** (Settings, Hub, Colour): a berry whose drupelets are eighteen colours, picked by
+  running a finger over them. It ripens along a strip, from white through the full colour to black,
+  and can be made of the colours of your wallpaper. The launcher's own wallpaper follows.
 - **Save and restore** (Settings, Home): the pages, the folders, the pinned apps, the widgets, the
   accounts of the Hub and the settings go into a file kept where you choose, and come back from
   it on this phone or on another. An app that is not there yet goes to its place, in its folder,
@@ -333,8 +339,9 @@ anywhere else ends it. A hold on the empty part of the page brings the home's me
 The way BB10 works, drawn for today. Everything that opens over the home (menus, the Hub,
 conversations, search, settings) shares one look that comes from the icon: panels float clear of
 the screen edges with wide corners, things to press are shaped like the keys of the berry, and one
-accent, a blue a little deeper than that of its leaves with white on it, marks what is new or
-primary, the counts on the home's icons and frames too. Corners come in three sizes (small
+accent marks what is new or primary, the counts on the home's icons and frames too: a blue a
+little deeper than that of the leaves with white on it, or the colour you choose, whose shades for
+words and quiet grounds are worked out so that they can be read. Corners come in three sizes (small
 things, keys, panels), with the circle and, for the search bar and the switches, the pill beside
 them. Light or dark follows the system
 theme, or can be fixed in the settings. Everything is written in the phone's own font, the one a
@@ -521,6 +528,10 @@ Version 0.7.20 looks and works the same and is lighter on slow phones: shadows a
 instead of at every frame, what moves goes by as one picture, and the Hub is made after the home
 has been drawn: [0.7.20](docs/release/release-0.7.20.md). Measured on a Classic, where the Hub gains
 most.
+
+Version 0.7.21 makes the launcher more your own: another icon for a single app, and the accent in
+the colour you pick from a berry, from white to black, or from your wallpaper:
+[0.7.21](docs/release/release-0.7.21.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

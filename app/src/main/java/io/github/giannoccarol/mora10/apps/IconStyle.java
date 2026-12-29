@@ -33,9 +33,13 @@ import org.xmlpull.v1.XmlPullParserException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 /**
  * How the icons of the apps are drawn: as each app made them, in two tones of one colour, or
@@ -65,7 +69,11 @@ public final class IconStyle {
 
     private boolean read;
     private Resources res;
-    private final HashMap<String, String> pictures = new HashMap<>();
+    private final HashMap<String, String> pictures = new LinkedHashMap<>();
+    /** Parts of the names of packages that say nothing of the app. */
+    private static final List<String> COMMON = Arrays.asList("android", "google", "apps", "mobile", "main", "client");
+    /** The pictures the pack shows to whoever wants to choose one, in its own order. */
+    private final LinkedHashSet<String> shelf = new LinkedHashSet<>();
     private final HashMap<String, String> calendars = new HashMap<>();
     private final ArrayList<String> backs = new ArrayList<>();
     private String mask;
@@ -96,6 +104,11 @@ public final class IconStyle {
         return new IconStyle(c, chosen(c));
     }
 
+    /** @param which one of the settings' values, whatever is chosen there */
+    static IconStyle of(Context c, String which) {
+        return new IconStyle(c, which);
+    }
+
     /** What is chosen, as far as it is there: a pack that was uninstalled leaves the apps' own icons. */
     public static String chosen(Context c) {
         String v = Prefs.get(c).getString(Prefs.ICON_STYLE, OWN);
@@ -108,14 +121,16 @@ public final class IconStyle {
         return signature(c, chosen(c), null);
     }
 
-    private static String signature(Context c, String which, int[] tones) {
+    /** @return null for a pack that is not installed */
+    static String signature(Context c, String which, int[] tones) {
         if (OWN.equals(which)) return OWN;
         if (TONES.equals(which)) {
             if (tones == null) tones = tones(c);
             return TONES + Integer.toHexString(tones[0]) + Integer.toHexString(tones[1]);
         }
+        long version = version(c, which);
         // The day too: a pack may have a calendar for each.
-        return which + ":" + version(c, which) + ":" + Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
+        return version < 0 ? null : which + ":" + version + ":" + Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
     }
 
     String signature() {
@@ -307,23 +322,39 @@ public final class IconStyle {
         }
     }
 
+    private boolean open() {
+        if (res == null) {
+            try {
+                res = context.getPackageManager().getResourcesForApplication(which);
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                // Gone meanwhile.
+            }
+        }
+        return res != null;
+    }
+
     private void read() {
         if (read) return;
         read = true;
+        read("appfilter");
+    }
+
+    /** Reads one of the pack's lists, as far as it can be read: what is not in it goes without. */
+    private void read(String name) {
+        if (!open()) return;
         try {
-            res = context.getPackageManager().getResourcesForApplication(which);
-            int id = res.getIdentifier("appfilter", "xml", which);
+            int id = res.getIdentifier(name, "xml", which);
             if (id != 0) {
                 list(res.getXml(id));
                 return;
             }
-            try (InputStream in = res.getAssets().open("appfilter.xml")) {
+            try (InputStream in = res.getAssets().open(name + ".xml")) {
                 XmlPullParser x = Xml.newPullParser();
                 x.setInput(in, null);
                 list(x);
             }
-        } catch (PackageManager.NameNotFoundException | XmlPullParserException | IOException | RuntimeException e) {
-            // As far as it could be read: the other apps keep their own icon.
+        } catch (XmlPullParserException | IOException | RuntimeException e) {
+            // The other apps keep their own icon.
         }
     }
 
@@ -337,7 +368,9 @@ public final class IconStyle {
                 n++;
                 String key = component(x.getAttributeValue(null, "component"));
                 String name = x.getAttributeValue(null, "item".equals(tag) ? "drawable" : "prefix");
-                if (key == null || name == null || name.isEmpty()) continue;
+                if (name == null || name.isEmpty()) continue;
+                if ("item".equals(tag)) shelf.add(name);
+                if (key == null) continue;
                 if ("item".equals(tag)) pictures.put(key, name);
                 else calendars.put(key, name);
             } else if ("iconback".equals(tag)) {
@@ -373,15 +406,72 @@ public final class IconStyle {
         return cn == null ? null : cn.flattenToShortString();
     }
 
+    private int id(String name) {
+        int id = res.getIdentifier(name, "drawable", which);
+        return id != 0 ? id : res.getIdentifier(name, "mipmap", which);
+    }
+
     private Drawable picture(String name) {
         if (name == null || res == null) return null;
         try {
-            int id = res.getIdentifier(name, "drawable", which);
-            if (id == 0) id = res.getIdentifier(name, "mipmap", which);
+            int id = id(name);
             return id == 0 ? null : res.getDrawableForDensity(id, DisplayMetrics.DENSITY_XXHIGH, null);
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** One of the pack's pictures, or null when it has none of that name. */
+    Bitmap named(String name, int size) {
+        Drawable d = open() ? picture(name) : null;
+        return d == null ? null : AppModel.render(d, size);
+    }
+
+    /** The picture the pack has for an app, by name; null when it does not know the app. */
+    String nameFor(ComponentName cn) {
+        read();
+        String name = pictures.get(cn.flattenToShortString());
+        return name == null || res == null || id(name) == 0 ? null : name;
+    }
+
+    /**
+     * Every picture of the pack, by name. First what it has for the app itself and what is named
+     * like it, then the others in the pack's order. The pack may keep a list for whoever wants to
+     * choose ("drawable"), with pictures that go with no app; what goes with an app is there anyway.
+     */
+    List<String> names(AppInfo app) {
+        read("drawable");
+        read();
+        if (res == null) return new ArrayList<>();
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (Map.Entry<String, String> e : pictures.entrySet()) {
+            if (e.getKey().startsWith(app.pkg + "/")) out.add(e.getValue());
+        }
+        // By all of its name, then by a word of it or of its package: packs are written in English,
+        // and "Contatti" is com.android.contacts.
+        String[] words = app.folded.split("[^\\p{L}\\p{N}]+");
+        ArrayList<String> some = new ArrayList<>();
+        for (String name : shelf) {
+            String folded = AppInfo.fold(name);
+            boolean every = true;
+            boolean any = false;
+            for (String w : words) {
+                if (w.length() < 3) continue;
+                if (folded.contains(w)) any = true;
+                else every = false;
+            }
+            if (any && every) {
+                out.add(name);
+                continue;
+            }
+            for (String w : app.pkg.split("\\.")) any |= w.length() > 3 && !COMMON.contains(w) && folded.contains(w);
+            if (any) some.add(name);
+        }
+        out.addAll(some);
+        out.addAll(shelf);
+        // Lists are longer than the pack: a name with no picture behind it is no choice.
+        out.removeIf(name -> id(name) == 0);
+        return new ArrayList<>(out);
     }
 
     private Bitmap fromPack(ComponentName cn, Bitmap own, int size) {

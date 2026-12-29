@@ -36,6 +36,7 @@ public final class App extends Application {
         super.onCreate();
         instance = this;
         Ui.init(this);
+        Look.readAccent(this);
         apps = new AppModel(this);
         hub = new HubStore(this);
         tasks = TaskSource.create(this);

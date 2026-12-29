@@ -359,6 +359,7 @@ final class Bubbles extends BaseAdapter {
             float bl = !m.outgoing && l.lastOfRun ? small : big;
             float br = m.outgoing && l.lastOfRun ? small : big;
             bubble.setCornerRadii(new float[] {big, big, big, big, br, br, bl, bl});
+            if (m.outgoing && look.edge != 0) bubble.setStroke(Ui.u(2), look.edge);
             if (!m.outgoing && !look.dark) bubble.setStroke(Math.max(1, Ui.u(1.5f)), look.line);
             body.setBackground(bubble);
             showPicture();

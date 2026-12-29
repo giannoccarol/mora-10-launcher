@@ -183,6 +183,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         search.setTypeface(Ui.regular);
         search.setTextColor(look.text);
         search.setHintTextColor(look.textFaint);
+        look.mark(search);
         search.setHint(R.string.hub_search_hint);
         search.setBackground(look.keycap(look.key, Look.R_KEY));
         Ui.pad(search, 26, 14, 26, 14);

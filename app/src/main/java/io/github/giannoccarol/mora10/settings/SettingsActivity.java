@@ -31,6 +31,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.giannoccarol.mora10.AccentActivity;
+import io.github.giannoccarol.mora10.Berry;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
 import io.github.giannoccarol.mora10.Dock;
@@ -50,6 +52,7 @@ import io.github.giannoccarol.mora10.Wallpapers;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.apps.AppModel;
 import io.github.giannoccarol.mora10.apps.Frequent;
+import io.github.giannoccarol.mora10.apps.IconPicks;
 import io.github.giannoccarol.mora10.apps.IconStyle;
 import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
@@ -179,7 +182,12 @@ public final class SettingsActivity extends Activity {
 
     void build() {
         Look now = Look.get(this);
-        if (now.dark != look.dark || now.black != look.black) setUp();
+        if (now.dark != look.dark || now.black != look.black || now.accentFill != look.accentFill) {
+            // Made again in the new colours, where it was.
+            final int at = ((View) list.getParent()).getScrollY();
+            setUp();
+            list.post(() -> ((View) list.getParent()).scrollTo(0, at));
+        }
         int focused = -1;
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).isFocused()) focused = i;
         list.removeAllViews();
@@ -359,6 +367,7 @@ public final class SettingsActivity extends Activity {
     private static final class Switch extends View {
         private final Look look;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
         private final Motion.Level knob = Motion.Level.press(this);
         private boolean on;
 
@@ -387,7 +396,9 @@ public final class SettingsActivity extends Activity {
             float k = knob.get();
             float fill = Math.max(0f, Math.min(1f, k));
             paint.setColor(Ui.blend(look.key, look.accentFill, fill));
-            c.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
+            rect.set(0, 0, w, h);
+            c.drawRoundRect(rect, h / 2f, h / 2f, paint);
+            look.rim(c, rect, h / 2f, paint, fill);
             paint.setColor(Ui.blend(look.textFaint, look.onAccent, fill));
             c.drawCircle(h / 2f + (w - h) * k, h / 2f, h / 2f - Ui.uf(6), paint);
         }
@@ -546,6 +557,7 @@ public final class SettingsActivity extends Activity {
         }
         group.addView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        accentRow();
         hint(getString(R.string.set_hub_theme_sum));
 
         // The phone's font, or the launcher's own.
@@ -580,6 +592,14 @@ public final class SettingsActivity extends Activity {
         group.addView(faces, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         hint(getString(R.string.set_font_sum));
+    }
+
+    /** The colour of what is new or lit, in the Hub first of all: it is asked for on the Hub's page too. */
+    void accentRow() {
+        row(getString(R.string.set_accent), getString(R.string.set_accent_sum), Berry.name(this), () -> {
+            startActivity(new Intent(this, AccentActivity.class));
+            overridePendingTransition(R.anim.page_open_enter, R.anim.page_open_exit);
+        });
     }
 
     private LinearLayout.LayoutParams cardParams() {
@@ -778,6 +798,10 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.set_grid_value, Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c)),
                 this::chooseGrid);
         row(getString(R.string.set_icon_style), null, iconStyleName(), this::chooseIconStyle);
+        final AppModel all = App.get().apps();
+        final int picked = IconPicks.count(all, c);
+        row(getString(R.string.set_icon_single), getString(R.string.set_icon_single_sum),
+                picked == 0 ? null : String.valueOf(picked), () -> IconPicks.choose(c, all, this::build));
         toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
 

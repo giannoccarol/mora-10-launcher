@@ -169,6 +169,7 @@ final class ActionsWidget extends MoraWidget {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(lit ? look.accentFill : i == pressed ? look.tonal : look.key);
             c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+            if (lit) look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
             int ink = lit ? look.onAccent : look.text;
             boolean named = cellH > Ui.uf(120) && cellW > Ui.uf(110);
             float g = Ui.uf(34);

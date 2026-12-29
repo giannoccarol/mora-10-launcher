@@ -129,6 +129,7 @@ final class KeysView extends View {
                 rect.set(l, t, l + kw, t + kh);
                 paint.setColor(face);
                 c.drawRoundRect(rect, radius, radius, paint);
+                if (active) look.rim(c, rect, radius, paint, 1f);
 
                 int ink = active ? look.onAccent : action != null ? look.tonalText : look.textDim;
                 paint.setColor(ink);

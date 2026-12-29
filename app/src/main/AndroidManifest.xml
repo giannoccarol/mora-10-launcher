@@ -140,6 +140,30 @@
             </intent-filter>
         </activity>
 
+        <!-- Another icon for one app, and all the icons of a pack to choose it from. -->
+        <activity
+            android:name=".apps.IconActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Sheet" />
+
+        <activity
+            android:name=".AccentActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/set_accent"
+            android:theme="@style/Settings" />
+
+        <activity
+            android:name=".apps.PackActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/icon_change"
+            android:theme="@style/Settings" />
+
         <!-- The bedside clock: opened from the home, and as a screen saver for who chooses it in Android's settings. -->
         <activity
             android:name=".night.BedsideActivity"

@@ -37,6 +37,7 @@ import io.github.giannoccarol.mora10.apps.DragController;
 import io.github.giannoccarol.mora10.apps.FolderOverlay;
 import io.github.giannoccarol.mora10.apps.Frequent;
 import io.github.giannoccarol.mora10.apps.GridPage;
+import io.github.giannoccarol.mora10.apps.IconActivity;
 import io.github.giannoccarol.mora10.apps.IconView;
 import io.github.giannoccarol.mora10.apps.Layout;
 import io.github.giannoccarol.mora10.frames.FrameInfo;
@@ -112,6 +113,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private android.graphics.Typeface madeWith;
     /** Whether this home was laid out without its status bar: see Bars.hidesStatus(). */
     private boolean madeWithoutStatus;
+    private int madeIn;
     /** The last arrangement brought back from a file when this home was made: a later one makes it again. */
     private int madeAfter;
     private final ArrayList<GridPage> grids = new ArrayList<>();
@@ -171,6 +173,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         Ui.init(this);
         madeWith = Ui.regular;
         madeWithoutStatus = Bars.hidesStatus(this);
+        madeIn = Prefs.accent(this);
         apps = App.get().apps();
         tasks = App.get().tasks();
         hubStore = App.get().hub();
@@ -282,10 +285,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         // Another font was chosen in the settings: every text on the home is made again with it.
         Ui.fonts(this);
         // The same when the status bar was turned off or on: the window is laid out another way.
-        // And when an arrangement was brought back from a file, all of it is other than it was.
-        if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this) || outdated()) {
+        // And when the accent is another, or an arrangement was brought back from a file.
+        if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this)
+                || madeIn != Prefs.accent(this) || outdated()) {
             madeWith = Ui.regular;
             madeWithoutStatus = Bars.hidesStatus(this);
+            madeIn = Prefs.accent(this);
             recreate();
         }
         // Icons in another style, or in other colours: they are drawn again.
@@ -1194,6 +1199,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 toast(R.string.app_not_found);
             }
         }));
+        a.add(new SideMenu.Action(Glyph.IMAGE, getString(R.string.icon_change),
+                () -> startActivity(IconActivity.of(this, app))));
         if (Frequent.on(this)) {
             // On its page an app is pinned where it is, let go, or taken off; from any other
             // place it is pinned to that page.

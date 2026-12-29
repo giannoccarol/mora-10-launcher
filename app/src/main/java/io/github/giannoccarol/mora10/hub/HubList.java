@@ -1199,6 +1199,7 @@ final class HubList extends ListView {
                 if (on) {
                     paint.setColor(look.accentFill);
                     c.drawCircle(cx, cy, disc / 2f - Ui.uf(6), paint);
+                    look.rim(c, cx, cy, disc / 2f - Ui.uf(6), paint);
                     paint.setColor(look.onAccent);
                     float g = Ui.uf(26);
                     Glyph.draw(c, Glyph.CHECK, cx - g / 2f, cy - g / 2f, g, paint, 2.6f, scratch);

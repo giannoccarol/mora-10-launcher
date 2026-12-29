@@ -94,7 +94,7 @@ final class WidgetFrame extends View {
         float r = Ui.uf(Look.R_PANEL + GAP);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Ui.uf(3));
-        paint.setColor(look.accentFill);
+        paint.setColor(look.accentLine);
         c.drawRoundRect(box, r, r, paint);
         paint.setStyle(Paint.Style.FILL);
         for (int h = LEFT; h <= BOTTOM; h <<= 1) {
@@ -103,7 +103,7 @@ final class WidgetFrame extends View {
             // A ring of the page's own ground keeps the handle apart from what the widget shows.
             paint.setColor(look.surface);
             c.drawCircle(cx(h), cy(h), dot + Ui.uf(2.5f), paint);
-            paint.setColor(look.accentFill);
+            paint.setColor(look.accentLine);
             c.drawCircle(cx(h), cy(h), dot, paint);
         }
     }

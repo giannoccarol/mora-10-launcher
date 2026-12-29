@@ -56,6 +56,7 @@ public final class FolderOverlay extends FrameLayout {
         name.setTypeface(Ui.light);
         name.setTextColor(Ui.TEXT);
         name.setHintTextColor(Ui.TEXT_FAINT);
+        Look.markOnHome(name);
         name.setHint(R.string.folder_name_hint);
         name.setBackground(null);
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);

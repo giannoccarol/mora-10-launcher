@@ -151,6 +151,17 @@ public final class Prefs {
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
     public static final String HUB_THEME = "hub_theme";
 
+    /** The colour of what is new, lit or primary, as a fill ({@link Accent}); absent for the launcher's own blue. */
+    public static final String ACCENT = "accent";
+
+    public static int accent(Context c) {
+        // Whatever a file brought back says, it is a whole colour.
+        return get(c).getInt(ACCENT, Accent.BLUE) | 0xFF000000;
+    }
+
+    /** The system's number for the launcher's own wallpaper when it was set; it follows the accent while it is there. */
+    public static final String RINGS = "rings_id";
+
     /** false (default): everything is written in the phone's own font; true: in the launcher's Source Sans 3. */
     public static final String OWN_FONT = "own_font";
 

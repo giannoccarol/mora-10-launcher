@@ -17,7 +17,7 @@ import android.view.View;
  * when asked, a word beside it. It takes the accent colour under the finger or the trackpad.
  */
 public final class KeyButton extends View {
-    private final Look look;
+    private Look look;
     private final android.text.TextPaint paint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path scratch = new Path();
     private final RectF rect = new RectF();
@@ -51,6 +51,12 @@ public final class KeyButton extends View {
 
     public String getLabel() {
         return label;
+    }
+
+    /** Takes on another look: on the page where the accent is chosen. */
+    void look(Look look) {
+        this.look = look;
+        invalidate();
     }
 
     /** A key in colours of its own, for places that are not in the launcher's look (the first-launch guide). */
@@ -158,6 +164,7 @@ public final class KeyButton extends View {
         if (cap > 0f) {
             paint.setColor(bare ? Ui.withAlpha(fill, cap) : fill);
             c.drawRoundRect(rect, radius, radius, paint);
+            if (!toned) look.rim(c, rect, radius, paint, primary ? 1f : lit);
         }
         if (bare) ink = Ui.blend(look.text, ink, cap);
         if ((primary || toned) && isFocused()) {

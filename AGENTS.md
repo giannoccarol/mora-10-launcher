@@ -104,8 +104,20 @@ margins) is worked out from the size of the view, never from a device name.
   count), what is pressed or written in (keys, lit rows, bubbles, fields, frames), what holds
   other things (panels, groups, cards). Beside them only the circle and, for the search bar and
   switches, the pill. The guide's cards and the pictures keep their own.
-- One accent, `Look.ACCENT_FILL` with `Look.ON_ACCENT` on it, also for the counts on the home's
-  icons and frames; red is `look.danger`, for what deletes.
+- One accent, `look.accentFill` with `look.onAccent` on it (`Look.fill()` and `Look.ink()` on the
+  home), also for the counts on the home's icons and frames; red is `look.danger`, for what deletes.
+  The user chooses it (`Prefs.ACCENT`, the blue `Accent.BLUE` out of the box), so no colour made
+  from it is written as a number: `Accent` works out every shade. The blue's own shades must not
+  move.
+- The accent can be any colour, white and black too. What it fills is drawn with `look.rim` after
+  it (`Look.rimOnHome` on the home), a thin line that appears only where the colour would be lost on
+  the panels; a dot or a line of its own takes `Look.dot()` or `look.accentLine`. Try a new view in
+  black on the dark theme and in white on the light one.
+- The colour page (`AccentActivity`) draws the berry from `res/drawable/ic_launcher_monochrome.xml`
+  (`Berry.shape`): the leaves first, then eighteen drupelets, the one with the "10" sixteenth. A new
+  drawing of the icon has to keep that order.
+- The icon of an app is asked of `IconStyle`, never of the package manager: it knows the style, the
+  pack and the icon chosen for that app alone (`IconPicks`).
 - Views are drawn by hand; colours come from `Look`, icons from `Glyph`, buttons are `KeyButton`.
   Icons are line icons on the keys of menus and panels, and filled ones (`Glyph.solid`) on the
   bottom row of the home and in the Hub. `python3 tools/glyph_preview.py out.png` draws them all.

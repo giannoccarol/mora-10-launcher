@@ -146,6 +146,7 @@ final class StopwatchWidget extends MoraWidget {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(since > 0 ? look.key : look.accentFill);
         c.drawRoundRect(go, key * 0.36f, key * 0.36f, paint);
+        if (since <= 0) look.rim(c, go, key * 0.36f, paint, 1f);
         paint.setColor(look.key);
         c.drawRoundRect(back, key * 0.36f, key * 0.36f, paint);
         float g = key * 0.42f;

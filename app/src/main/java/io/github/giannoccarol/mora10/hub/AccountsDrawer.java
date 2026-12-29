@@ -407,6 +407,7 @@ final class AccountsDrawer extends FrameLayout implements SwipeAway.Panel {
                 rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
                 paint.setColor(active ? look.accentFill : look.tonal);
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+                if (active) look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
             }
             int ink = active ? look.onAccent : current ? look.tonalText : look.text;
             float chip = Ui.uf(50);

@@ -235,6 +235,7 @@ final class MusicWidget extends MoraWidget {
             if (i == 1) {
                 paint.setColor(look.accentFill);
                 c.drawCircle(cx, ky, key * 0.44f, paint);
+                look.rim(c, cx, ky, key * 0.44f, paint);
             }
             paint.setColor(i == 1 ? look.onAccent : look.text);
             Glyph.draw(c, glyphs[i], cx - g / 2f, ky - g / 2f, g, paint, 0f, scratch);

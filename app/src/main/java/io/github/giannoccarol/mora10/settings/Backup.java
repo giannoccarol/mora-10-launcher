@@ -11,6 +11,7 @@ import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Dock;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.apps.Frequent;
+import io.github.giannoccarol.mora10.apps.IconPicks;
 import io.github.giannoccarol.mora10.apps.Layout;
 import io.github.giannoccarol.mora10.frames.TaskSource;
 import io.github.giannoccarol.mora10.widgets.WidgetModel;
@@ -41,7 +42,7 @@ public final class Backup {
     private static final String FORMAT = "mora10-arrangement";
     private static final int VERSION = 1;
     /** A file larger than this is not one of these. */
-    public static final int MOST = 2 * 1024 * 1024;
+    public static final int MOST = 8 * 1024 * 1024;
 
     /** Goes up with each restore: a home that was made before it is made again. */
     private static int generation;
@@ -78,6 +79,7 @@ public final class Backup {
         NUMBERS.put(Prefs.HUB_START, new int[] {0, 1});
         NUMBERS.put(Prefs.HUB_AGENDA_DAYS, new int[] {0, 2});
         NUMBERS.put(Prefs.HUB_THEME, new int[] {0, 2});
+        NUMBERS.put(Prefs.ACCENT, new int[] {Integer.MIN_VALUE, Integer.MAX_VALUE});
         NUMBERS.put(Prefs.SEARCH_ENGINE, new int[] {0, 20});
         NUMBERS.put(Prefs.SWIPE_DOWN, new int[] {0, 2});
     }
@@ -96,6 +98,7 @@ public final class Backup {
         root.put("home", Layout.load(c).json());
         root.put("frequent", Frequent.arrangement(c));
         root.put("widgets", WidgetModel.load(c).json());
+        root.put("icons", IconPicks.json(c));
         root.put("frames", new JSONArray(App.get().tasks().pinnedOwners()));
         root.put("accounts", App.get().hub().accountRules());
         JSONObject set = new JSONObject();
@@ -161,6 +164,7 @@ public final class Backup {
         e.apply();
         Layout.restore(c, root.optJSONObject("home"));
         Frequent.arrange(c, root.optJSONObject("frequent"));
+        IconPicks.restore(c, root.optJSONObject("icons"));
         WidgetModel.restore(c, root.optJSONObject("widgets"));
         java.util.ArrayList<String> frames = new java.util.ArrayList<>(strings(root.optJSONArray("frames")));
         while (frames.size() > TaskSource.MAX_PINNED) frames.remove(frames.size() - 1);

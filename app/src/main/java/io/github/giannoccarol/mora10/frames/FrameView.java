@@ -331,11 +331,12 @@ public final class FrameView extends View {
             // The count of what is new, in the accent as on the icons.
             float r = Ui.uf(18);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Look.ACCENT_FILL);
+            paint.setColor(Look.fill());
             c.drawCircle(w - r - Ui.uf(8), r + Ui.uf(8), r, paint);
+            Look.rimOnHome(c, w - r - Ui.uf(8), r + Ui.uf(8), r, paint, 1f);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTypeface(Ui.semibold);
-            text.setColor(Look.ON_ACCENT);
+            text.setColor(Look.ink());
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(21));
             c.drawText(badge > 99 ? "99+" : String.valueOf(badge), w - r - Ui.uf(8), r + Ui.uf(15), text);

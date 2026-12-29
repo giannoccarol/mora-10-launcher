@@ -86,6 +86,9 @@ public final class Sheet extends Dialog {
         root = new FrameLayout(c);
         root.setBackground(scrim);
         root.setOnClickListener(v -> dismiss());
+        // What takes a touch takes the focus too, unless told: the first arrow after a touch went to
+        // this ground and stayed there.
+        root.setFocusable(false);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             Insets ime = in.getInsets(WindowInsets.Type.ime());
@@ -437,6 +440,7 @@ public final class Sheet extends Dialog {
             }
             return false;
         });
+        look.mark(e);
         view(e, Ui.u(72));
         first = e;
         chosen = e;
@@ -532,7 +536,10 @@ public final class Sheet extends Dialog {
                 scroll.scrollTo(0, Math.max(0, chosen.getTop() - scroll.getHeight() / 2 + chosen.getHeight() / 2));
             }
             View to = chosen != null ? chosen : first;
-            if (to != null && (to instanceof EditText || !root.isInTouchMode())) to.requestFocus();
+            if (to == null) return;
+            // Where the first arrow goes when the panel was opened with a finger.
+            to.setFocusedByDefault(true);
+            if (to instanceof EditText || !root.isInTouchMode()) to.requestFocus();
         });
     }
 
@@ -672,6 +679,7 @@ public final class Sheet extends Dialog {
             if (lit > 0f) {
                 paint.setColor(Ui.withAlpha(look.accentFill, lit));
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+                look.rim(c, rect, Ui.uf(Look.R_KEY), paint, lit);
             }
             int ink = Ui.blend(mark ? look.tonalText : look.text, look.onAccent, lit);
             float x = Ui.uf(30);
@@ -704,7 +712,9 @@ public final class Sheet extends Dialog {
                 int trackOff = Ui.blend(look.key, Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit);
                 int trackOn = Ui.blend(look.accentFill, look.onAccent, lit);
                 paint.setColor(Ui.blend(trackOff, trackOn, k));
-                c.drawRoundRect(sx, sy, sx + sw, sy + sh, sh / 2f, sh / 2f, paint);
+                rect.set(sx, sy, sx + sw, sy + sh);
+                c.drawRoundRect(rect, sh / 2f, sh / 2f, paint);
+                look.rim(c, rect, sh / 2f, paint, k);
                 paint.setColor(Ui.blend(look.textFaint, Ui.blend(look.onAccent, look.accentFill, lit), k));
                 float travel = sw - sh;
                 c.drawCircle(sx + sh / 2f + travel * knob.get(), sy + sh / 2f, sh / 2f - Ui.uf(6), paint);

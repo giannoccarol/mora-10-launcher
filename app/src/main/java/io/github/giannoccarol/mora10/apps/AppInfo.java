@@ -38,6 +38,8 @@ public final class AppInfo {
     public final String folded;
     public final boolean system;
     public Bitmap icon;
+    /** What its icon was drawn from when one was chosen for it alone ({@link IconPicks}), else null. */
+    String drawnFrom;
     /** Not there yet: it is being installed, and keeps the place it will have. */
     public final boolean arriving;
     /** A dark colour taken from the icon, used behind Active Frames that have no screenshot. */

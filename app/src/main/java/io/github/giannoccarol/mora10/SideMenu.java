@@ -314,6 +314,7 @@ public final class SideMenu extends FrameLayout {
                 rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
                 paint.setColor(Ui.withAlpha(look.accentFill, lit));
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
+                look.rim(c, rect, Ui.uf(Look.R_KEY), paint, lit);
             }
             float chip = Ui.uf(50);
             float left = Ui.uf(22);

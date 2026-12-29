@@ -26,7 +26,7 @@ import java.util.ArrayList;
  */
 public final class Berry {
     /** Drupelets, in the order the icon draws them: rows of five, five, four, three, and the foot. */
-    static final int DROPS = 18;
+    public static final int DROPS = 18;
     /** The drupelet with the "10" on it: the launcher's own blue. */
     static final int TEN = 15;
     /** How ripe the berry may be: white at one end, black at the other, 0 for the colour itself. */
@@ -153,10 +153,10 @@ public final class Berry {
     // ---- the drawing ---------------------------------------------------------------------------
 
     /** The leaves and the drupelets of the icon's one-colour layer, where they are in it. */
-    static final class Shape {
-        final Path leaves;
-        final Path[] drops = new Path[DROPS];
-        final RectF bounds = new RectF();
+    public static final class Shape {
+        public final Path leaves;
+        public final Path[] drops = new Path[DROPS];
+        public final RectF bounds = new RectF();
         private final RectF[] boxes = new RectF[DROPS];
 
         private Shape(ArrayList<Path> paths) {
@@ -185,7 +185,7 @@ public final class Berry {
      * Reads the drawing out of the icon (res/drawable/ic_launcher_monochrome.xml): there is one
      * berry, and tools/icon.py writes it.
      */
-    static Shape shape(Context c) {
+    public static Shape shape(Context c) {
         ArrayList<Path> paths = new ArrayList<>();
         try (XmlResourceParser x = c.getResources().getXml(R.drawable.ic_launcher_monochrome)) {
             for (int t = x.next(); t != XmlPullParser.END_DOCUMENT; t = x.next()) {

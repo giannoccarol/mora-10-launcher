@@ -114,8 +114,20 @@ public final class Agenda {
         });
     }
 
+    /** The same, with what is already over today: for who shows the whole day. */
+    public static void loadWhole(final Context c, final int days, final Callback cb) {
+        App.IO.execute(() -> {
+            final List<Event> events = read(c, days, true);
+            App.MAIN.post(() -> cb.onEvents(events));
+        });
+    }
+
     /** Worker thread. Also used by the home's search, with a longer span and words to look for. */
     public static List<Event> read(Context c, int days) {
+        return read(c, days, false);
+    }
+
+    private static List<Event> read(Context c, int days, boolean over) {
         ArrayList<Event> out = new ArrayList<>();
         if (!allowed(c)) return out;
         long now = System.currentTimeMillis();
@@ -147,7 +159,7 @@ public final class Agenda {
                     e.begin -= offset;
                     e.end -= offset;
                     if (e.end <= from || e.begin >= to) continue;
-                } else if (e.end < now) {
+                } else if (e.end < now && !over) {
                     continue;
                 }
                 out.add(e);

@@ -16,6 +16,7 @@ import io.github.giannoccarol.mora10.R;
  * lives only on the widget page. It works (ticks, listens) only while the page is in sight.
  */
 public abstract class MoraWidget extends View {
+    public static final String DAY = "mora:day";
     public static final String CLOCK = "mora:clock";
     public static final String AGENDA = "mora:agenda";
     public static final String MUSIC = "mora:music";
@@ -23,11 +24,13 @@ public abstract class MoraWidget extends View {
     public static final String ACTIONS = "mora:actions";
     public static final String SEARCH = "mora:search";
     public static final String DEVICE = "mora:device";
+    public static final String TODO = "mora:todo";
     public static final String NOTE = "mora:note";
     public static final String COUNTDOWN = "mora:countdown";
     public static final String STOPWATCH = "mora:stopwatch";
     /** Every kind, in the order the picker shows them. */
-    public static final String[] KINDS = {CLOCK, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN, STOPWATCH};
+    public static final String[] KINDS = {DAY, MUSIC, DEVICE, TODO, CLOCK, AGENDA, PEOPLE, ACTIONS, SEARCH, NOTE,
+            COUNTDOWN, STOPWATCH};
 
     protected final HomeActivity home;
     protected final Look look;
@@ -44,6 +47,10 @@ public abstract class MoraWidget extends View {
 
     public static MoraWidget create(HomeActivity home, Look look, WidgetModel.Item item) {
         switch (item.kind) {
+            case DAY:
+                return new DayWidget(home, look, item);
+            case TODO:
+                return new TodoWidget(home, look, item);
             case CLOCK:
                 return new ClockWidget(home, look, item);
             case AGENDA:
@@ -71,6 +78,10 @@ public abstract class MoraWidget extends View {
 
     public static int name(String kind) {
         switch (kind) {
+            case DAY:
+                return R.string.widget_day;
+            case TODO:
+                return R.string.widget_todo;
             case AGENDA:
                 return R.string.widget_agenda;
             case MUSIC:
@@ -96,6 +107,10 @@ public abstract class MoraWidget extends View {
 
     public static int about(String kind) {
         switch (kind) {
+            case DAY:
+                return R.string.widget_day_about;
+            case TODO:
+                return R.string.widget_todo_about;
             case AGENDA:
                 return R.string.widget_agenda_about;
             case MUSIC:
@@ -122,15 +137,18 @@ public abstract class MoraWidget extends View {
     /** The size a widget of this kind starts with: columns (2 or 4) and rows. */
     public static int[] size(String kind) {
         switch (kind) {
+            case DAY:
             case AGENDA:
+            case MUSIC:
+            case DEVICE:
                 return new int[] {4, 3};
+            case TODO:
+                return new int[] {4, 4};
             case PEOPLE:
             case ACTIONS:
-            case MUSIC:
                 return new int[] {4, 2};
             case SEARCH:
                 return new int[] {4, 1};
-            case DEVICE:
             case NOTE:
             case COUNTDOWN:
             case STOPWATCH:

@@ -754,6 +754,11 @@ public final class WidgetsPage extends FrameLayout implements WidgetCard.Host, W
         if (card == null) return;
         removed = null;
         if (!card.item.own()) host.remove(card.item.id);
+        if (MoraWidget.DEVICE.equals(card.item.kind)) {
+            boolean another = false;
+            for (WidgetModel.Item it : model.items) another |= MoraWidget.DEVICE.equals(it.kind);
+            if (!another) App.IO.execute(() -> BatteryLog.end(home.getApplicationContext()));
+        }
         showUndo(false);
         if (model.items.isEmpty()) listener.onWidgetsChanged(false);
     }

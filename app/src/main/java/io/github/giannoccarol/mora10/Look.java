@@ -122,6 +122,14 @@ public final class Look {
     /** A quiet accent container (current choice, counters) and its text. */
     public final int tonal;
     public final int tonalText;
+    /** One of the grains the widgets count with, empty; those that are full are {@link #accentLine}. */
+    public final int grain;
+    /** A full grain that stands among others the colour of the words: the accent, unless the two look alike. */
+    public final int spent;
+    /** The full grain that is now, among those that are past: the accent a step nearer to the words. */
+    public final int bright;
+    /** The same for words. */
+    public final int brightWords;
     public final int danger;
     public final int dangerTonal;
     public final int scrim;
@@ -176,6 +184,16 @@ public final class Look {
         boolean lost = Accent.lost(accentFill, surface) || Accent.lost(accentFill, base);
         edge = lost ? Ui.withAlpha(text, 0.42f) : 0;
         accentLine = lost ? accent : accentFill;
+        grain = this.black ? 0xFF2C2C2C : dark ? 0xFF2C3447 : 0xFFD5DBE6;
+        boolean alike = Math.abs(Color.red(accentLine) - Color.red(text)) < 64
+                && Math.abs(Color.green(accentLine) - Color.green(text)) < 64
+                && Math.abs(Color.blue(accentLine) - Color.blue(text)) < 64;
+        spent = alike ? Ui.blend(text, grain, 0.55f) : accentLine;
+        int step = Ui.blend(accentLine, dark ? 0xFFFFFFFF : 0xFF000000, dark ? 0.38f : 0.22f);
+        // White and black have no step that way: they take it the other.
+        if (Accent.contrast(step, accentLine) < 1.2) step = Ui.blend(accentLine, dark ? 0xFF000000 : 0xFFFFFFFF, 0.35f);
+        bright = step;
+        brightWords = Accent.words(step, dark, dark ? 0xFF141822 : surface);
         tonal = quiet(accentFill, lost);
         tonalText = Accent.onGround(accentFill, dark, tonal);
     }

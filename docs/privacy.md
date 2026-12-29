@@ -65,10 +65,12 @@ that are not from Google Play" below.
   the settings.
 - **Widgets.** A widget of another app that you put on the page of widgets is drawn by that app;
   the launcher gives it a place and does not read what it shows. The launcher's own widgets show
-  what it already reads when you allowed it: the Hub, your appointments, your favourite contacts,
-  and the name and cover of the song that is playing (through notification access). The battery
-  level and the free storage they show are given by Android to any app. What you write in a note
-  or as the day of a countdown is kept with your layout.
+  what it already reads when you allowed it: your appointments, your favourite contacts, and the
+  name and cover of the song that is playing (through notification access). The battery level and
+  the free storage and memory they show are given by Android to any app. While the Energy widget is
+  on the page the launcher writes down the battery level once an hour, keeps the last day of it in
+  its private storage, and deletes it when you take the widget off. What you write in a note, in
+  the things to do or as the day of a countdown is kept with your layout.
 - **Locking the screen, only if you turn its service on.** Android lets an ordinary app lock the
   screen only through an accessibility service. The launcher has one for the "Lock the screen"
   action, off until you turn it on in Android's settings. It asks Android for no events and
@@ -77,8 +79,8 @@ that are not from Google Play" below.
 - **Your layout and settings**, kept in the launcher's private storage. "Save to a file" in the
   settings writes them to a file in the place you choose, only when you ask for it: which apps are
   on the home and where, folders, pinned and hidden apps, the settings, how the Hub treats each
-  app, and the launcher's own widgets with what is in them, such as the text of a note and the
-  people you chose. If you choose a picture of yours as the icon of an app, the launcher keeps a
+  app, and the launcher's own widgets with what is in them, such as the text of a note, the things
+  to do and the people you chose. If you choose a picture of yours as the icon of an app, the launcher keeps a
   small copy of it in that storage, and the file holds that copy too. The file holds no messages,
   no notifications, no search history and none of your rules for Priority. The launcher does not
   send it anywhere; anyone you give it to can read it.

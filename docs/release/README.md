@@ -37,6 +37,7 @@ the listing; Italian is the translation.
 | [release-0.7.21.md](release-0.7.21.md) | Another icon for a single app; the accent in the colour you choose |
 | [release-0.8.0.md](release-0.8.0.md) | A lighter Hub |
 | [release-0.8.1.md](release-0.8.1.md) | Order inside folders, right dates in the Hub |
+| [release-0.8.2.md](release-0.8.2.md) | Four widgets made of a berry's grains; the list of widgets at once |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

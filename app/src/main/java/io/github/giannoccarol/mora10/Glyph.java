@@ -104,6 +104,19 @@ public final class Glyph extends Drawable {
     public static final String HOME = "F:M3.5 11.6 L12 4 L20.5 11.6 V20.5 H14.4 V14.6 H9.6 V20.5 H3.5 Z";
     public static final String MAIL_SOLID =
             "F:M3 6.2 H21 L12 12.6 Z M3 8.2 L12 14.6 L21 8.2 V18.2 H3 Z";
+    public static final String ALARM = "O12 13 7 M12 9 V13 L14.5 15 M4 6 L7 3.5 M20 6 L17 3.5";
+    public static final String HEART = "M12 19.5 C12 19.5 4 14.8 4 9.3 C4 5 9.8 3.4 12 7.5 C14.2 3.4 20 5 20 9.3 C20 14.8 12 19.5 12 19.5 Z";
+    public static final String HEART_SOLID = "F:M12 20.5 C12 20.5 3 15.3 3 9.2 C3 4 9.5 2.3 12 6.2 C14.5 2.3 21 4 21 9.2 C21 15.3 12 20.5 12 20.5 Z";
+    public static final String HEADPHONES = "M4.5 15 V12.5 C4.5 8.4 7.9 5 12 5 C16.1 5 19.5 8.4 19.5 12.5 V15 R3.5 14 7.5 20 1.5 R16.5 14 20.5 20 1.5";
+    public static final String SPEAKER = "M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M15 9 C16.8 10.6 16.8 13.4 15 15 M17.5 6.5 C20.8 9.5 20.8 14.5 17.5 17.5";
+    public static final String SWAP = "M4 8.5 H18 L14.5 5 M20 15.5 H6 L9.5 19";
+    public static final String QUEUE = "M4 7 H20 M4 12 H20 M4 17 H14";
+    public static final String THERMOMETER = "M10 14.5 V5.5 C10 2.8 14 2.8 14 5.5 V14.5 C17.5 17 15.7 21.5 12 21.5 C8.3 21.5 6.5 17 10 14.5 Z";
+    public static final String BOLT = "M13 3 L6 13.5 H11 L10.5 21 L18 10.5 H13 Z";
+    public static final String STORAGE = "R4 5 20 19 2.5 M8 5 V10 M12 5 V10 M16 5 V10";
+    public static final String CHIP = "R6 6 18 18 2 M9.5 3 V6 M14.5 3 V6 M9.5 18 V21 M14.5 18 V21 M3 9.5 H6 M3 14.5 H6 M18 9.5 H21 M18 14.5 H21";
+    public static final String MUSIC = "O7.5 17.5 2.7 O16.8 15.5 2.7 M10.2 17.5 V6.2 L19.5 4.2 V15.5 M10.2 9.8 L19.5 7.8";
+    public static final String BERRY = "O6.4 11 2.4 O12 11 2.4 O17.6 11 2.4 O9.2 15.9 2.4 O14.8 15.9 2.4 O12 20.6 2 M12 7.2 C12 4.6 14 3 17 3 C17 5.8 15 7.2 12 7.2";
     public static final String CALENDAR = "R4 5.5 20 20 1.5 M4 10 H20 M8.5 3.5 V7 M15.5 3.5 V7";
     public static final String CALCULATOR = "R5 3.5 19 20.5 1.5 M8 7.5 H16 M8.5 12 H9 M12 12 H12.5 M15.5 12 H16 "
             + "M8.5 16 H9 M12 16 H12.5 M15.5 16 H16";

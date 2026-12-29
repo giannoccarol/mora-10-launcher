@@ -211,6 +211,12 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Writes down how full the battery is, once an hour, while its widget is on the page. -->
+        <service
+            android:name=".widgets.BatteryLog"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".hub.HubService"
             android:exported="true"

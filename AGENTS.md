@@ -372,6 +372,14 @@ margins) is worked out from the size of the view, never from a device name.
   hold, `input draganddrop x1 y1 x2 y2 2500` a hold and a drag, and
   `input motionevent DOWN|MOVE|UP x y` holds a widget at the edge while the column moves. Keep
   such touches off the dock: the page indicator turns the page.
+- A widget of the launcher's own with several things to touch extends `SpotWidget`: `place` works
+  out where everything goes and names each thing with `spot`, `paint` only draws. From the spots come
+  the touch, the drag along one of them, the arrows with their frame, and what a screen reader finds.
+  Nothing is measured in `paint`, and what changes calls `change()`. What a widget holds is one string,
+  `item.conf`, which is also what a saved arrangement carries. Try every size the page allows
+  (4 or 2 columns, from one row up) on both screens: one row of a tall phone is 86 units high.
+  `am start -n demo.msg.chat/demo.msg.Tune --ez two true` is a pair of players for the music one, and
+  `cmd battery unplug`, `cmd battery set level 40`, `cmd battery reset` move the battery.
 - What opens on a tap must also open on a click that does not come from the glass, as TalkBack
   makes it through accessibility. So a view drawn by hand that handles its
   own touches is still `setClickable(true)` and does its work in `performClick()` (`IconView`,

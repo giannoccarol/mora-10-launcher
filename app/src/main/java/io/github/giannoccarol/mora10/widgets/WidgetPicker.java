@@ -131,8 +131,12 @@ public final class WidgetPicker {
         switch (kind) {
             case MoraWidget.AGENDA:
                 return Glyph.CALENDAR;
+            case MoraWidget.DAY:
+                return Glyph.BERRY;
+            case MoraWidget.TODO:
+                return Glyph.SELECT;
             case MoraWidget.MUSIC:
-                return Glyph.SEND;
+                return Glyph.MUSIC;
             case MoraWidget.PEOPLE:
                 return Glyph.PERSON;
             case MoraWidget.ACTIONS:
@@ -140,7 +144,7 @@ public final class WidgetPicker {
             case MoraWidget.SEARCH:
                 return Glyph.SEARCH;
             case MoraWidget.DEVICE:
-                return Glyph.INFO;
+                return Glyph.BOLT;
             case MoraWidget.NOTE:
                 return Glyph.NOTE;
             case MoraWidget.COUNTDOWN:

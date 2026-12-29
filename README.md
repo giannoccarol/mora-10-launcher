@@ -307,8 +307,8 @@ started with the words.
 ### Widgets
 
 <p align="center">
-  <img src="docs/screenshots/widgets.png" width="270" alt="The page of widgets: the clock and the Hub">
-  <img src="docs/screenshots/widgets-more.png" width="270" alt="More of the launcher's own widgets: two clock faces, the stopwatch, battery and storage, search">
+  <img src="docs/screenshots/widgets.png" width="270" alt="The page of widgets: the day on a berry, the song that is playing, the things to do">
+  <img src="docs/screenshots/widgets-more.png" width="270" alt="More of the launcher's own widgets: the battery hour by hour, the clock, the stopwatch">
 </p>
 
 A page of widgets stands at the far right, after the last page of apps. It is off at first: turn
@@ -324,13 +324,30 @@ page wide or all of it, and to give it more rows or fewer. Two keys in its corne
 can be set to and take it off; a widget taken off can be put back for a few seconds. A touch
 anywhere else ends it. A hold on the empty part of the page brings the home's menu.
 
-- **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
-  **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
-  second city), **Agenda** (your next appointments), **Now playing** (song, cover and keys of whichever player is on),
-  **People** (your favourite contacts: a touch opens the person's card), **Quick actions** (the
-  torch, and whatever apps and launcher actions you put there), **Search** (the search as a field
-  to touch), **Battery and storage**, **Note** (a few words to keep in sight), **Countdown** (the
-  days left to a day: type "holiday 14 august"), **Stopwatch**.
+- **The launcher's own**, drawn like the rest of it. Four of them count in the grains of a berry:
+  - **Day**: the hours from six in the morning to midnight are the eighteen drupelets of the
+    launcher's berry. Those gone by are full, the present one fills as its minutes pass, those with
+    an appointment stand out, and a touch on one says what is in it. Beside it the time, the date,
+    the next alarm, a second city and what comes next; `+` makes an appointment, at the hour you
+    touched.
+  - **Music**: song, cover and keys of whichever player is on. Drag along the grains to move in the
+    song. The large one also says where the sound comes out, goes from one player to the other, and
+    has the favourite and what is up next, for the players that offer them.
+  - **Energy**: the battery hour by hour, from yesterday to what is expected for tonight, and until
+    when it lasts; its temperature, what it is giving or taking, the free storage and memory. Android
+    keeps no such history for an app: it starts when you put the widget on the page.
+  - **To do**: things to tick off. Write "call Anna 18:00" and the hour goes in its place; what comes
+    every day shows its last seven. The mark ticks, the words open it, the title opens the whole
+    list. It keeps a list and does not ring: for that there are the alarms.
+  - And **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
+    second city), **Agenda** (your next appointments), **People** (your favourite contacts: a touch
+    opens the person's card), **Quick actions** (the torch, and whatever apps and launcher actions
+    you put there), **Search** (the search as a field to touch), **Note** (a few words to keep in
+    sight), **Countdown** (the days left to a day: type "holiday 14 august"), **Stopwatch**.
+
+  With a trackpad, Enter goes into a widget, the arrows go from one of its things to the next and
+  Back comes out. They work only while the page is in sight, but for Energy, which writes down the
+  battery once an hour while it is on the page.
 - **Other apps' widgets** live on the same page, in the same frames. The first time, Android asks
   whether the launcher may hold widgets; a ROM that ships the launcher grants that beforehand.
 
@@ -551,6 +568,10 @@ Hub no longer shows a wrong year when an app gives its notification a wrong date
 [0.8.1](docs/release/release-0.8.1.md). Checked on the emulators, not on a phone; sent for review to
 the closed test on Google Play on 29 December 2026.
 
+Version 0.8.2 has four new widgets of the launcher's own (the day on a berry, music, energy, things
+to do), opens the list of widgets at once, and goes from a message held in the Hub to where its
+notification led: [0.8.2](docs/release/release-0.8.2.md). Checked on the emulators, not on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -620,8 +641,6 @@ Not done or not verified yet:
   The peek is a gesture of the home's own pages: over another app a launcher gets no touches,
   short of drawing over the other apps or of an accessibility service that watches the screen,
   and the launcher asks for neither.
-- Icons cannot be reordered by dragging *inside* a folder (dragging out works, and so does
-  "Remove from folder" in the menu).
 - **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its
   own, so on another phone they have to be added again. The launcher's own widgets do.
 - **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with

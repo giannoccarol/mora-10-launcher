@@ -91,7 +91,7 @@ final class CountdownWidget extends MoraWidget {
             tp.setTypeface(Ui.regular);
             tp.setTextSize(Ui.uf(25));
             tp.setColor(look.textFaint);
-            c.drawText(ctx.getString(R.string.widget_countdown_unset), pad, h / 2f + Ui.uf(8), tp);
+            c.drawText(Ui.fit(ctx.getString(R.string.widget_countdown_unset), tp, w - pad * 2, 0.7f), pad, h / 2f + Ui.uf(8), tp);
             return;
         }
         String name = item.conf.substring(bar + 1);

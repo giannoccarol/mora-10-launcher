@@ -67,11 +67,13 @@ non vengono da Google Play" più sotto.
   privata del launcher; puoi svuotarla o disattivarla dalle impostazioni.
 - **I widget.** Un widget di un'altra app che metti nella pagina dei widget è disegnato da
   quell'app; il launcher gli dà un posto e non legge ciò che mostra. I widget del launcher mostrano
-  ciò che esso legge già quando lo hai consentito: l'Hub, i tuoi appuntamenti, i contatti
-  preferiti, e il titolo e la copertina del brano in riproduzione (con l'accesso alle notifiche).
-  Il livello della batteria e lo spazio libero che mostrano sono dati che Android dà a qualsiasi
-  app. Ciò che scrivi in una nota o come giorno di un conto alla rovescia è conservato insieme
-  alla disposizione della home.
+  ciò che esso legge già quando lo hai consentito: i tuoi appuntamenti, i contatti preferiti, e il
+  titolo e la copertina del brano in riproduzione (con l'accesso alle notifiche). Il livello della
+  batteria, lo spazio e la memoria liberi che mostrano sono dati che Android dà a qualsiasi app.
+  Finché il widget Energia è nella pagina, il launcher annota il livello della batteria una volta
+  all'ora, ne conserva l'ultimo giorno nella sua memoria privata e lo cancella quando togli il
+  widget. Ciò che scrivi in una nota, nelle cose da fare o come giorno di un conto alla rovescia è
+  conservato insieme alla disposizione della home.
 - **Il blocco dello schermo, solo se ne attivi il servizio.** Android lascia bloccare lo schermo a
   un'app qualsiasi solo tramite un servizio di accessibilità. Il launcher ne ha uno per l'azione
   "Blocca lo schermo", spento finché non lo attivi dalle impostazioni di Android. Non chiede ad
@@ -82,7 +84,7 @@ non vengono da Google Play" più sotto.
   "Salva in un file", nelle impostazioni, le scrive in un file nel posto che scegli, solo quando
   lo chiedi: quali app sono nella home e dove, le cartelle, le app fissate e nascoste, le
   impostazioni, come l'Hub tratta ciascuna app, e i widget del launcher con ciò che contengono,
-  come il testo di una nota e le persone che hai scelto. Se scegli una tua immagine come icona di
+  come il testo di una nota, le cose da fare e le persone che hai scelto. Se scegli una tua immagine come icona di
   un'app, il launcher ne conserva una piccola copia in quella memoria, e anche quella copia finisce
   nel file. Il file non contiene messaggi, notifiche, la cronologia delle ricerche né le tue regole
   per la Priorità. Il launcher non lo manda da nessuna parte; chi lo riceve da te può leggerlo.

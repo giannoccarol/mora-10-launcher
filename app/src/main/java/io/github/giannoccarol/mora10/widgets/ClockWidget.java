@@ -92,15 +92,19 @@ final class ClockWidget extends MoraWidget {
                         invalidate();
                     });
             s.section(c.getString(R.string.widget_clock_second));
-            String now = zone();
-            s.choice(Glyph.CLOSE, null, c.getString(R.string.widget_clock_none), null, now == null, () -> setZone(null, changed));
-            for (String id : new String[] {"Europe/London", "Europe/Rome", "America/New_York", "America/Los_Angeles",
-                    "Asia/Tokyo", "Asia/Shanghai", "Asia/Kolkata", "Asia/Dubai", "Australia/Sydney", "America/Sao_Paulo"}) {
-                final String zone = id;
-                s.choice(Glyph.GLOBE, null, city(zone), null, zone.equals(now), () -> setZone(zone, changed));
-            }
+            cities(c, s, zone(), zone -> setZone(zone, changed));
             s.show();
         };
+    }
+
+    /** The cities whose time can stand beside the phone's own, in a sheet; null for none of them. */
+    static void cities(Context c, Sheet s, String now, java.util.function.Consumer<String> chosen) {
+        s.choice(Glyph.CLOSE, null, c.getString(R.string.widget_clock_none), null, now == null, () -> chosen.accept(null));
+        for (String id : new String[] {"Europe/London", "Europe/Rome", "America/New_York", "America/Los_Angeles",
+                "Asia/Tokyo", "Asia/Shanghai", "Asia/Kolkata", "Asia/Dubai", "Australia/Sydney", "America/Sao_Paulo"}) {
+            final String zone = id;
+            s.choice(Glyph.GLOBE, null, city(zone), null, zone.equals(now), () -> chosen.accept(zone));
+        }
     }
 
     private void setZone(String zone, Runnable changed) {
@@ -109,7 +113,7 @@ final class ClockWidget extends MoraWidget {
         invalidate();
     }
 
-    private static String city(String zone) {
+    static String city(String zone) {
         return zone.substring(zone.lastIndexOf('/') + 1).replace('_', ' ');
     }
 

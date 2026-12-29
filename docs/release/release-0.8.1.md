@@ -4,8 +4,8 @@ Version code 80100, version name 0.8.1. Two faults reported by a tester on Reddi
 
 ## Status
 
-Built on 29 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a release
-of the closed test (it takes the place of 80000, which the testers have had since 14:19). The bundle is
+Built on 29 December 2026 and on GitHub. **With the testers of the closed test on Google Play since 18:27 of
+the same day** (it took the place of 80000, there since 14:19). The bundle is
 that of commit fe254c0. The only message of the Console was the usual one about the missing
 deobfuscation file. **Checked on emulators only, not on a phone.** Not in the ROM for the Classic,
 which has 0.7.19.

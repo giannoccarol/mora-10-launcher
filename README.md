@@ -565,12 +565,13 @@ available to the testers of the closed test on Google Play on 29 December 2026.
 
 Version 0.8.1 lets you put the apps inside a folder in order, with a finger or the trackpad, and the
 Hub no longer shows a wrong year when an app gives its notification a wrong date:
-[0.8.1](docs/release/release-0.8.1.md). Checked on the emulators, not on a phone; sent for review to
-the closed test on Google Play on 29 December 2026.
+[0.8.1](docs/release/release-0.8.1.md). Checked on the emulators, not on a phone; available to the
+testers of the closed test on Google Play since 29 December 2026.
 
 Version 0.8.2 has four new widgets of the launcher's own (the day on a berry, music, energy, things
 to do), opens the list of widgets at once, and goes from a message held in the Hub to where its
-notification led: [0.8.2](docs/release/release-0.8.2.md). Checked on the emulators, not on a phone.
+notification led: [0.8.2](docs/release/release-0.8.2.md). Checked on the emulators, not on a phone;
+sent for review to the closed test on Google Play on 29 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

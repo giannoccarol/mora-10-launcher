@@ -9,8 +9,8 @@ blue.
 Built on 29 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
 release of the closed test (it takes the place of 71900, approved and available to the testers since
 18:34 of the 28th); it also brings what 0.7.20 changed. The bundle is that of commit 0b635ed. The
-only message of the Console was the usual one about the missing deobfuscation file. Checked on the
-emulators, not on a phone. Not in the ROM for the Classic, which has 0.7.19.
+only message of the Console was the usual one about the missing deobfuscation file. Approved and
+available to the testers since 12:48 of the 29th. Checked on the emulators, not on a phone. Not in the ROM for the Classic, which has 0.7.19.
 
 ## What changed from 0.7.20
 

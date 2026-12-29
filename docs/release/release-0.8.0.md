@@ -6,8 +6,11 @@ the phone while the Hub comes in, goes out and scrolls. The other movements cost
 
 ## Status
 
-Built on 29 December 2026. **Measured and checked on emulators only, not on a phone.** Not in the ROM
-for the Classic, which has 0.7.19.
+Built on 29 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
+release of the closed test (it takes the place of 72100, approved and available to the testers since
+12:48 of that day). The bundle is that of commit 51f43a8. The only message of the Console was the
+usual one about the missing deobfuscation file. **Measured and checked on emulators only, not on a
+phone.** Not in the ROM for the Classic, which has 0.7.19.
 
 ## What changed from 0.7.21
 
@@ -108,4 +111,10 @@ Per il resto l'aspetto e l'uso non cambiano.
   the permissions are those of 0.7.21.
 - `tools/perf.sh peek` started on the page marks and never held still, so it did not measure the peek;
   it now moves a finger of its own (`tools/finger`).
+- Once more before it was sent, against 0.7.21. The wallpaper comes back behind the home after the
+  Hub was closed, turned round, left for an app, locked, and turned on its side; the on-screen
+  keyboard comes and goes over the open Hub on Android 16 with no dark band in any of 69 frames; the
+  search opened with a finger has its keyboard every time. With the emulator running freely the list
+  is again about a quarter less work (42 to 32 ms by `tools/perf.sh`); the search is a little more
+  (64 to 78), with no more late frames.
 - Not seen: a real phone.

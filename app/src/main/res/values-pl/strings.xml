@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Zmień układ ikon</string>
     <string name="widget_add">Dodaj widżet</string>
     <string name="widgets_empty">Twoje widżety</string>
-    <string name="widgets_empty_text">Zegar, Hub, terminarz albo widżety Twoich aplikacji: są na tej stronie.</string>
+    <string name="widgets_empty_text">Zegar, terminarz albo widżety Twoich aplikacji: są na tej stronie.</string>
     <string name="widget_gone">Nie ma już aplikacji tego widżetu. Przytrzymaj go, aby zdjąć go ze strony.</string>
     <string name="widget_remove">Zdejmij ze strony</string>
     <string name="widget_remove_short">Usuń</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Brak</string>
     <string name="widget_agenda">Terminarz</string>
     <string name="widget_agenda_about">Twoje najbliższe spotkania</string>
-    <string name="widget_hub_about">Nieprzeczytane i najnowsze wiadomości</string>
     <string name="widget_music">Teraz odtwarzane</string>
     <string name="widget_music_about">Odtwarzany utwór i jego przyciski</string>
     <string name="widget_people">Osoby</string>
@@ -480,7 +479,7 @@
     <string name="setup_search_here">Przytrzymaj tu palec</string>
     <string name="setup_search_done">Tak otwiera się wyszukiwanie</string>
     <string name="setup_widgets_title">Widżety na ostatniej stronie</string>
-    <string name="setup_widgets_text">Za aplikacjami ostatnia strona jest dla widżetów: zegar, Hub, terminarz, odtwarzana muzyka i widżety innych aplikacji.</string>
+    <string name="setup_widgets_text">Za aplikacjami ostatnia strona jest dla widżetów: zegar, terminarz, odtwarzana muzyka i widżety innych aplikacji.</string>
     <string name="setup_widgets_short">Za aplikacjami ostatnia strona jest dla widżetów: tych z Mora 10 i z innych aplikacji.</string>
     <string name="setup_widgets_add">Dodaj widżet z menu: przytrzymaj puste miejsce na ekranie głównym</string>
     <string name="setup_widgets_off">Stronę można wyłączyć w ustawieniach</string>

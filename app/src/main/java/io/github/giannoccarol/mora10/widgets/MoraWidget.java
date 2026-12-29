@@ -17,7 +17,6 @@ import io.github.giannoccarol.mora10.R;
  */
 public abstract class MoraWidget extends View {
     public static final String CLOCK = "mora:clock";
-    public static final String HUB = "mora:hub";
     public static final String AGENDA = "mora:agenda";
     public static final String MUSIC = "mora:music";
     public static final String PEOPLE = "mora:people";
@@ -28,8 +27,7 @@ public abstract class MoraWidget extends View {
     public static final String COUNTDOWN = "mora:countdown";
     public static final String STOPWATCH = "mora:stopwatch";
     /** Every kind, in the order the picker shows them. */
-    public static final String[] KINDS = {CLOCK, HUB, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN,
-            STOPWATCH};
+    public static final String[] KINDS = {CLOCK, AGENDA, MUSIC, PEOPLE, ACTIONS, SEARCH, DEVICE, NOTE, COUNTDOWN, STOPWATCH};
 
     protected final HomeActivity home;
     protected final Look look;
@@ -48,8 +46,6 @@ public abstract class MoraWidget extends View {
         switch (item.kind) {
             case CLOCK:
                 return new ClockWidget(home, look, item);
-            case HUB:
-                return new HubWidget(home, look, item);
             case AGENDA:
                 return new AgendaWidget(home, look, item);
             case MUSIC:
@@ -75,8 +71,6 @@ public abstract class MoraWidget extends View {
 
     public static int name(String kind) {
         switch (kind) {
-            case HUB:
-                return R.string.hub_title;
             case AGENDA:
                 return R.string.widget_agenda;
             case MUSIC:
@@ -102,8 +96,6 @@ public abstract class MoraWidget extends View {
 
     public static int about(String kind) {
         switch (kind) {
-            case HUB:
-                return R.string.widget_hub_about;
             case AGENDA:
                 return R.string.widget_agenda_about;
             case MUSIC:
@@ -130,7 +122,6 @@ public abstract class MoraWidget extends View {
     /** The size a widget of this kind starts with: columns (2 or 4) and rows. */
     public static int[] size(String kind) {
         switch (kind) {
-            case HUB:
             case AGENDA:
                 return new int[] {4, 3};
             case PEOPLE:

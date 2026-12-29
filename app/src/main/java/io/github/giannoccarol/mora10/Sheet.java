@@ -34,6 +34,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.function.Consumer;
 
 /**
  * A question put to the user in the launcher's own look: a floating panel that rises from the
@@ -73,6 +74,7 @@ public final class Sheet extends Dialog {
     private LinearLayout target;
     private View first;
     private View chosen;
+    private Row last;
     private Runnable onClosed;
     private boolean closing;
     private final boolean wide;
@@ -215,11 +217,22 @@ public final class Sheet extends Dialog {
         Row r = new Row(getContext(), look, glyph, icon, label, sub);
         r.checked = current;
         r.setOnClickListener(v -> {
+            // A second touch while the panel leaves would do it all again.
+            if (closing) return;
             dismiss();
             if (run != null) run.run();
         });
         addRow(r, current);
         return this;
+    }
+
+    /** Changes the picture of the entry just added, for one that takes a while to draw. */
+    public Consumer<Bitmap> picture() {
+        final Row r = last;
+        return b -> {
+            r.icon = b;
+            r.invalidate();
+        };
     }
 
     /** One thing to turn on or off. The panel stays. */
@@ -241,6 +254,7 @@ public final class Sheet extends Dialog {
     private void addRow(Row r, boolean current) {
         target.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Ui.u(r.sub != null ? 88 : 74)));
+        last = r;
         if (first == null) first = r;
         if (current) chosen = r;
     }
@@ -465,6 +479,7 @@ public final class Sheet extends Dialog {
         else if (main) k.primary();
         k.setContentDescription(label);
         k.setOnClickListener(v -> {
+            if (closing) return;
             dismiss();
             if (run != null) run.run();
         });
@@ -615,7 +630,7 @@ public final class Sheet extends Dialog {
     private static final class Row extends View {
         private final Look look;
         private final String glyph;
-        private final Bitmap icon;
+        private Bitmap icon;
         final CharSequence label;
         final CharSequence sub;
         boolean checked;

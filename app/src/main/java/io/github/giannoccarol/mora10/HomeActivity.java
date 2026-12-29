@@ -95,6 +95,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
      */
     private WidgetsPage widgetsPage;
     private WidgetHost widgetHost;
+    /** The panel to choose a widget from, once it has been asked for. */
+    private Sheet widgetPicker;
     /**
      * The page the home opens on, right after Active Frames: the page of the most used apps when
      * there is one, else the first page of all the apps.
@@ -606,7 +608,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     /** Asks which widget to put on the page of widgets. */
     public void addWidget() {
-        WidgetPicker.show(this, widgetsPage, widgetHost);
+        if (widgetPicker != null && widgetPicker.isShowing()) return;
+        widgetPicker = WidgetPicker.show(this, widgetsPage, widgetHost);
     }
 
     /** False while the page of widgets is off in the settings, as it is at first: its widgets are kept. */

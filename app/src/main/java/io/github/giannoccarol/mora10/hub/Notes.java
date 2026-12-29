@@ -190,7 +190,7 @@ final class Notes {
             p.group = x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) || !TextUtils.isEmpty(convTitle);
             String name = !TextUtils.isEmpty(convTitle) ? convTitle.toString() : p.title;
             p.conv = pkg + "|" + (p.shortcut != null ? "s:" + p.shortcut : name);
-            p.lines = readMessages(x.getParcelableArray(Notification.EXTRA_MESSAGES), posted);
+            p.lines = readMessages(context, x.getParcelableArray(Notification.EXTRA_MESSAGES), posted);
             if (!p.lines.isEmpty()) {
                 Line lastLine = p.lines.get(p.lines.size() - 1);
                 HubItem.Msg last = lastLine.msg;
@@ -250,7 +250,7 @@ final class Notes {
         return null;
     }
 
-    private static ArrayList<Line> readMessages(Parcelable[] bundles, long posted) {
+    private static ArrayList<Line> readMessages(Context context, Parcelable[] bundles, long posted) {
         ArrayList<Line> out = new ArrayList<>();
         if (bundles == null) return out;
         for (Parcelable parcel : bundles) {
@@ -283,8 +283,10 @@ final class Notes {
                 // Unknown parcelable from the other app.
             }
             if (sender == null) sender = b.getCharSequence("sender");
-            // Messaging apps leave the sender empty for the device owner's own messages.
-            m.outgoing = TextUtils.isEmpty(sender);
+            // Messaging apps leave the sender empty for the device owner's own messages; so does
+            // Android for those it hides.
+            m.hidden = l.data == null && Hidden.is(context, text);
+            m.outgoing = TextUtils.isEmpty(sender) && !m.hidden;
             m.sender = sender == null ? "" : sender.toString();
             out.add(l);
         }

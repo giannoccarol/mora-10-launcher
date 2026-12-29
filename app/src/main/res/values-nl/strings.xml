@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Iconen verplaatsen</string>
     <string name="widget_add">Widget toevoegen</string>
     <string name="widgets_empty">Je widgets</string>
-    <string name="widgets_empty_text">Een klok, de Hub, je agenda of de widgets van je apps: ze staan op deze pagina.</string>
+    <string name="widgets_empty_text">Een klok, je agenda of de widgets van je apps: ze staan op deze pagina.</string>
     <string name="widget_gone">De app van deze widget is weg. Houd hem ingedrukt om hem van de pagina te halen.</string>
     <string name="widget_remove">Van de pagina halen</string>
     <string name="widget_remove_short">Verwijderen</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Geen</string>
     <string name="widget_agenda">Agenda</string>
     <string name="widget_agenda_about">Je volgende afspraken</string>
-    <string name="widget_hub_about">Wat ongelezen is, en de laatste berichten</string>
     <string name="widget_music">Speelt nu</string>
     <string name="widget_music_about">Het nummer dat speelt, met zijn knoppen</string>
     <string name="widget_people">Mensen</string>
@@ -480,7 +479,7 @@
     <string name="setup_search_here">Houd je vinger hier</string>
     <string name="setup_search_done">Zo opent het zoeken</string>
     <string name="setup_widgets_title">Widgets op de laatste pagina</string>
-    <string name="setup_widgets_text">Na je apps is de laatste pagina voor widgets: een klok, de Hub, je agenda, de muziek die speelt en die van je andere apps.</string>
+    <string name="setup_widgets_text">Na je apps is de laatste pagina voor widgets: een klok, je agenda, de muziek die speelt en die van je andere apps.</string>
     <string name="setup_widgets_short">Na je apps is de laatste pagina voor widgets: die van Mora 10 en die van je andere apps.</string>
     <string name="setup_widgets_add">Voeg er een toe via het menu: houd een lege plek op het startscherm ingedrukt</string>
     <string name="setup_widgets_off">De pagina kun je uitzetten in de instellingen</string>

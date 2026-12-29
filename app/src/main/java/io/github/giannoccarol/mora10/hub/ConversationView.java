@@ -52,6 +52,9 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
 
         void openInApp(HubItem item);
 
+        /** The same, at the place the notification of this message led to. */
+        void openInApp(HubItem item, HubItem.Msg m);
+
         /** The key with the three dots: what can be done with the entry. */
         void conversationMenu(HubItem item);
 
@@ -394,7 +397,7 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
         });
         if (sbn != null && sbn.getNotification().actions != null) {
             for (final Notification.Action a : sbn.getNotification().actions) {
-                if (a == null || a.actionIntent == null || a.title == null) continue;
+                if (a == null || a.actionIntent == null || TextUtils.isEmpty(a.title)) continue;
                 if (a.getRemoteInputs() != null && a.getRemoteInputs().length > 0) continue;
                 // Marking as read has its key in the header.
                 if (a == read) continue;
@@ -443,8 +446,8 @@ public final class ConversationView extends LinearLayout implements Bubbles.Host
     }
 
     @Override
-    public void openPicture(HubItem.Msg m) {
-        if (item != null) host.openInApp(item);
+    public void openMessage(HubItem.Msg m) {
+        if (item != null) host.openInApp(item, m);
     }
 
     /** The words of the entry that a menu key pressed here is about: the newest message, or the letter. */

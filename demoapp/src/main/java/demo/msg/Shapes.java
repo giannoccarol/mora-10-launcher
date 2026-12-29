@@ -117,6 +117,25 @@ public final class Shapes extends BroadcastReceiver {
                 b = new Notification.Builder(c, QUIET).setSmallIcon(android.R.drawable.stat_notify_more)
                         .setWhen(when).setContentTitle("Tip of the day").setContentText("Swipe to see more");
                 break;
+            case "hidden": {
+                // What Android 15 and later hand the launcher in place of a chat message with a code
+                // in it: the app's name, words of Android's own, and nobody who wrote them. Before
+                // that nothing was hidden, and there are no such words.
+                int id = c.getResources().getIdentifier("redacted_notification_message", "string", "android");
+                if (id == 0) return;
+                Notification.MessagingStyle style = new Notification.MessagingStyle(
+                        new Person.Builder().setName("Me").build());
+                if (intent.hasExtra("title")) {
+                    // The message before it, that could be read.
+                    style.addMessage(intent.getStringExtra("text"), when, person(intent.getStringExtra("title"), 0xFF00838F));
+                    b.setContentTitle(intent.getStringExtra("title"));
+                } else {
+                    style.addMessage(c.getString(id), when, (Person) null);
+                    b.setContentTitle(c.getApplicationInfo().loadLabel(c.getPackageManager()));
+                }
+                b.setStyle(style).setCategory(Notification.CATEGORY_MESSAGE).setShortcutId("codes");
+                break;
+            }
             case "timeout":
                 b.setContentTitle("Code 482913").setContentText("Your code is 482913. It expires in 5 minutes.")
                         .setTimeoutAfter(intent.getIntExtra("after", 3) * 1000L);

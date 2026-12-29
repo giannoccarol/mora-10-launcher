@@ -714,7 +714,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         if (!chat && !hasActions && !longText) {
             // Nothing to read or answer here: go straight to the app, as tapping the notification would.
             home.noteExternalLaunch(it.pkg, it.user);
-            if (store.open(home, it)) return;
+            if (store.open(home, it, null)) return;
             // Nothing to open either (a notification without a target): show it in full instead.
         }
         conversationOpen = true;
@@ -817,13 +817,19 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? Accounts.label(c, it.pkg) : it.title, a);
     }
 
-    /** A message held: copy it, share it, and what its words point to (a code, links, numbers). */
+    /** A message held: go to it in its app, copy it, share it, and what its words point to (a code, links, numbers). */
     @Override
     public void bubbleMenu(HubItem it, final HubItem.Msg m) {
         if (m == null || TextUtils.isEmpty(m.text)) return;
         final Context c = getContext();
         Haptics.hold(this);
         ArrayList<SideMenu.Action> a = new ArrayList<>();
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.OPEN), c.getString(R.string.open_in_app), () -> openInApp(it, m)));
+        if (m.hidden) {
+            // Android's words, not the message's: nothing to copy.
+            SideMenu.show(home.root(), TextUtils.isEmpty(it.title) ? "" : it.title, a);
+            return;
+        }
         final String code = Codes.find(m.text);
         if (code != null) {
             a.add(new SideMenu.Action(Glyph.KEY, c.getString(R.string.hub_copy_code, code),
@@ -859,9 +865,14 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     @Override
     public void openInApp(HubItem it) {
+        openInApp(it, null);
+    }
+
+    @Override
+    public void openInApp(HubItem it, HubItem.Msg m) {
         if (it == null) return;
         home.noteExternalLaunch(it.pkg, it.user);
-        if (!store.open(home, it)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
+        if (!store.open(home, it, m)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
     }
 
     private void showItemMenu(final HubItem it) {
@@ -1028,7 +1039,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
                 } else {
                     // It cannot be answered from here: straight to its chat in the app.
                     home.noteExternalLaunch(it.pkg, it.user);
-                    if (!store.open(home, it)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
+                    if (!store.open(home, it, null)) Toast.makeText(getContext(), R.string.app_not_found, Toast.LENGTH_SHORT).show();
                 }
             }
 

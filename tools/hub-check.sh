@@ -96,6 +96,11 @@ shape chat note "-e tag seconds -e title 'Counted in seconds' -e text 'Sent 35 m
 THEN=$(( ($(date +%s) + 14 * 86400) * 1000 ))
 shape chat note "-e tag ahead1 -e title 'Appointment' -e text 'In two weeks' --el at $THEN"
 shape chat gone "-e what ahead1"
+# From Android 15 a message with a code in it comes with Android's words and no sender: it is one
+# received, under the name the conversation had, and two in a row are one.
+shape chat hidden "--ei ago 5 -e title Bank -e text 'Your card is on its way'"
+shape chat hidden "--ei ago 3"
+shape chat hidden "--ei ago 2"
 shape chat note "-e tag ahead2 -e title 'Appointment' -e text 'In two weeks' --el at $THEN"
 sleep 1
 
@@ -114,12 +119,17 @@ if [ $PHONE = 1 ]; then
 fi
 GOT="$(ours)"
 WANTED="$(cat "$WANT")"
-# Android 16 throws away by itself what is dated years ago: there the Hub never sees that one.
-if a logcat -d -s NotificationService | grep -q "Ignored enqueue for old .*|seconds|"; then
-  WANTED="$(echo "$WANTED" | grep -v "title=\[Counted in seconds\]")"
+without() {
+  WANTED="$(echo "$WANTED" | grep -vF "title=[$1]")"
   WANTED="Hub: $(echo "$WANTED" | sed 1d | grep -c .) rows, connected=true
 $(echo "$WANTED" | sed 1d)"
+}
+# Android 16 throws away by itself what is dated years ago: there the Hub never sees that one.
+if a logcat -d -s NotificationService | grep -q "Ignored enqueue for old .*|seconds|"; then
+  without "Counted in seconds"
 fi
+# Before Android 15 nothing is hidden, and the demo app posts none.
+[ "$(a shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ] || without "Bank"
 if [ "$GOT" = "$WANTED" ]; then
   echo "hub-check: OK ($(echo "$GOT" | head -1)$([ $PHONE = 1 ] && echo "; a text message and a missed call from the phone's records"))"
 else

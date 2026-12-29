@@ -44,8 +44,8 @@ final class Bubbles extends BaseAdapter {
         /** A message held: what can be done with its words. */
         void bubbleMenu(HubItem.Msg m);
 
-        /** A picture touched. */
-        void openPicture(HubItem.Msg m);
+        /** Something touched that only the app can show: a picture, a message Android hides. */
+        void openMessage(HubItem.Msg m);
     }
 
     private static final int MSG = 0;
@@ -285,7 +285,7 @@ final class Bubbles extends BaseAdapter {
                 }
             });
             picture.setOnClickListener(v -> {
-                if (msg != null) host.openPicture(msg);
+                if (msg != null) host.openMessage(msg);
             });
             body = Ui.label(c, 26, look.text, Ui.regular);
             body.setLineSpacing(Ui.uf(3), 1f);
@@ -350,7 +350,9 @@ final class Bubbles extends BaseAdapter {
             body.setVisibility(words ? VISIBLE : GONE);
             body.setLinkTextColor(m.outgoing ? look.onAccent : look.accent);
             body.setText(m.text);
-            body.setTextColor(m.outgoing ? look.onAccent : look.text);
+            body.setTextColor(m.outgoing ? look.onAccent : m.hidden ? look.textDim : look.text);
+            body.setOnClickListener(m.hidden ? v -> host.openMessage(m) : null);
+            body.setClickable(m.hidden);
             // Wide corners, with the one nearest the speaker tightened on the last bubble of a run.
             float big = Ui.uf(Look.R_KEY);
             float small = Ui.uf(8);

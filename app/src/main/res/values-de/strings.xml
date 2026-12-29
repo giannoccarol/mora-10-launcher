@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Symbole anordnen</string>
     <string name="widget_add">Widget hinzufügen</string>
     <string name="widgets_empty">Deine Widgets</string>
-    <string name="widgets_empty_text">Eine Uhr, der Hub, deine Termine oder die Widgets deiner Apps: Sie stehen auf dieser Seite.</string>
+    <string name="widgets_empty_text">Eine Uhr, deine Termine oder die Widgets deiner Apps: Sie stehen auf dieser Seite.</string>
     <string name="widget_gone">Die App dieses Widgets ist weg. Halte es gedrückt, um es von der Seite zu nehmen.</string>
     <string name="widget_remove">Von der Seite nehmen</string>
     <string name="widget_remove_short">Entfernen</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Keine</string>
     <string name="widget_agenda">Termine</string>
     <string name="widget_agenda_about">Deine nächsten Termine</string>
-    <string name="widget_hub_about">Ungelesenes und die neuesten Nachrichten</string>
     <string name="widget_music">Aktuelle Wiedergabe</string>
     <string name="widget_music_about">Der laufende Titel mit seinen Tasten</string>
     <string name="widget_people">Personen</string>
@@ -480,7 +479,7 @@
     <string name="setup_search_here">Finger hier halten</string>
     <string name="setup_search_done">So öffnet sich die Suche</string>
     <string name="setup_widgets_title">Widgets auf der letzten Seite</string>
-    <string name="setup_widgets_text">Hinter deinen Apps ist die letzte Seite für Widgets: eine Uhr, der Hub, deine Termine, die laufende Musik und die deiner anderen Apps.</string>
+    <string name="setup_widgets_text">Hinter deinen Apps ist die letzte Seite für Widgets: eine Uhr, deine Termine, die laufende Musik und die deiner anderen Apps.</string>
     <string name="setup_widgets_short">Hinter deinen Apps ist die letzte Seite für Widgets: die von Mora 10 und die deiner anderen Apps.</string>
     <string name="setup_widgets_add">Füge eins über das Menü hinzu: Halte eine leere Stelle des Startbildschirms gedrückt</string>
     <string name="setup_widgets_off">Die Seite lässt sich in den Einstellungen ausschalten</string>

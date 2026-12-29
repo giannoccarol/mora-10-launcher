@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Reordenar los iconos</string>
     <string name="widget_add">Añadir un widget</string>
     <string name="widgets_empty">Tus widgets</string>
-    <string name="widgets_empty_text">Un reloj, el Hub, tu agenda o los widgets de tus apps: están en esta página.</string>
+    <string name="widgets_empty_text">Un reloj, tu agenda o los widgets de tus apps: están en esta página.</string>
     <string name="widget_gone">La app de este widget ya no está. Mantenlo pulsado para quitarlo de la página.</string>
     <string name="widget_remove">Quitar de la página</string>
     <string name="widget_remove_short">Quitar</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Ninguna</string>
     <string name="widget_agenda">Agenda</string>
     <string name="widget_agenda_about">Tus próximas citas</string>
-    <string name="widget_hub_about">Lo no leído y los últimos mensajes</string>
     <string name="widget_music">En reproducción</string>
     <string name="widget_music_about">La canción que suena, con sus botones</string>
     <string name="widget_people">Personas</string>
@@ -479,7 +478,7 @@
     <string name="setup_search_here">Deja el dedo aquí</string>
     <string name="setup_search_done">Así se abre la búsqueda</string>
     <string name="setup_widgets_title">Los widgets, en la última página</string>
-    <string name="setup_widgets_text">Después de tus apps, la última página es para los widgets: un reloj, el Hub, tu agenda, la música que suena y los de tus otras apps.</string>
+    <string name="setup_widgets_text">Después de tus apps, la última página es para los widgets: un reloj, tu agenda, la música que suena y los de tus otras apps.</string>
     <string name="setup_widgets_short">Después de tus apps, la última página es para los widgets: los de Mora 10 y los de tus otras apps.</string>
     <string name="setup_widgets_add">Añade uno desde el menú: mantén pulsado un hueco vacío del inicio</string>
     <string name="setup_widgets_off">La página se puede desactivar en los ajustes</string>

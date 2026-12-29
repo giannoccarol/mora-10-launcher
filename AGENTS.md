@@ -430,7 +430,7 @@ Nothing changes place, appears or leaves without moving, and it all moves the sa
 `tools/hub-check.sh` installs the debug launcher and the two demo apps on the emulator, has them
 post one notification of each shape real apps use (a chat, a group with pictures of its senders, a
 letter with its account and actions, a missed call, a picture, a notice, things that must be left
-out, one that times out, one that its app takes away) and compares what the Hub then holds with
+out, one that times out, one that its app takes away, one that Android hides) and compares what the Hub then holds with
 `tools/hub-check.expected`. Run it on the Android 11 profile and on an Android 16 one after any
 change to how notifications are read or kept (`hub/Notes.java`, `HubStore.java`, `HubDb.java`):
 
@@ -453,6 +453,11 @@ A plain notification with words, a tag and a time of its own, for piles and for 
 posted twice: `am broadcast -n demo.msg.mail/demo.msg.Shapes -a demo.msg.SHAPE -e shape note -e
 tag n1 -e title "Anna replied" -e text "See you at eight" [--el at <millis>]`; `-e shape gone -e
 what n1` takes it away as its app would.
+
+From Android 15 a launcher gets a message that may carry a code with its words, its sender and its
+title taken away. `hub/Hidden.java` tells such a message by the words Android puts there. The
+emulator's image does not look for codes, so nothing is ever hidden on it: the shape `hidden` is
+made by the demo app in the same form, and only from Android 15 (before, the words do not exist).
 
 A new shape goes in `demoapp/src/main/java/demo/msg/Shapes.java` and in the script; `tools/hub-check.sh
 write` then writes the expected file again, to be read before it is committed. The Hub is read with

@@ -259,7 +259,20 @@ final class HubDb extends SQLiteOpenHelper {
         for (HubItem.Msg m : msgs) {
             long found = -1;
             int state = 0;
-            if (m.outgoing) {
+            if (m.hidden) {
+                // Posted again, a hidden message has the time of that moment: it is still the one before.
+                try (Cursor c = w.rawQuery("SELECT id, body FROM messages WHERE conv=? ORDER BY time DESC, id DESC"
+                        + " LIMIT 1", new String[] {conv})) {
+                    if (c.moveToFirst() && m.text.equals(c.getString(1))) found = c.getLong(0);
+                }
+                if (found >= 0) {
+                    ContentValues v = new ContentValues();
+                    v.put("time", m.time);
+                    v.put("outgoing", 0);
+                    w.update("messages", v, "id=?", new String[] {String.valueOf(found)});
+                    continue;
+                }
+            } else if (m.outgoing) {
                 // The app shows a reply back with its own time: it is matched on the text nearby.
                 try (Cursor c = w.rawQuery("SELECT id, state FROM messages WHERE conv=? AND outgoing=1 AND body=?"
                         + " AND ABS(time-?)<300000 LIMIT 1", new String[] {conv, m.text, String.valueOf(m.time)})) {

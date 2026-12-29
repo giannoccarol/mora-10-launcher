@@ -80,5 +80,7 @@ public final class HubItem {
         public String pic;
         /** Sent from the Hub and not yet shown back by the app. */
         public boolean pending;
+        /** Android kept its words back (see {@link Hidden}): they can be read in the app alone. */
+        public boolean hidden;
     }
 }

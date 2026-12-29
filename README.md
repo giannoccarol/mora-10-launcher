@@ -201,6 +201,11 @@ closes them, and closing one only empties its frame, which is still there to ope
   held one puts it in the field to be added to. Marking the entry as read, where the app offers
   it, is a key in the header. What is typed and not sent is kept as a draft. The app itself sends the
   reply, through the reply action it attaches to its notifications.
+- **To the message, in its app.** Hold a message: the first entry of its menu opens the app where
+  that notification led, also when the notification is gone. Apps give one link to a notification,
+  so a chat opens as a whole, not at that message. What Android 15 and later hide from a launcher
+  (messages that carry a code) stands in the conversation as received, in fainter words: a touch
+  opens it in the app.
 - **People.** With contacts allowed, entries carry the contact's picture and favourites count as
   priority senders. The name at the top of an entry opens the person's card: call, text, mail,
   their chat and their call in the apps that keep one in the contact, their conversations in
@@ -321,8 +326,7 @@ anywhere else ends it. A hold on the empty part of the page brings the home's me
 
 - **The launcher's own**, drawn like the rest of it and at work only while the page is in sight:
   **Clock** (figures, hours over minutes, hands or the day first; the date, the next alarm, a
-  second city), **Hub** (what is unread and the newest entries: a touch opens one), **Agenda**
-  (your next appointments), **Now playing** (song, cover and keys of whichever player is on),
+  second city), **Agenda** (your next appointments), **Now playing** (song, cover and keys of whichever player is on),
   **People** (your favourite contacts: a touch opens the person's card), **Quick actions** (the
   torch, and whatever apps and launcher actions you put there), **Search** (the search as a field
   to touch), **Battery and storage**, **Note** (a few words to keep in sight), **Countdown** (the

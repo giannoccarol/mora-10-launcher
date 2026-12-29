@@ -5,6 +5,7 @@
 package io.github.giannoccarol.mora10.hub;
 
 import android.app.Notification;
+import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -65,6 +66,14 @@ public final class HubStore {
                 @Override
                 protected boolean removeEldestEntry(java.util.Map.Entry<String, StatusBarNotification> eldest) {
                     return size() > 80;
+                }
+            };
+    /** Where the notification of each message led, while the launcher runs: a link cannot be written down. */
+    private final java.util.LinkedHashMap<String, PendingIntent> places =
+            new java.util.LinkedHashMap<String, PendingIntent>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, PendingIntent> eldest) {
+                    return size() > 400;
                 }
             };
     private final ArrayList<Runnable> listeners = new ArrayList<>();
@@ -706,9 +715,14 @@ public final class HubStore {
             it.conv = p.conv;
             items.add(it);
         }
-        boolean differs = !TextUtils.equals(it.text, p.text) || !TextUtils.equals(it.title, p.title);
-        boolean held = !isNew && (it.unread || !differs) && byWords(it);
         ArrayList<HubItem.Msg> msgs = p.msgs();
+        boolean hidden = !msgs.isEmpty() && msgs.get(msgs.size() - 1).hidden;
+        // Android hides the name too, and puts the app's in its place: the row keeps the one it had.
+        if (hidden && !isNew && !TextUtils.isEmpty(it.title)) p.title = it.title;
+        boolean differs = !TextUtils.equals(it.text, p.text) || !TextUtils.equals(it.title, p.title)
+                // Hidden messages all read the same: posted again, it is most likely another.
+                || (hidden && fresh);
+        boolean held = !isNew && (it.unread || !differs) && byWords(it);
         // The newest message of a conversation the user wrote himself is not "unread".
         boolean lastOutgoing = !msgs.isEmpty() && msgs.get(msgs.size() - 1).outgoing;
         it.key = key;
@@ -751,6 +765,12 @@ public final class HubStore {
         Collections.sort(items, BY_TIME);
         save(it);
         if (p.conv != null && !msgs.isEmpty()) saveMessages(p.conv, msgs);
+        PendingIntent place = sbn.getNotification().contentIntent;
+        if (p.conv != null && place != null) {
+            for (HubItem.Msg m : msgs) {
+                if (!places.containsKey(placeKey(p.conv, m))) places.put(placeKey(p.conv, m), place);
+            }
+        }
         // The app posted again after a reply from the Hub: it has taken the reply up.
         if (p.conv != null) confirmSent(p.conv);
         while (items.size() > MAX_ITEMS && trimOldest()) {
@@ -1347,15 +1367,34 @@ public final class HubStore {
         forget(it, it.conv == null || findConv(it.conv) == null);
     }
 
-    /** Opens the app at the place the notification points to; falls back to the app itself. */
-    public boolean open(Context from, HubItem it) {
+    private static String placeKey(String conv, HubItem.Msg m) {
+        return conv + "\n" + m.time + "\n" + m.text;
+    }
+
+    /**
+     * Opens the app at the place the notification points to; falls back to the app itself.
+     *
+     * @param m the message asked about, whose own notification comes first; null for the entry
+     */
+    public boolean open(Context from, HubItem it, HubItem.Msg m) {
         StatusBarNotification sbn = liveFor(it);
+        PendingIntent own = m == null || it.conv == null ? null : places.get(placeKey(it.conv, m));
         boolean ok = false;
-        if (sbn != null && sbn.getNotification().contentIntent != null) {
-            ok = Replies.fire(context, sbn.getNotification().contentIntent);
+        if (sbn != null) {
+            ok = (own != null && Replies.fire(context, own))
+                    || (sbn.getNotification().contentIntent != null
+                            && Replies.fire(context, sbn.getNotification().contentIntent));
             if (ok && (sbn.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) HubService.cancel(it.key);
         }
+        // The notification is gone. The app's own shortcut is sure to be this conversation's; the
+        // link the notification had may have been given to another since.
         if (!ok && it.shortcut != null) ok = openShortcut(it);
+        if (!ok && own != null) ok = Replies.fire(context, own);
+        if (!ok && sbn == null) {
+            StatusBarNotification last = lastFor(it);
+            ok = last != null && last.getNotification().contentIntent != null
+                    && Replies.fire(context, last.getNotification().contentIntent);
+        }
         if (!ok) {
             Intent launch = context.getPackageManager().getLaunchIntentForPackage(it.pkg);
             if (launch != null) {
@@ -1461,6 +1500,7 @@ public final class HubStore {
                 if (conv.startsWith("sms|")) read = SmsSource.history(context, conv, since, title);
                 else if (conv.startsWith("call|")) read = CallSource.history(context, conv, since);
                 else read = db.messages(conv);
+                Hidden.gather(context, read);
             } catch (RuntimeException e) {
                 read = new ArrayList<>();
             }

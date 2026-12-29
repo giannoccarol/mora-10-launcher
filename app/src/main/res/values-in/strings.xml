@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Atur ulang ikon</string>
     <string name="widget_add">Tambahkan widget</string>
     <string name="widgets_empty">Widget Anda</string>
-    <string name="widgets_empty_text">Jam, Hub, agenda, atau widget dari aplikasi Anda: semuanya ada di halaman ini.</string>
+    <string name="widgets_empty_text">Jam, agenda, atau widget dari aplikasi Anda: semuanya ada di halaman ini.</string>
     <string name="widget_gone">Aplikasi widget ini sudah tidak ada. Tekan lama untuk melepasnya dari halaman.</string>
     <string name="widget_remove">Lepas dari halaman</string>
     <string name="widget_remove_short">Lepas</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Tidak ada</string>
     <string name="widget_agenda">Agenda</string>
     <string name="widget_agenda_about">Janji Anda berikutnya</string>
-    <string name="widget_hub_about">Yang belum dibaca dan pesan terbaru</string>
     <string name="widget_music">Sedang diputar</string>
     <string name="widget_music_about">Lagu yang diputar, dengan tombolnya</string>
     <string name="widget_people">Orang</string>
@@ -479,7 +478,7 @@
     <string name="setup_search_here">Tahan jari di sini</string>
     <string name="setup_search_done">Begini cara pencarian terbuka</string>
     <string name="setup_widgets_title">Widget di halaman terakhir</string>
-    <string name="setup_widgets_text">Setelah aplikasi Anda, halaman terakhir adalah untuk widget: jam, Hub, agenda, musik yang diputar, dan widget dari aplikasi lain.</string>
+    <string name="setup_widgets_text">Setelah aplikasi Anda, halaman terakhir adalah untuk widget: jam, agenda, musik yang diputar, dan widget dari aplikasi lain.</string>
     <string name="setup_widgets_short">Setelah aplikasi Anda, halaman terakhir adalah untuk widget: milik Mora 10 dan milik aplikasi lain.</string>
     <string name="setup_widgets_add">Tambahkan dari menu: tekan lama tempat kosong di layar utama</string>
     <string name="setup_widgets_off">Halaman ini bisa dinonaktifkan di setelan</string>

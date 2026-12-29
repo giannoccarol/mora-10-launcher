@@ -16,6 +16,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 
 /** The widgets on the widget page, in order, saved as JSON in the app's files. */
 public final class WidgetModel {
@@ -76,6 +77,8 @@ public final class WidgetModel {
             it.w = o.optInt("w", COLS) >= COLS ? COLS : COLS / 2;
             it.h = Math.max(1, Math.min(8, o.optInt("h", 2)));
             it.conf = o.optString("conf", "");
+            // One of the launcher's own that is no longer made (the Hub's, until 0.8.1) leaves its place.
+            if (it.own() && !Arrays.asList(MoraWidget.KINDS).contains(it.kind)) continue;
             m.items.add(it);
         }
         return m;

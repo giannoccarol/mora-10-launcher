@@ -1,5 +1,6 @@
-Hub: 11 rows, connected=true
+Hub: 12 rows, connected=true
 kind=0 pkg=demo.msg.chat conv=- title=[Appointment] text=[In two weeks] unread=0 active=1 reply=0 face=0 pic=0 flagged=0
+kind=1 pkg=demo.msg.chat conv=s:codes title=[Bank] text=[Sensitive notification content hidden] unread=1 active=1 reply=0 face=1 pic=0 flagged=0 msgs=2
 kind=0 pkg=demo.msg.chat conv=- title=[Code 482913] text=[Your code is 482913. It expires in 5 minutes.] unread=1 active=0 reply=0 face=0 pic=0 flagged=0
 kind=1 pkg=demo.msg.chat conv=s:marco title=[Marco Bianchi] text=[I sent you the files] unread=1 active=1 reply=1 face=0 pic=0 flagged=0 msgs=2
 kind=0 pkg=demo.msg.chat conv=- title=[Posted twice] text=[The same words] unread=0 active=1 reply=0 face=0 pic=0 flagged=0

@@ -42,7 +42,7 @@
     <string name="menu_edit_home">Simgeleri düzenle</string>
     <string name="widget_add">Widget ekle</string>
     <string name="widgets_empty">Widget\'ların</string>
-    <string name="widgets_empty_text">Bir saat, Hub, ajandan ya da uygulamalarının widget\'ları: hepsi bu sayfada durur.</string>
+    <string name="widgets_empty_text">Bir saat, ajandan ya da uygulamalarının widget\'ları: hepsi bu sayfada durur.</string>
     <string name="widget_gone">Bu widget\'ın uygulaması artık yok. Sayfadan kaldırmak için basılı tut.</string>
     <string name="widget_remove">Sayfadan kaldır</string>
     <string name="widget_remove_short">Kaldır</string>
@@ -60,7 +60,6 @@
     <string name="widget_clock_none">Yok</string>
     <string name="widget_agenda">Ajanda</string>
     <string name="widget_agenda_about">Yaklaşan randevuların</string>
-    <string name="widget_hub_about">Okunmayanlar ve son mesajlar</string>
     <string name="widget_music">Şimdi çalıyor</string>
     <string name="widget_music_about">Çalan parça ve düğmeleri</string>
     <string name="widget_people">Kişiler</string>
@@ -479,7 +478,7 @@
     <string name="setup_search_here">Parmağını burada tut</string>
     <string name="setup_search_done">Arama böyle açılır</string>
     <string name="setup_widgets_title">Widget\'lar son sayfada</string>
-    <string name="setup_widgets_text">Uygulamalarından sonraki son sayfa widget\'lar içindir: bir saat, Hub, ajandan, çalan müzik ve diğer uygulamalarınınkiler.</string>
+    <string name="setup_widgets_text">Uygulamalarından sonraki son sayfa widget\'lar içindir: bir saat, ajandan, çalan müzik ve diğer uygulamalarınınkiler.</string>
     <string name="setup_widgets_short">Uygulamalarından sonraki son sayfa widget\'lar içindir: Mora 10\'unkiler ve diğer uygulamalarınınkiler.</string>
     <string name="setup_widgets_add">Menüden bir tane ekle: ana ekranda boş bir yeri basılı tut</string>
     <string name="setup_widgets_off">Sayfa ayarlardan kapatılabilir</string>

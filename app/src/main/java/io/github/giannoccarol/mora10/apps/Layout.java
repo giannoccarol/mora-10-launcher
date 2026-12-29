@@ -661,6 +661,18 @@ public final class Layout {
         for (String key : dragged.apps) if (!target.apps.contains(key)) target.apps.add(key);
     }
 
+    /** Moves an app to the place another one has in the same folder; those in between make room. */
+    public boolean moveInside(Item folder, String appKey, String placeOf) {
+        if (!folder.isFolder()) return false;
+        int from = folder.apps.indexOf(appKey);
+        int to = folder.apps.indexOf(placeOf);
+        if (from < 0 || to < 0 || from == to) return false;
+        edited();
+        folder.apps.remove(from);
+        folder.apps.add(to, appKey);
+        return true;
+    }
+
     /** Takes an app out of a folder and puts it on the given page. */
     public Item takeOut(Item folder, String appKey, int page, int index) {
         if (!folder.isFolder() || !folder.apps.remove(appKey)) return null;

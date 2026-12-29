@@ -25,7 +25,7 @@ import java.util.List;
  * kept is never dropped because the launcher was updated.
  */
 final class HubDb extends SQLiteOpenHelper {
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     private static final String[] ITEM_COLS = {"id", "nkey", "pkg", "kind", "conv", "title", "body", "time", "unread",
             "flagged", "later", "source", "user", "important", "shortcut", "person", "sub", "face", "pic", "lastout", "seen",
@@ -89,6 +89,7 @@ final class HubDb extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase d, int oldVersion, int newVersion) {
         if (oldVersion < 2) toVersion2(d);
         if (oldVersion < 3) toVersion3(d);
+        if (oldVersion < 4) toVersion4(d);
     }
 
     /** An older launcher installed over a newer one cannot read its database: it starts afresh. */
@@ -137,6 +138,21 @@ final class HubDb extends SQLiteOpenHelper {
         d.execSQL("ALTER TABLE rules ADD COLUMN place INTEGER NOT NULL DEFAULT 0");
         d.execSQL("ALTER TABLE items ADD COLUMN held INTEGER NOT NULL DEFAULT 0");
         d.execSQL("CREATE TABLE words (id INTEGER PRIMARY KEY, words TEXT, sender TEXT, pkg TEXT)");
+    }
+
+    /**
+     * The tables are the same; what is mended is the entries that had been given a time still to
+     * come (see {@link Times}), and stood at the top of the Hub under next year's date. Each goes to
+     * the time of the newest one written before it, about when it came.
+     */
+    private static void toVersion4(SQLiteDatabase d) {
+        long now = System.currentTimeMillis();
+        if (!Times.clockSet(now)) return;
+        long late = Times.tooLate(now);
+        d.execSQL("UPDATE items SET time=COALESCE((SELECT MAX(b.time) FROM items b WHERE b.id<items.id AND b.time<=?), ?)"
+                + " WHERE time>?", new Object[] {now, now, late});
+        d.execSQL("UPDATE items SET seen=time WHERE seen>?", new Object[] {late});
+        d.execSQL("UPDATE messages SET time=0 WHERE time>?", new Object[] {late});
     }
 
     /** Text as the search compares it: lower case, without accents. */

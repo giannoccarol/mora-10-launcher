@@ -8,7 +8,7 @@ the phone while the Hub comes in, goes out and scrolls. The other movements cost
 
 Built on 29 December 2026 and on GitHub. **Sent for review on Google Play the same day**, as a
 release of the closed test (it takes the place of 72100, approved and available to the testers since
-12:48 of that day). The bundle is that of commit 51f43a8. The only message of the Console was the
+12:48 of that day). Approved and available to the testers since 14:19. The bundle is that of commit 51f43a8. The only message of the Console was the
 usual one about the missing deobfuscation file. **Measured and checked on emulators only, not on a
 phone.** Not in the ROM for the Classic, which has 0.7.19.
 

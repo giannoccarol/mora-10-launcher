@@ -24,7 +24,7 @@ import java.util.List;
 
 /**
  * Moving icons with the finger: reorder inside a page, carry to another page by holding at the
- * screen edge, drop on another icon to make a folder, drag out of an open folder.
+ * screen edge, drop on another icon to make a folder, change place in an open folder or leave it.
  *
  * The layout is changed while the icon is in the air, so the other icons make room as on BB10.
  *
@@ -42,7 +42,10 @@ public final class DragController {
     private final Rect tmp = new Rect();
     private Layout.Item item;
     private Layout.Item fromFolder;
+    /** The app picked up in an open folder, until it is taken out of it or has landed in its place there. */
     private String folderAppKey;
+    /** The app of the folder whose place the icon is over. */
+    private String hoverKey;
     /** The icon in the air is one of the page of the most used apps, and whether it has changed place. */
     private boolean frequent;
     private boolean rearranged;
@@ -101,6 +104,16 @@ public final class DragController {
         return item;
     }
 
+    /** The app of an open folder that is in the air, whose place there is kept empty; null for none. */
+    public String folderApp() {
+        return folderAppKey;
+    }
+
+    /** An icon is being carried over the folder it was picked up in. */
+    public boolean inFolder() {
+        return active && carried && fromFolder != null;
+    }
+
     public void start(IconView v, float rootX, float rootY) {
         if (active) return;
         if (landing != null) landing.end();
@@ -114,6 +127,7 @@ public final class DragController {
         } else {
             item = v.item;
             fromFolder = null;
+            folderAppKey = null;
         }
         held = home.editMode() ? null : v;
         ghost = v.snapshot();
@@ -125,12 +139,15 @@ public final class DragController {
         felt = false;
         dropTarget = null;
         hoverItem = null;
+        hoverKey = null;
         edgeDir = 0;
         Haptics.lift(home.root());
         lift.cancel();
         lift.setFloatValues(0f, 1f);
         lift.start();
         home.setEditMode(true);
+        IconView place = folderAppKey == null ? null : home.folderIcon(folderAppKey);
+        if (place != null) place.setHole(true);
         home.syncPages(false);
         home.root().invalidate();
         App.MAIN.postDelayed(tick, 60);
@@ -174,12 +191,16 @@ public final class DragController {
             return;
         }
         if (fromFolder != null) {
-            if (home.folderContains(x, y)) return;
+            if (home.folderContains(x, y)) {
+                evaluateFolder(now);
+                return;
+            }
             // Dragged outside the folder panel: the app lands on the page behind it.
             int page = Math.max(0, home.currentGridIndex());
             while (page >= layout.pages.size()) layout.pages.add(new ArrayList<>());
             item = layout.takeOut(fromFolder, folderAppKey, page, layout.pages.get(page).size());
             fromFolder = null;
+            folderAppKey = null;
             home.closeFolder();
             layout.normalize(capacity);
             home.syncPages(true);
@@ -274,6 +295,23 @@ public final class DragController {
         }
     }
 
+    /** The icon is carried over the folder it is in: the others make room where it stops. */
+    private void evaluateFolder(long now) {
+        FolderOverlay folder = home.openedFolder();
+        if (!carried || folder == null) return;
+        folder.carriedAt(y);
+        String over = folder.appAt(x, y);
+        if (over == null || over.equals(folderAppKey)) {
+            hoverKey = null;
+        } else if (!over.equals(hoverKey)) {
+            hoverKey = over;
+            hoverSince = now;
+        } else if (now - hoverSince > REORDER_DWELL) {
+            hoverKey = null;
+            if (folder.move(folderAppKey, over)) Haptics.tick(home.root());
+        }
+    }
+
     /** The icon is carried over the page of the most used apps: the others make room where it stops. */
     private void evaluateFrequent(long now) {
         GridPage page = home.frequentGrid();
@@ -363,6 +401,8 @@ public final class DragController {
         lift.cancel();
         carry.cancel();
         final Layout.Item landed = item;
+        // Let go in the folder it was picked up in, it lands in its place there.
+        final boolean inside = fromFolder != null;
         final Bitmap sprite = ghost;
         final float fromX = x + offX * carryNow();
         final float fromY = y - ghostRise() + offY * carryNow();
@@ -379,10 +419,11 @@ public final class DragController {
         home.layout().normalize(home.capacity());
         home.saveLayout();
         home.syncPages(true);
-        final IconView target = home.iconFor(into != null ? into : landed);
-        if (sprite == null || target == null || !Motion.on() || home.layout().pageOf(into != null ? into : landed)
-                != home.currentGridIndex()) {
+        final IconView target = inside ? home.folderIcon(folderAppKey) : home.iconFor(into != null ? into : landed);
+        if (sprite == null || target == null || !Motion.on() || !inside
+                && home.layout().pageOf(into != null ? into : landed) != home.currentGridIndex()) {
             item = null;
+            folderAppKey = null;
             ghost = null;
             if (target != null) target.setHole(false);
             if (into != null) Haptics.done(home.root());
@@ -445,9 +486,13 @@ public final class DragController {
             over = true;
             fly.cancel();
             if (landing == this) landing = null;
+            // The folder may have been bound again meanwhile, with other views.
+            IconView inside = folderAppKey == null ? null : home.folderIcon(folderAppKey);
             item = null;
+            folderAppKey = null;
             ghost = null;
             target.setHole(false);
+            if (inside != null) inside.setHole(false);
             // It has arrived: the icon settles as if set down, the folder swells as it takes it.
             target.pop();
             if (intoFolder) Haptics.done(home.root());

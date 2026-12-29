@@ -46,6 +46,9 @@ final class Notes {
 
         /** How the user wants an app's entries shown: HubItem.KIND_MESSAGE, KIND_NOTIFICATION, or -1 as read. */
         int kindFor(String pkg);
+
+        /** For how long the Hub keeps an entry, in milliseconds. */
+        long keep();
     }
 
     /** One message as the notification gives it. */
@@ -64,6 +67,8 @@ final class Notes {
         String conv;
         int kind;
         long time;
+        /** The app gave a time that cannot be when this came: {@link #time} is when it was posted. */
+        boolean mistimed;
         boolean group;
         boolean messagingStyle;
         long user;
@@ -138,7 +143,9 @@ final class Notes {
 
         p.title = title == null ? "" : title.toString();
         p.text = text == null ? "" : text.toString();
-        p.time = n.when > 0 ? n.when : sbn.getPostTime();
+        final long posted = sbn.getPostTime();
+        p.time = Times.came(n.when, posted, env.keep());
+        p.mistimed = n.when > 0 && p.time == posted && n.when != posted;
         CharSequence sub = x.getCharSequence(Notification.EXTRA_SUB_TEXT);
         p.sub = TextUtils.isEmpty(sub) ? null : sub.toString();
         p.largeIcon = n.getLargeIcon();
@@ -183,13 +190,13 @@ final class Notes {
             p.group = x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) || !TextUtils.isEmpty(convTitle);
             String name = !TextUtils.isEmpty(convTitle) ? convTitle.toString() : p.title;
             p.conv = pkg + "|" + (p.shortcut != null ? "s:" + p.shortcut : name);
-            p.lines = readMessages(x.getParcelableArray(Notification.EXTRA_MESSAGES));
+            p.lines = readMessages(x.getParcelableArray(Notification.EXTRA_MESSAGES), posted);
             if (!p.lines.isEmpty()) {
                 Line lastLine = p.lines.get(p.lines.size() - 1);
                 HubItem.Msg last = lastLine.msg;
                 p.text = (p.group && !last.outgoing && !TextUtils.isEmpty(last.sender) ? last.sender + ": " : "")
                         + last.text;
-                if (last.time > 0) p.time = last.time;
+                if (last.time > 0) p.time = Times.came(last.time, posted, env.keep());
             } else {
                 Line l = new Line();
                 l.msg.sender = p.title;
@@ -243,7 +250,7 @@ final class Notes {
         return null;
     }
 
-    private static ArrayList<Line> readMessages(Parcelable[] bundles) {
+    private static ArrayList<Line> readMessages(Parcelable[] bundles, long posted) {
         ArrayList<Line> out = new ArrayList<>();
         if (bundles == null) return out;
         for (Parcelable parcel : bundles) {
@@ -264,7 +271,7 @@ final class Notes {
             if (TextUtils.isEmpty(text) && l.data == null) continue;
             HubItem.Msg m = l.msg;
             m.text = text == null ? "" : text.toString();
-            m.time = b.getLong("time", 0);
+            m.time = Times.said(b.getLong("time", 0), posted);
             CharSequence sender = null;
             try {
                 Parcelable person = b.getParcelable("sender_person");

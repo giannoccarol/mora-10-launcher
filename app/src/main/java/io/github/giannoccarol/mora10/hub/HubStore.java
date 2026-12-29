@@ -109,6 +109,11 @@ public final class HubStore {
             HubDb.Rule r = rules.get("p:" + pkg);
             return r == null ? -1 : r.kind;
         }
+
+        @Override
+        public long keep() {
+            return keepMillis();
+        }
     };
 
     public HubStore(Context context) {
@@ -683,9 +688,11 @@ public final class HubStore {
                 boolean same = TextUtils.equals(i.title, p.title) && TextUtils.equals(i.text, p.text);
                 if (key.equals(i.key)) {
                     if (!i.active && !same) continue;
-                } else if (i.active || !same || i.time != p.time || i.user != p.user || !i.pkg.equals(pkg)) {
+                } else if (i.active || !same || i.user != p.user || !i.pkg.equals(pkg)
+                        || (p.mistimed ? p.time - i.time > 24 * 60 * 60 * 1000L : i.time != p.time)) {
                     // Under another key it is the same entry only when its app posts again what
-                    // went away, word for word and with the time it had: read, it stays read.
+                    // went away, word for word and with the time it had: read, it stays read. With
+                    // a time that says nothing (an appointment's, still to come), within a day.
                     continue;
                 }
             }

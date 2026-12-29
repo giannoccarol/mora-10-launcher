@@ -52,7 +52,8 @@ phoneapps() {
 APPS="$(phoneapps | tr -d '\r' | tr ';' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u)"
 theirs() { local t; t="$(cat)"; for p in $APPS; do t="$(echo "$t" | grep -v "pkg=$p ")"; done; echo "$t"; }
 # What the Hub holds of this check's own notifications, with the first line counting those rows.
-ours() { local r; r="$(hub | sed 1d | grep -v " src=" | theirs)"; echo "Hub: $(echo "$r" | grep -c .) rows, connected=true"; echo "$r"; }
+# (Android's own, such as the advice to set a screen lock, are left out too.)
+ours() { local r; r="$(hub | sed 1d | grep -v " src=" | grep -v "pkg=android " | theirs)"; echo "Hub: $(echo "$r" | grep -c .) rows, connected=true"; echo "$r"; }
 
 # The phone's own records are read only by "phone": otherwise the rows are the notifications' alone.
 PHONE=0; [ "${1:-}" = phone ] && PHONE=1
@@ -64,6 +65,8 @@ done
 # An empty Hub, then the launcher again with its listener bound.
 a shell am force-stop $M
 a shell "run-as $M sh -c 'rm -f databases/hub.db* shared_prefs/hub_diag.xml shared_prefs/hub_sources.xml; rm -rf no_backup/hub'"
+# Android starts the home again as soon as it is stopped: it may have read the Hub before it was emptied.
+a shell am force-stop $M
 a shell am start -n $M/.HomeActivity >/dev/null
 for i in $(seq 1 30); do hub | grep -q "connected=true" && break; sleep 1; done
 hub | grep -q "connected=true" || { echo "the Hub's listener did not connect"; hub; exit 2; }
@@ -86,6 +89,14 @@ AT=$(( ($(date +%s) - 420) * 1000 ))
 shape chat note "-e tag twice1 -e title 'Posted twice' -e text 'The same words' --el at $AT"
 shape chat gone "-e what twice1"
 shape chat note "-e tag twice2 -e title 'Posted twice' -e text 'The same words' --el at $AT"
+# A time counted in seconds is the time it means, 35 minutes ago and not January 1970; one that is
+# still to come is not when the notification came: that row is the newest. The rows are in order of
+# time. Posted again like the one above, the second too stays read.
+shape chat note "-e tag seconds -e title 'Counted in seconds' -e text 'Sent 35 minutes ago' --el at $(( $(date +%s) - 2100 ))"
+THEN=$(( ($(date +%s) + 14 * 86400) * 1000 ))
+shape chat note "-e tag ahead1 -e title 'Appointment' -e text 'In two weeks' --el at $THEN"
+shape chat gone "-e what ahead1"
+shape chat note "-e tag ahead2 -e title 'Appointment' -e text 'In two weeks' --el at $THEN"
 sleep 1
 
 if [ "${1:-}" = write ]; then ours > "$WANT"; cat "$WANT"; exit 0; fi
@@ -102,9 +113,16 @@ if [ $PHONE = 1 ]; then
   fi
 fi
 GOT="$(ours)"
-if [ "$GOT" = "$(cat "$WANT")" ]; then
+WANTED="$(cat "$WANT")"
+# Android 16 throws away by itself what is dated years ago: there the Hub never sees that one.
+if a logcat -d -s NotificationService | grep -q "Ignored enqueue for old .*|seconds|"; then
+  WANTED="$(echo "$WANTED" | grep -v "title=\[Counted in seconds\]")"
+  WANTED="Hub: $(echo "$WANTED" | sed 1d | grep -c .) rows, connected=true
+$(echo "$WANTED" | sed 1d)"
+fi
+if [ "$GOT" = "$WANTED" ]; then
   echo "hub-check: OK ($(echo "$GOT" | head -1)$([ $PHONE = 1 ] && echo "; a text message and a missed call from the phone's records"))"
 else
-  echo "hub-check: DIFFERENT"; diff <(echo "$GOT") "$WANT"
+  echo "hub-check: DIFFERENT"; diff <(echo "$GOT") <(echo "$WANTED")
   exit 1
 fi

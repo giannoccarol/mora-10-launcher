@@ -1072,7 +1072,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
         if (editMode) {
             // In edit mode Enter picks an icon up and puts it down; a touch does nothing.
-            if (!root.isInTouchMode() && v.parentFolder == null) v.setPicked(!v.isPicked());
+            if (!root.isInTouchMode()) v.setPicked(!v.isPicked());
             return;
         }
         if (v.app != null) {
@@ -1158,7 +1158,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         final Layout.Item it = v.item;
         // A finger carries the icon itself; without one it is picked up for the arrows.
         final Runnable move = () -> {
-            if (!held) pickUp(it);
+            if (held) return;
+            if (v.parentFolder == null) pickUp(it);
+            else if (v.app != null) pickUpInFolder(v.app.key);
         };
         if (it != null && it.isFolder()) {
             a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.open), () -> openFolder(it, false)));
@@ -1220,6 +1222,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), move));
         } else if (v.parentFolder != null) {
             final Layout.Item parent = v.parentFolder;
+            a.add(new SideMenu.Action(Glyph.FRAMES, getString(R.string.menu_move), move));
             a.add(new SideMenu.Action(Glyph.FOLDER, getString(R.string.folder_remove), () -> {
                 int page = Math.max(0, layout.pageOf(parent));
                 layout.takeOut(parent, app.key, page, layout.pages.get(page).size());
@@ -1265,6 +1268,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         setEditMode(true);
         root.post(() -> {
             IconView v = viewFor(it);
+            if (v != null) {
+                v.requestFocus();
+                v.setPicked(true);
+            }
+        });
+    }
+
+    /** The same for an app in the open folder: the arrows move it among the others there. */
+    private void pickUpInFolder(String key) {
+        setEditMode(true);
+        root.post(() -> {
+            IconView v = folderIcon(key);
             if (v != null) {
                 v.requestFocus();
                 v.setPicked(true);
@@ -1465,6 +1480,16 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** The view of a layout entry on the home pages, or null. */
     public IconView iconFor(Layout.Item it) {
         return it == null ? null : viewFor(it);
+    }
+
+    /** The folder that is open, or null. */
+    public FolderOverlay openedFolder() {
+        return folder;
+    }
+
+    /** The view of an app in the open folder, or null. */
+    public IconView folderIcon(String key) {
+        return folder == null ? null : folder.iconFor(key);
     }
 
     public boolean folderContains(float x, float y) {
@@ -2371,7 +2396,19 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             }
             return super.dispatchKeyEvent(e);
         }
-        if (folder != null) return super.dispatchKeyEvent(e);
+        if (folder != null) {
+            boolean arrow = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_TAB;
+            // Opened with a finger, the folder has no focus yet: the trackpad would go to the page behind it.
+            if (down && arrow && folder.takeFocus()) return true;
+            View focus = getCurrentFocus();
+            if (down && editMode && focus instanceof IconView && ((IconView) focus).isPicked()
+                    && folder.moveWithKeys((IconView) focus, code)) {
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
 
         if (hubOpen) {
             if (code == KeyEvent.KEYCODE_ESCAPE) {

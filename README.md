@@ -62,7 +62,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   BlackBerry 10.
 - **Pages of apps**: five columns and as many rows as the screen fits (three on the Classic).
   Columns and rows are settings.
-- **Folders**: drop one icon on another. The name is edited in place.
+- **Folders**: drop one icon on another. The name is edited in place, and the apps inside are put
+  in order as on a page.
 - **Work profile**: the apps of a work profile are on the home and in the search, each with a
   small case on its icon, beside your own copy of the same app. Each has its own frame and its
   own unread count. While the profile is paused they are grey, and opening one offers to turn
@@ -127,7 +128,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   can be put on a gesture, a key or a corner, is found by the search ("bedside"), and can be
   Android's screen saver, which comes by itself while charging.
 - **Folders** are made by dropping an icon on another; a folder dropped on another folder asks
-  whether to make them one.
+  whether to make them one. Inside, an icon is held and carried to its place, or picked up with
+  "Move" in its menu and moved with the trackpad; carried out of the folder it goes back to the page.
 - **Your own grid**: icon size from 70 % to 150 % (as far as the grid leaves room), names under
   the icons on or off, and apps hidden from the home, from an icon's menu or from the settings,
   with a switch that keeps them out of the search as well.
@@ -537,8 +539,12 @@ available to the testers of the closed test on Google Play on 29 December 2026.
 Version 0.8.0 looks and works the same, with a lighter Hub: its list asks a third less of the
 graphics card, and the launcher has less than half as much to do while the Hub opens; the rest costs
 what it did:
-[0.8.0](docs/release/release-0.8.0.md). Measured on the emulators, not on a phone; sent for review
-to the closed test on Google Play on 29 December 2026.
+[0.8.0](docs/release/release-0.8.0.md). Measured on the emulators, not on a phone; approved and
+available to the testers of the closed test on Google Play on 29 December 2026.
+
+Version 0.8.1 lets you put the apps inside a folder in order, with a finger or the trackpad, and the
+Hub no longer shows a wrong year when an app gives its notification a wrong date:
+[0.8.1](docs/release/release-0.8.1.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

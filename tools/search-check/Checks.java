@@ -2,6 +2,7 @@
  * Copyright 2026 Lorenzo Giannoccaro
  * SPDX-License-Identifier: Apache-2.0
  */
+import io.github.giannoccarol.mora10.hub.Times;
 import io.github.giannoccarol.mora10.hub.WordRule;
 import io.github.giannoccarol.mora10.search.Calc;
 import io.github.giannoccarol.mora10.search.Units;
@@ -147,7 +148,30 @@ public final class Checks {
         same("rule " + rule + " / " + message, String.valueOf(got), String.valueOf(want));
     }
 
+    /** The time an app gives, against when the Hub says that it came and when a message was written. */
+    private static void time(String what, long given, long came, long said) {
+        same("came " + what, String.valueOf(Times.came(given, POSTED, 30 * 24 * 3600000L)), String.valueOf(came));
+        same("said " + what, String.valueOf(Times.said(given, POSTED)), String.valueOf(said));
+    }
+
+    /** 29 December 2026, 15:00 UTC. */
+    private static final long POSTED = 1798556400000L;
+
     public static void main(String[] args) throws java.io.IOException {
+        long hour = 3600000L;
+        time("an hour before", POSTED - hour, POSTED - hour, POSTED - hour);
+        time("no time", 0, POSTED, 0);
+        time("less than none", -1, POSTED, 0);
+        time("in seconds", (POSTED - hour) / 1000, POSTED - hour, POSTED - hour);
+        time("in microseconds", POSTED * 1000, POSTED, 0);
+        time("a number to be first", Long.MAX_VALUE, POSTED, 0);
+        time("a number to be last", 1, POSTED, 0);
+        time("since the phone started", 400000000L, POSTED, 0);
+        time("a server's clock ahead", POSTED + 90000, POSTED, POSTED + 90000);
+        time("an appointment next year", POSTED + 120 * hour, POSTED, 0);
+        time("a letter of three days ago", POSTED - 72 * hour, POSTED - 72 * hour, POSTED - 72 * hour);
+        time("a message of last year", POSTED - 9000 * hour, POSTED, POSTED - 9000 * hour);
+
         rule("invoice, urgent||", "mail | Elena | Your invoice is ready", true);
         rule("invoice, urgent||", "chat | Luca | This is URGENT!", true);
         rule("invoice, urgent||", "chat | Luca | Not so urgently", false);

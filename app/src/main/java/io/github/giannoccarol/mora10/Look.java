@@ -134,6 +134,9 @@ public final class Look {
     public final int dangerTonal;
     public final int scrim;
 
+    /** The light of a menu on what deletes; white reads on it, on any theme. */
+    public static final int DANGER_FILL = 0xFFC62F24;
+
     private Look(boolean dark, boolean black) {
         this(dark, black, fill);
     }

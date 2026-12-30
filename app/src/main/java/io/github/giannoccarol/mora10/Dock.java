@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -146,6 +147,37 @@ public final class Dock extends LinearLayout {
             return this;
         }
 
+        /** Whether what it shows is a mark of its own and not the icon of the app it opens. */
+        boolean marked() {
+            return icon == null;
+        }
+
+        /**
+         * Where an app sets off from: the icon it shows, or for a mark the square an icon would
+         * have round it.
+         */
+        void art(Rect out) {
+            int side = Math.round(Ui.uf(size) * (icon != null ? 1.15f : 1.5f));
+            out.set((getWidth() - side) / 2, (getHeight() - side) / 2, (getWidth() + side) / 2, (getHeight() + side) / 2);
+        }
+
+        /** A picture of what it shows, as large as {@link #art}. */
+        Bitmap snapshot() {
+            Rect r = new Rect();
+            art(r);
+            Bitmap b = Bitmap.createBitmap(Math.max(1, r.width()), Math.max(1, r.height()), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.translate(-r.left, -r.top);
+            drawArt(c, getWidth(), getHeight() / 2f, false);
+            return b;
+        }
+
+        /** What it shows has left with the app it opens; back, it grows into its place again. */
+        void away(boolean gone) {
+            if (gone) here.jump(false);
+            else here.set(true);
+        }
+
         /** Colours for use on a light or dark bar. */
         public Button colors(int tint, int active) {
             this.tint = tint;
@@ -157,6 +189,7 @@ public final class Dock extends LinearLayout {
 
         private final Motion.Level press = Motion.Level.press(this);
         private final Motion.Level glow = Motion.Level.state(this);
+        private final Motion.Level here = Motion.Level.state(this);
 
         public Button size(float units) {
             size = units;
@@ -205,6 +238,7 @@ public final class Dock extends LinearLayout {
             super.onAttachedToWindow();
             press.jump(isPressed());
             glow.jump(lit());
+            here.jump(true);
         }
 
         @Override
@@ -213,7 +247,6 @@ public final class Dock extends LinearLayout {
             boolean on = lit > 0.5f;
             int w = getWidth();
             int h = getHeight();
-            float s = Ui.uf(size);
             float textH = label != null ? Ui.uf(22) : 0;
             float cy = (h - textH) / 2f;
             paint.setStyle(Paint.Style.FILL);
@@ -225,9 +258,28 @@ public final class Dock extends LinearLayout {
             }
             // The icon gives under the finger.
             // On the wallpaper there is no highlight: with the trackpad on it the icon grows.
-            float sink = (1f - 0.1f * press.get()) * (onWallpaper ? 1f + 0.26f * glow.get() : 1f);
-            c.save();
-            c.scale(sink, sink, w / 2f, cy);
+            float back = here.get();
+            float sink = (1f - 0.1f * press.get()) * (onWallpaper ? 1f + 0.26f * glow.get() : 1f) * (0.7f + 0.3f * back);
+            if (back > 0f) {
+                int saved = back < 1f ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * back)) : c.save();
+                c.scale(sink, sink, w / 2f, cy);
+                drawArt(c, w, cy, on);
+                c.restoreToCount(saved);
+            }
+            if (label != null) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTypeface(Ui.regular);
+                paint.setTextSize(Ui.uf(17));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setColor(tint);
+                c.drawText(label, w / 2f, h - Ui.uf(9), paint);
+                paint.setTextAlign(Paint.Align.LEFT);
+            }
+        }
+
+        private void drawArt(Canvas c, int w, float cy, boolean on) {
+            float s = Ui.uf(size);
+            paint.setStyle(Paint.Style.FILL);
             if (icon != null) {
                 float is = s * 1.15f;
                 rect.set(w / 2f - is / 2, cy - is / 2, w / 2f + is / 2, cy + is / 2);
@@ -249,16 +301,6 @@ public final class Dock extends LinearLayout {
                     paint.setColor(tint);
                     Glyph.draw(c, glyph, w / 2f - s / 2, cy - s / 2, s, paint, line, scratch);
                 }
-            }
-            c.restore();
-            if (label != null) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTypeface(Ui.regular);
-                paint.setTextSize(Ui.uf(17));
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setColor(tint);
-                c.drawText(label, w / 2f, h - Ui.uf(9), paint);
-                paint.setTextAlign(Paint.Align.LEFT);
             }
         }
 

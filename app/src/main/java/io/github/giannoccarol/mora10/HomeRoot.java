@@ -168,10 +168,40 @@ public final class HomeRoot extends FrameLayout {
     public boolean dispatchTouchEvent(MotionEvent e) {
         watchTaps(e);
         watchMisses(e);
-        boolean taken = super.dispatchTouchEvent(e);
         int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) guided = null;
+        // As the finger leaves nothing can come in under it any more.
+        touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        boolean taken = guide(e) || super.dispatchTouchEvent(e);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) home.awaitHub(false);
         return taken;
+    }
+
+    /** A finger is down. */
+    private boolean touching;
+    /** The menu that came in under it, which has the rest of its way. */
+    private SideMenu guided;
+    private boolean guideNew;
+
+    /** A menu has come in: if a finger is still down, from holding something, it goes on there. */
+    void menuCame(SideMenu menu) {
+        guided = touching ? menu : null;
+        guideNew = true;
+    }
+
+    private boolean guide(MotionEvent e) {
+        if (guided == null) return false;
+        if (guideNew) {
+            // What was held has done its part, and lets go.
+            MotionEvent over = MotionEvent.obtain(e);
+            over.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(over);
+            over.recycle();
+        }
+        guided.guide(e);
+        guideNew = false;
+        if (!touching) guided = null;
+        return true;
     }
 
     /** How long a swipe has to be for it to have been meant as one, when nothing took it. */
@@ -508,7 +538,12 @@ public final class HomeRoot extends FrameLayout {
      * @param landed run once it is there
      */
     public void fly(Bitmap sprite, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
-        send(sprite, from, to, fade, millis, landed);
+        send(sprite, null, from, to, fade, millis, landed);
+    }
+
+    /** The same for a picture that turns into another on its way: a mark into the icon of its app. */
+    void fly(Bitmap sprite, Bitmap becomes, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
+        send(sprite, becomes, from, to, fade, millis, landed);
     }
 
     /**
@@ -516,17 +551,17 @@ public final class HomeRoot extends FrameLayout {
      * is opened from, so that it is not simply cut off the screen.
      */
     public void leave(Bitmap picture, Rect at, int millis) {
-        send(picture, at, at, true, millis, null);
+        send(picture, null, at, at, true, millis, null);
     }
 
-    private void send(Bitmap sprite, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
+    private void send(Bitmap sprite, Bitmap becomes, Rect from, Rect to, boolean fade, int millis, Runnable landed) {
         if (sprite == null || !Motion.on()) {
             if (landed != null) landed.run();
             return;
         }
         int[] at = new int[2];
         getLocationOnScreen(at);
-        final Flight f = new Flight(sprite, from, to, fade, at[0], at[1]);
+        final Flight f = new Flight(sprite, becomes, from, to, fade, at[0], at[1]);
         flights.add(f);
         f.run.setDuration(millis);
         f.run.setInterpolator(Motion.CURVE);
@@ -546,14 +581,16 @@ public final class HomeRoot extends FrameLayout {
 
     private final class Flight {
         final Bitmap sprite;
+        final Bitmap becomes;
         final RectF from = new RectF();
         final RectF to = new RectF();
         final boolean fade;
         final boolean still;
         final android.animation.ValueAnimator run = android.animation.ValueAnimator.ofFloat(0f, 1f);
 
-        Flight(Bitmap sprite, Rect from, Rect to, boolean fade, int dx, int dy) {
+        Flight(Bitmap sprite, Bitmap becomes, Rect from, Rect to, boolean fade, int dx, int dy) {
             this.sprite = sprite;
+            this.becomes = becomes;
             this.from.set(from);
             this.to.set(to);
             this.from.offset(-dx, -dy);
@@ -575,9 +612,18 @@ public final class HomeRoot extends FrameLayout {
             rect.set(from.left + (to.left - from.left) * t, from.top + (to.top - from.top) * t,
                     from.right + (to.right - from.right) * t, from.bottom + (to.bottom - from.bottom) * t);
             paint.setColor(0xFFFFFFFF);
-            paint.setAlpha(fade ? Math.round(255 * (1f - t * t * t)) : 255);
+            float whole = fade ? 1f - t * t * t : 1f;
             paint.setFilterBitmap(true);
-            c.drawBitmap(sprite, null, rect, paint);
+            // The icon is there before it lands; the mark goes as it comes.
+            float turned = becomes == null ? 0f : Math.min(1f, t * 1.25f);
+            if (turned > 0f) {
+                paint.setAlpha(Math.round(255 * whole * turned));
+                c.drawBitmap(becomes, null, rect, paint);
+            }
+            if (turned < 1f) {
+                paint.setAlpha(Math.round(255 * whole * (1f - turned)));
+                c.drawBitmap(sprite, null, rect, paint);
+            }
             paint.setAlpha(255);
         }
     }

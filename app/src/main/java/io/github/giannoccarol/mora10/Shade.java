@@ -9,6 +9,7 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.SparseArray;
 
@@ -131,6 +132,45 @@ public final class Shade {
             PICTURES.put(what, b);
         }
         draw(c, b, left - m, top - m, color);
+    }
+
+    private static final HashMap<Integer, Bitmap> PLATES = new HashMap<>();
+    private static final Rect PART = new Rect();
+
+    /**
+     * The shadow of a plate with round corners, of any size: blurred once for a small one, whose
+     * sides are then drawn out. It is made for what covers its middle.
+     */
+    public static void plate(Canvas c, float left, float top, float right, float bottom, float radius, float blur,
+            int color) {
+        int m = margin(blur);
+        // From its outer edge to where the side is the same all along.
+        int end = 2 * m + (int) Math.ceil(radius);
+        int key = Math.round(radius * 4f) << 12 | Math.round(blur * 4f);
+        Bitmap b = PLATES.get(key);
+        if (b == null) {
+            b = mask(2 * end + 1, 2 * end + 1);
+            BLUR.setColor(0xFF000000);
+            BLUR.setMaskFilter(new BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL));
+            new Canvas(b).drawRoundRect(m, m, 2 * end + 1 - m, 2 * end + 1 - m, radius, radius, BLUR);
+            PLATES.put(key, b);
+        }
+        INK.setColor(color);
+        // A plate too small for its corners has them drawn smaller.
+        float ex = Math.min(end, (right - left) / 2f + m);
+        float ey = Math.min(end, (bottom - top) / 2f + m);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                if (row == 1 && col == 1) continue;
+                PART.set(col == 0 ? 0 : col == 1 ? end : end + 1, row == 0 ? 0 : row == 1 ? end : end + 1,
+                        col == 0 ? end : col == 1 ? end + 1 : 2 * end + 1, row == 0 ? end : row == 1 ? end + 1 : 2 * end + 1);
+                AT.set(col == 0 ? left - m : col == 1 ? left - m + ex : right + m - ex,
+                        row == 0 ? top - m : row == 1 ? top - m + ey : bottom + m - ey,
+                        col == 0 ? left - m + ex : col == 1 ? right + m - ex : right + m,
+                        row == 0 ? top - m + ey : row == 1 ? bottom + m - ey : bottom + m);
+                if (AT.width() > 0f && AT.height() > 0f) c.drawBitmap(b, PART, AT, INK);
+            }
+        }
     }
 
     /** A shadow of a caller's own, if it is still in use somewhere. */

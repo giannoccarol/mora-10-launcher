@@ -20,8 +20,9 @@ public final class Prefs {
     public static final String FRAME_COLS = "frame_cols";
 
     /**
-     * Rows of frames on one screen: 0 (default) frames as large as on BB10, so that a second row
-     * may go on below the edge; 2 two whole rows; 3 smaller frames and more of them.
+     * Rows of frames on one screen: 0 frames as large as on BB10, so that a second row may go on
+     * below the edge; 2 two whole rows; 3 smaller frames and more of them. Not chosen, they are as
+     * large as on BB10 where two rows of that size fit, and two whole rows on a square screen.
      */
     public static final String FRAME_ROWS = "frame_rows";
 
@@ -31,6 +32,8 @@ public final class Prefs {
 
     /** Frames of the size BB10 gave them, whatever part of the last row that leaves below the edge. */
     public static boolean frameFull(Context c) {
+        // Two rows of them need a screen a quarter higher than it is wide, with the bars above and below.
+        if (!get(c).contains(FRAME_ROWS)) return Ui.screenH >= Ui.screenW * 1.25f;
         int v = get(c).getInt(FRAME_ROWS, 0);
         return v != 2 && v != 3;
     }

@@ -39,6 +39,7 @@ the listing; Italian is the translation.
 | [release-0.8.1.md](release-0.8.1.md) | Order inside folders, right dates in the Hub |
 | [release-0.8.2.md](release-0.8.2.md) | Four widgets made of a berry's grains; the list of widgets at once |
 | [release-0.8.3.md](release-0.8.3.md) | Back to Active Frames after every app; no black wallpaper on the way home; swipes that do not pull the notifications down |
+| [release-0.8.4.md](release-0.8.4.md) | A drop that runs along the menus; the bottom keys fly into their frame; two whole rows of frames on a square screen |
 | [../privacy.md](../privacy.md) · [../it/privacy.md](../it/privacy.md) | The privacy policy, published by GitHub Pages |
 | [graphics/](graphics/) | 512×512 icon and 1024×500 feature graphic (`tools/store/make_graphics.py`) |
 | [screenshots/](screenshots/) | Framed screenshots per language and the raw screens (`tools/store/`) |

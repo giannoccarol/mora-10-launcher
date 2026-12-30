@@ -282,6 +282,17 @@ margins) is worked out from the size of the view, never from a device name.
 - What opens something under a finger passes its touches through a `Stray` (frames, the keys of the
   dock), or drops the press after one touch slop by itself (`IconView`): Android takes any touch
   that ends on the view for a press, and a short or slanted swipe opened the app it was made on.
+- The rows of a side menu and of the search are lit by one drop, in `DropList`, which has all the
+  touches of its rows: a row (`DropList.Row`) draws itself at rest in `onDraw` and what it says in
+  the light in `drawLit`, and lights nothing by itself. A row that is bound to something else has to
+  say so (`changed`), or a finger that came down on one thing would take another. `HomeRoot.menuCame`
+  hands a side menu the finger that is still down from holding the home; an icon keeps its own,
+  which carries it. To see it: the home's menu by a held finger that then slides, an icon's menu on
+  the square screen down to Uninstall (it scrolls at its ends, and the drop turns red), a search
+  with more than a screen of results (the finger scrolls it), and the arrows.
+- `HomeActivity.launchIntent` opens what a key at the bottom asks for (the phone, the camera) in the
+  frame of the app that takes it. Without an app that Android would open by itself, and for a
+  gesture or a letter, it just starts it.
 - `Hints` says a line after a gesture that failed twice within a few seconds. `HomeRoot.watchMisses`
   only watches, like `watchTaps`, and `Pager.Listener.onPageKept` tells of a page let go too soon;
   what comes off calls `Hints.right`. To see them again: remove `gesture_hint_shown_0` to `_2` from

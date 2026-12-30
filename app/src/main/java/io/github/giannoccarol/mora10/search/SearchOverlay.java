@@ -32,6 +32,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.apps.AppInfo;
 import io.github.giannoccarol.mora10.SideMenu;
 import io.github.giannoccarol.mora10.Haptics;
+import io.github.giannoccarol.mora10.DropList;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
@@ -83,7 +84,7 @@ public final class SearchOverlay extends FrameLayout {
     private final ArrayList<Row> rowViews = new ArrayList<>();
     /** All the rows made so far, whether the last results needed them or not. */
     private final ArrayList<Row> madeRows = new ArrayList<>();
-    private final LinearLayout card;
+    private final DropList card;
     /** How the card is laid out now: a sign for each row, and whether a line stands under it. */
     private String laidOut = "";
     /** Everything the last query found; {@link #rows} is the part of it that fits on the screen. */
@@ -138,8 +139,9 @@ public final class SearchOverlay extends FrameLayout {
         LayoutParams slp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         slp.bottomMargin = Ui.u(BAR_H + MARGIN);
         addView(scroll, slp);
-        card = new LinearLayout(c);
-        card.setOrientation(LinearLayout.VERTICAL);
+        // One light for all the rows, that runs along with the finger. While there is more than
+        // the screen holds, a finger that slides scrolls it instead.
+        card = new DropList(c, look, 1);
         card.setBackground(look.sheet());
         card.setElevation(Ui.uf(14));
         card.setClickable(true);
@@ -681,7 +683,7 @@ public final class SearchOverlay extends FrameLayout {
      * the name of its kind, on the topmost row of a kind; or the mark of the kind the search is
      * narrowed to, among the kinds to choose from.
      */
-    private final class Row extends View {
+    private final class Row extends View implements DropList.Row {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
@@ -718,8 +720,7 @@ public final class SearchOverlay extends FrameLayout {
                     && TextUtils.equals(was.subtitle, r.subtitle) && TextUtils.equals(was.glyph, r.glyph);
             if (!same) {
                 // A finger that is on it came down on something else: letting go must not open this.
-                setPressed(false);
-                cancelLongPress();
+                card.changed(this);
             }
             boolean drawn = same && first == isFirst && chosen == isChosen && TextUtils.equals(kind, kindName)
                     && was.markAt == r.markAt && was.markLen == r.markLen;
@@ -743,29 +744,35 @@ public final class SearchOverlay extends FrameLayout {
         }
 
         @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            invalidate();
+        public boolean danger() {
+            return false;
         }
 
         @Override
         protected void onDraw(Canvas c) {
+            draw(c, getWidth(), false, look.accentFill, look.onAccent);
+        }
+
+        @Override
+        public void drawLit(Canvas c, int width, int fill, int ink) {
+            draw(c, width, true, fill, ink);
+        }
+
+        /** @param active on the drop, which is {@code fill}, in {@code litInk}; or at rest */
+        private void draw(Canvas c, int w, boolean active, int fill, int litInk) {
             if (result == null) return;
-            int w = getWidth();
             int h = getHeight();
-            boolean active = isFocused() || isPressed();
             // Enter runs the first result for as long as the typing goes on.
             boolean enterRunsThis = first && field.hasFocus();
             boolean quiet = (enterRunsThis || chosen) && !active;
             paint.setStyle(Paint.Style.FILL);
-            if (active || quiet) {
+            if (quiet) {
                 rect.set(Ui.uf(LIT_INSET), Ui.uf(1), w - Ui.uf(LIT_INSET), h - Ui.uf(1));
-                paint.setColor(active ? look.accentFill : look.tonal);
+                paint.setColor(look.tonal);
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
-                if (active) look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
             }
-            int ink = active ? look.onAccent : look.text;
-            int inkDim = active ? look.onAccent : quiet ? look.tonalText : look.textDim;
+            int ink = active ? litInk : look.text;
+            int inkDim = active ? litInk : quiet ? look.tonalText : look.textDim;
             // A row among the kinds to choose from is lower: its mark is smaller, to keep its room in the light.
             float s = Ui.uf(picking ? 46 : 54);
             float left = Ui.uf(24);
@@ -778,7 +785,7 @@ public final class SearchOverlay extends FrameLayout {
                 // The first result's key is in the accent, as the key at its end is.
                 boolean lit = enterRunsThis && !active;
                 rect.set(left, top, left + s, top + s);
-                paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f)
+                paint.setColor(active ? Ui.blend(fill, 0xFF000000, 0.16f)
                         : lit ? look.accentFill : chosen ? look.surface : look.key);
                 c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 if (lit) look.rim(c, rect, Ui.uf(Look.R_SMALL), paint, 1f);
@@ -799,7 +806,7 @@ public final class SearchOverlay extends FrameLayout {
                 float kw = Ui.uf(16) + g + Ui.uf(8) + tp.measureText(go) + Ui.uf(18);
                 float kh = Ui.uf(50);
                 rect.set(w - Ui.uf(22) - kw, (h - kh) / 2f, w - Ui.uf(22), (h + kh) / 2f);
-                paint.setColor(active ? Ui.blend(look.accentFill, 0xFF000000, 0.16f) : look.accentFill);
+                paint.setColor(active ? Ui.blend(fill, 0xFF000000, 0.16f) : look.accentFill);
                 c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
                 look.rim(c, rect, Ui.uf(Look.R_KEY), paint, 1f);
                 paint.setColor(look.onAccent);

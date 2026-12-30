@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.provider.AlarmClock;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import android.view.View;
 import android.widget.EditText;
 
 import io.github.giannoccarol.mora10.App;
@@ -235,14 +236,19 @@ public final class Shortcuts {
     }
 
     public static void run(HomeActivity home, String action) {
+        run(home, action, null);
+    }
+
+    /** @param source the key on the home that was pressed for it, which an app sets off from; or null */
+    public static void run(HomeActivity home, String action, View source) {
         if (action == null) return;
         if (action.startsWith("app:")) {
             AppInfo app = App.get().apps().get(action.substring(4));
-            if (app != null) home.launchApp(app, null);
+            if (app != null) home.launchApp(app, source);
             return;
         }
         if (action.startsWith("tel:")) {
-            home.startSafely(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", action.substring(4), null)), null);
+            home.launchIntent(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", action.substring(4), null)), source);
             return;
         }
         switch (action) {
@@ -269,34 +275,34 @@ public final class Shortcuts {
                 home.startSafely(new Intent(home, BedsideActivity.class), null);
                 break;
             case "act:phone":
-                home.startSafely(new Intent(Intent.ACTION_DIAL), null);
+                home.launchIntent(new Intent(Intent.ACTION_DIAL), source);
                 break;
             case "act:sms":
-                home.startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), null);
+                home.launchIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), source);
                 break;
             case "act:compose":
-                home.startSafely(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), null);
+                home.launchIntent(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), source);
                 break;
             case "act:contacts":
-                home.startSafely(new Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI), null);
+                home.launchIntent(new Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI), source);
                 break;
             case "act:browser":
-                home.startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER), null);
+                home.launchIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER), source);
                 break;
             case "act:calendar":
-                home.startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR), null);
+                home.launchIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR), source);
                 break;
             case "act:calculator":
-                home.startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR), null);
+                home.launchIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR), source);
                 break;
             case "act:clock":
-                home.startSafely(new Intent(AlarmClock.ACTION_SHOW_ALARMS), null);
+                home.launchIntent(new Intent(AlarmClock.ACTION_SHOW_ALARMS), source);
                 break;
             case "act:camera":
-                home.startSafely(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), null);
+                home.launchIntent(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), source);
                 break;
             case "act:settings":
-                home.startSafely(new Intent(android.provider.Settings.ACTION_SETTINGS), null);
+                home.launchIntent(new Intent(android.provider.Settings.ACTION_SETTINGS), source);
                 break;
             case "act:launcher_settings":
                 home.startSafely(new Intent(home, SettingsActivity.class), null);

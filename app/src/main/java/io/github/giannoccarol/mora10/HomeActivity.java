@@ -8,9 +8,11 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
@@ -1566,8 +1568,39 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                     });
             return;
         }
+        open(app, source, from -> startApp(app, from));
+    }
+
+    /**
+     * Opens what a key of the home asks for, the phone or the camera for one, as an app is opened:
+     * in the frame of the app that takes it. Where the system would ask which app, or when it is
+     * not asked by a key, it just opens.
+     *
+     * @param source the key; null for a gesture or a letter
+     */
+    public void launchIntent(final Intent intent, View source) {
+        AppInfo app = source == null ? null : takerOf(intent);
+        if (app == null) startSafely(intent, source);
+        else open(app, source, from -> startSafely(intent, from));
+    }
+
+    /** The app that the system would open for this, or null when that is not one app alone. */
+    private AppInfo takerOf(Intent intent) {
+        ResolveInfo r = getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        if (r == null || r.activityInfo == null) return null;
+        // One package can have two icons, the phone and the contacts: the one that is meant first.
+        AppInfo named = apps.get(new ComponentName(r.activityInfo.packageName, r.activityInfo.name).flattenToShortString());
+        return named != null ? named : apps.forPackage(r.activityInfo.packageName);
+    }
+
+    /** Starts something, growing out of this view. */
+    private interface Start {
+        boolean from(View source);
+    }
+
+    private void open(final AppInfo app, View source, final Start start) {
         if (!Prefs.bool(this, Prefs.LAUNCH_VIA_FRAMES, true)) {
-            if (startApp(app, source)) launched(app);
+            if (start.from(source)) launched(app);
             return;
         }
         if (launchingFrame != null) return;
@@ -1605,10 +1638,20 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         final boolean wasOnFrames = pager.current() == 0;
         // The icon that was touched, where it is now: it flies from here into its frame.
         Bitmap sprite = null;
+        Bitmap becomes = null;
         Rect from = null;
-        if (source instanceof IconView && source.isAttachedToWindow() && source.getWidth() > 0) {
-            sprite = ((IconView) source).snapshot();
-            from = sourceRect(source);
+        Dock.Button key = null;
+        if (source != null && source.isAttachedToWindow() && source.getWidth() > 0) {
+            if (source instanceof IconView) {
+                sprite = ((IconView) source).snapshot();
+                from = sourceRect(source);
+            } else if (source instanceof Dock.Button && Motion.on()) {
+                // A key of the bottom row: its mark turns into the icon of the app on the way.
+                key = (Dock.Button) source;
+                sprite = key.snapshot();
+                if (key.marked() && target.app != null) becomes = target.app.icon;
+                from = sourceRect(source);
+            }
         }
         // A picture of the page of icons as it is, without the icon that flies: it is left
         // where the page was and clears away, so the page is not simply cut off the screen.
@@ -1651,15 +1694,18 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             FrameView.artIn(slot, picture, line, to);
             FrameView waits = picture ? null : framesPage.viewFor(target.key());
             if (waits != null) waits.setAwaiting(true);
-            root.fly(sprite, from, to, picture, Motion.OPEN, () -> {
+            final Dock.Button left = key;
+            if (left != null) left.away(true);
+            root.fly(sprite, becomes, from, to, picture, Motion.OPEN, () -> {
                 if (waits != null) waits.setAwaiting(false);
+                if (left != null) left.away(false);
             });
         }
         // Long enough to see the frame all but arrive, short enough not to feel like waiting.
         root.postDelayed(() -> {
             if (launchingFrame != target) return;
             FrameView v = framesPage.viewFor(target.key());
-            if (!startApp(app, v)) {
+            if (!start.from(v)) {
                 launchingFrame = null;
                 tasks.refresh();
             }
@@ -1752,6 +1798,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         Rect r = new Rect();
         if (source instanceof IconView) {
             ((IconView) source).iconBounds(r);
+            r.offset(loc[0], loc[1]);
+        } else if (source instanceof Dock.Button) {
+            ((Dock.Button) source).art(r);
             r.offset(loc[0], loc[1]);
         } else if (source instanceof FrameView) {
             r.set(loc[0], loc[1], loc[0] + source.getWidth(), loc[1] + source.getHeight() - FrameView.footer());
@@ -2202,7 +2251,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     @Override
     public void onDockAction(String action, View source) {
-        Shortcuts.run(this, action);
+        Shortcuts.run(this, action, source);
     }
 
     @Override

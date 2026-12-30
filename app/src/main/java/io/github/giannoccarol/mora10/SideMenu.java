@@ -17,6 +17,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,7 +28,9 @@ import java.util.List;
 
 /**
  * The context menu that comes in from the right edge, as on BB10: a column of actions for the
- * thing that was held. It is a floating panel; each action carries its icon on a small key.
+ * thing that was held. It is a floating panel; each action carries its icon on a small key, and
+ * the one under the finger is lit by a drop that runs along with it ({@link DropList}). A finger
+ * that is still down from holding something can go on to the menu and take an action as it leaves.
  */
 public final class SideMenu extends FrameLayout {
     public static final class Action {
@@ -80,6 +83,7 @@ public final class SideMenu extends FrameLayout {
     public static final float ASIDE = 0.15f;
 
     private final LinearLayout panel;
+    private final DropList rows;
     private final ViewGroup root;
     private final Motion.Slide slide = new Motion.Slide(this::place);
     private final View restoreFocus;
@@ -87,6 +91,11 @@ public final class SideMenu extends FrameLayout {
     private final ColorDrawable scrim;
     private final int travel;
     private boolean closing;
+    // The finger that was down as the menu came in: where it was, and whether the rows know of it.
+    private boolean guided;
+    private boolean awaited;
+    private float guideX;
+    private float guideY;
 
     public static SideMenu current() {
         return current;
@@ -98,6 +107,7 @@ public final class SideMenu extends FrameLayout {
         root.addView(m, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         current = m;
         m.enter();
+        if (root instanceof HomeRoot) ((HomeRoot) root).menuCame(m);
         return m;
     }
 
@@ -129,14 +139,21 @@ public final class SideMenu extends FrameLayout {
         // Taking touches would make it take the focus too, and the arrows would never reach the actions.
         panel.setFocusable(false);
         Ui.pad(panel, 0, 10, 0, 6);
+        rows = new DropList(c, look, 4);
+        rows.ground(panel);
         if (title != null && title.length() > 0) {
             TextView t = Ui.line(c, 30, look.text, Ui.light);
             t.setText(title);
             Ui.pad(t, 28, 16, 24, 10);
+            // A finger may set off from the name too, and go on to the actions.
+            t.setOnTouchListener((v, e) -> {
+                float y = e.getY() + v.getTop() - ((View) rows.getParent()).getTop() - rows.getTop();
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) rows.await(e.getX(), y);
+                lead(e, e.getX(), y);
+                return true;
+            });
             panel.addView(t, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
-        LinearLayout rows = new LinearLayout(c);
-        rows.setOrientation(LinearLayout.VERTICAL);
         for (final Action a : actions) {
             Row r = new Row(c, a, look);
             r.setOnClickListener(v -> {
@@ -153,7 +170,14 @@ public final class SideMenu extends FrameLayout {
                 rows.addView(line, llp);
             }
         }
-        ScrollView sv = new ScrollView(c);
+        // The finger moves the drop; it scrolls the menu, when that is longer than the screen, at its ends.
+        ScrollView sv = new ScrollView(c) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent e) {
+                return false;
+            }
+        };
+        rows.scrolledBy(sv);
         sv.setFocusable(false);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(OVER_SCROLL_NEVER);
@@ -183,6 +207,39 @@ public final class SideMenu extends FrameLayout {
         });
     }
 
+    /**
+     * The finger that was down as the menu came in goes on here: it had held something, and is
+     * now on its way to an action. In coordinates of the whole screen of the home.
+     */
+    void guide(MotionEvent e) {
+        if (!guided) {
+            guided = true;
+            guideX = e.getX();
+            guideY = e.getY();
+        }
+        // The first moves may come before the menu has its place.
+        if (panel.getWidth() == 0) return;
+        // Where the panel will stand, not where it is on its way in.
+        float dx = panel.getLeft();
+        float dy = panel.getTop() + ((View) rows.getParent()).getTop() + rows.getTop();
+        if (!awaited) {
+            awaited = true;
+            rows.await(guideX - dx, guideY - dy);
+        }
+        lead(e, e.getX() - dx, e.getY() - dy);
+    }
+
+    /** A finger that did not come down on the actions, at this place of theirs. */
+    private void lead(MotionEvent e, float x, float y) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_CANCEL) {
+            rows.letGo();
+            return;
+        }
+        rows.follow(x, y);
+        if (action == MotionEvent.ACTION_UP) rows.leave();
+    }
+
     /** The panel, the veil and what is behind, with the menu this far in. */
     private void place(float in) {
         panel.setTranslationX(Motion.px(travel * (1f - in)));
@@ -194,11 +251,35 @@ public final class SideMenu extends FrameLayout {
         swipe.feel(this);
         slide.hold(0f);
         slide.open();
-        post(() -> {
-            ArrayList<View> f = new ArrayList<>();
-            panel.addFocusables(f, FOCUS_DOWN);
-            if (!f.isEmpty() && !isInTouchMode()) f.get(0).requestFocus();
-        });
+        post(this::focusFirst);
+    }
+
+    /** The first action, for who moves with the trackpad or the arrows. */
+    private void focusFirst() {
+        if (closing || isInTouchMode() || panel.hasFocus()) return;
+        ArrayList<View> f = new ArrayList<>();
+        panel.addFocusables(f, FOCUS_DOWN);
+        if (!f.isEmpty()) f.get(0).requestFocus();
+    }
+
+    /**
+     * The first arrow after a finger only leaves the touch mode, and Android then gives the focus to
+     * the first thing it finds in the window, which is behind the menu.
+     */
+    private final ViewTreeObserver.OnTouchModeChangeListener touchMode = in -> {
+        if (!in) post(this::focusFirst);
+    };
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnTouchModeChangeListener(touchMode);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnTouchModeChangeListener(touchMode);
+        super.onDetachedFromWindow();
     }
 
     public void dismiss() {
@@ -268,15 +349,14 @@ public final class SideMenu extends FrameLayout {
         return focused;
     }
 
-    /** One action: its icon on a small key, then its name. The whole row lights up when chosen. */
-    private static final class Row extends View {
+    /** One action: its icon on a small key, then its name. */
+    private static final class Row extends View implements DropList.Row {
         private final Action action;
         private final Look look;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path scratch = new Path();
         private final RectF rect = new RectF();
-        private final Motion.Level glow = Motion.Level.press(this);
 
         Row(Context c, Action a, Look look) {
             super(c);
@@ -292,30 +372,23 @@ public final class SideMenu extends FrameLayout {
         }
 
         @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            glow.set(isFocused() || isPressed());
-            invalidate();
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            glow.jump(isFocused() || isPressed());
+        public boolean danger() {
+            return action.danger;
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            int w = getWidth();
+            draw(c, getWidth(), action.danger ? look.dangerTonal : look.key, action.danger ? look.danger : look.text);
+        }
+
+        @Override
+        public void drawLit(Canvas c, int width, int fill, int ink) {
+            draw(c, width, Ui.blend(fill, 0xFF000000, 0.16f), ink);
+        }
+
+        private void draw(Canvas c, int w, int key, int ink) {
             int h = getHeight();
-            float lit = Math.max(0f, Math.min(1f, glow.get()));
             paint.setStyle(Paint.Style.FILL);
-            if (lit > 0f) {
-                rect.set(Ui.uf(Look.LIT_INSET), Ui.uf(4), w - Ui.uf(Look.LIT_INSET), h - Ui.uf(4));
-                paint.setColor(Ui.withAlpha(look.accentFill, lit));
-                c.drawRoundRect(rect, Ui.uf(Look.R_KEY), Ui.uf(Look.R_KEY), paint);
-                look.rim(c, rect, Ui.uf(Look.R_KEY), paint, lit);
-            }
             float chip = Ui.uf(50);
             float left = Ui.uf(22);
             float top = (h - chip) / 2f;
@@ -324,10 +397,8 @@ public final class SideMenu extends FrameLayout {
                 paint.setColor(0xFFFFFFFF);
                 c.drawBitmap(action.icon, null, rect, paint);
             }
-            paint.setColor(Ui.blend(action.danger ? look.dangerTonal : look.key,
-                    Ui.blend(look.accentFill, 0xFF000000, 0.16f), lit));
+            paint.setColor(key);
             if (action.icon == null) c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
-            int ink = Ui.blend(action.danger ? look.danger : look.text, look.onAccent, lit);
             paint.setColor(ink);
             if (action.icon == null && action.glyph != null) {
                 float g = Ui.uf(28);

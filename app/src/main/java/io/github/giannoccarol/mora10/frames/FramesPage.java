@@ -455,9 +455,10 @@ public final class FramesPage extends FrameLayout {
      * scrolling, as on its phones. Three in a row: everything stays on one page of two rows, as on
      * its wide square one; a seventh and an eighth frame are made room for by halving the height
      * of the last places, so that eight frames are four whole ones and four half ones.
-     * Two in a row are as large as BB10's: as high as they are wide on a square screen, where the
-     * second row goes on below the edge, and a quarter higher where there is room for that. In
-     * the settings two whole rows can be had instead.
+     * Two in a row are as large as BB10's, up to a quarter higher than they are wide, where two
+     * rows of them fit. On a square screen they do not: there the frames are lower, so that two
+     * rows are whole. The settings have BB10's size there too, where the second row goes on below
+     * the edge, and two whole rows on any screen.
      * With three rows chosen (Prefs.FRAME_ROWS) the page holds a third row of smaller frames: six
      * with two in a row, nine with three, and with three in a row the halving starts after nine.
      */

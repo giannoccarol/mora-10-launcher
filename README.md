@@ -77,7 +77,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   what does not fit to the next; back to the larger grid the pages are as they were.
 - **Bottom row**, drawn straight on the wallpaper: a shortcut in each corner and the page
   indicator between them. The corners are the phone and the camera out of the box; hold one to
-  make it any app, action or number.
+  make it any app, action or number. Pressed, its icon leaves the corner and flies into the Active
+  Frame of the app, as an icon of the pages does.
 - **A page indicator that is alive.** The marks swell while pages move. Lay a finger on them and
   they work as a lens: the mark under the finger grows, rises above it and shows its number, its
   neighbours make room, and sliding along the row flicks through the pages. Hold the finger still
@@ -85,6 +86,11 @@ all the apps and, when it is turned on and holds something, the page of widgets.
 - **An icon's menu**, by holding the icon and letting go where it is, or with the Menu key: what
   the app offers from its icon (a new chat, a new tab, up to four), then its details, where it
   stands and whether it is hidden. Holding the icon and moving it carries it, as before.
+- **Menus that follow the finger.** In the side menus and in the results of the search a drop of the
+  accent colour runs under the finger from row to row, with a light tap at each one, and what it is
+  on is taken as the finger leaves; beside the menu it takes nothing. On what deletes it turns red.
+  Hold an empty place of the home and slide without lifting: the menu that comes in goes on from
+  there. The trackpad and the arrows move the same drop.
 - **Unread counts** on icons, taken from the Hub.
 - **Apps on their way.** An app that is being installed has its place on the pages at once, faint,
   with a bar that fills as it arrives; it can be moved and put in a folder meanwhile, and stays
@@ -147,10 +153,10 @@ gives no picture of the app the tile shows its icon and, under it, the newest un
 that app: who wrote on one line, what they wrote on the next. Two in a row, four fill a page and the others are reached by scrolling; three in a row
 (a setting, and what a wide screen gets by itself), all of them stay on one page, the seventh and
 the eighth by halving the last places: eight frames are four whole ones and four half ones, as on
-BB10's wide square phone. The tiles are as large as BB10 made them: as high as they are wide on a
-square screen, where the second row goes on below the edge, and a little higher on a tall one. A
-setting makes it two whole rows, or three rows of smaller frames, six on a screen with two in a
-row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+BB10's wide square phone. On a tall screen the tiles are as large as BB10 made them, a little
+higher than they are wide; on a square one they are lower, so that two whole rows fit. A setting
+chooses BB10's size on a square screen too, where the second row then goes on below the edge, two
+whole rows anywhere, or three rows of smaller frames, six on a screen with two in a row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off). Home pressed on Active Frames goes to the apps, and
 from there back; a setting makes it go to Active Frames every time.
@@ -580,6 +586,10 @@ the notifications down or opens an app, and on Android 16 and later the wallpape
 black as Home is pressed:
 [0.8.3](docs/release/release-0.8.3.md). Checked on the emulators, not on a phone; sent for review to
 the closed test on Google Play on 30 December 2026.
+
+Version 0.8.4 has a drop of colour that runs under the finger along the menus and the results of the
+search, the two keys at the bottom that fly into their Active Frame, and two whole rows of frames on
+a square screen: [0.8.4](docs/release/release-0.8.4.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

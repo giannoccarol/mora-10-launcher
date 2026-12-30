@@ -5,7 +5,7 @@ permalink: /privacy
 
 # Mora 10 Launcher: privacy policy
 
-Last updated: 29 December 2026 · [Italiano](it/privacy)
+Last updated: 30 December 2026 · [Italiano](it/privacy)
 
 Mora 10 Launcher ("the launcher") is a home screen app for Android. It is made by Lorenzo
 Giannoccaro as an independent, non-commercial and open-source project; the source code is at
@@ -76,6 +76,10 @@ that are not from Google Play" below.
   action, off until you turn it on in Android's settings. It asks Android for no events and
   cannot read what is on the screen: it reads, keeps and sends nothing, and only locks the screen
   when a gesture, a key or a corner you set asks for it.
+- **Displaying over other apps, only if you turn on "Peek from other apps".** Android then lets the
+  launcher draw over the app in front. It draws a short line at the left edge of the screen and, when
+  you pull it in, the unread counts and the Hub. It gets only the touches made on that line, or on what
+  you pulled in, and it cannot see what the app shows.
 - **Your layout and settings**, kept in the launcher's private storage. "Save to a file" in the
   settings writes them to a file in the place you choose, only when you ask for it: which apps are
   on the home and where, folders, pinned and hidden apps, the settings, how the Hub treats each
@@ -123,8 +127,8 @@ for other builds, the text messages you send from the Hub, described above):
 
 ## Your choices
 
-You can turn off notification access, usage access, contacts, calendar and phone at any time in Android's
-settings, clear the Hub from the launcher's settings, or uninstall the launcher, which deletes
+You can turn off notification access, usage access, displaying over other apps, contacts, calendar and
+phone at any time in Android's settings, clear the Hub from the launcher's settings, or uninstall the launcher, which deletes
 everything it stored.
 
 ## Children

@@ -68,9 +68,13 @@ public final class FramesPage extends FrameLayout {
         return frames;
     }
 
-    /** The number of frames in a row may have been changed in the settings: lay them out again. */
+    /**
+     * The number of frames in a row, or the look of them, may have been changed in the settings:
+     * lay them out and draw them again.
+     */
     public void relayout() {
         grid.requestLayout();
+        for (int i = 0; i < grid.getChildCount(); i++) grid.getChildAt(i).invalidate();
     }
 
     @Override
@@ -79,6 +83,7 @@ public final class FramesPage extends FrameLayout {
         // Tile height follows the page height (two or three rows per page): lay the grid out
         // again when the page is resized, for instance while a soft keyboard comes and goes.
         viewport = h;
+        FrameSlots.seen(h);
         post(grid::requestLayout);
     }
 
@@ -362,10 +367,10 @@ public final class FramesPage extends FrameLayout {
                 to = at + 1;
                 break;
             case KeyEvent.KEYCODE_DPAD_UP:
-                to = at - grid.cols();
+                to = at - grid.slots().cols;
                 break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                to = at + grid.cols();
+                to = at + grid.slots().cols;
                 break;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_DPAD_CENTER:
@@ -450,29 +455,16 @@ public final class FramesPage extends FrameLayout {
         out.offset(loc[0], loc[1]);
     }
 
-    /**
-     * The frames, laid out as BB10 did. Two in a row: four fill a page and the rest is reached by
-     * scrolling, as on its phones. Three in a row: everything stays on one page of two rows, as on
-     * its wide square one; a seventh and an eighth frame are made room for by halving the height
-     * of the last places, so that eight frames are four whole ones and four half ones.
-     * Two in a row are as large as BB10's, up to a quarter higher than they are wide, where two
-     * rows of them fit. On a square screen they do not: there the frames are lower, so that two
-     * rows are whole. The settings have BB10's size there too, where the second row goes on below
-     * the edge, and two whole rows on any screen.
-     * With three rows chosen (Prefs.FRAME_ROWS) the page holds a third row of smaller frames: six
-     * with two in a row, nine with three, and with three in a row the halving starts after nine.
-     */
+    /** The frames, each where {@link FrameSlots} says. */
     private final class Grid extends ViewGroup {
         Grid(Context context) {
             super(context);
             setClipChildren(false);
         }
 
-        /** Height of a frame for its width where the screen is tall: BB10's 604 for 492. */
-        private static final float UPRIGHT = 604f / 492f;
-
-        private int cols() {
-            return Prefs.frameCols(getContext());
+        private FrameSlots slots() {
+            return new FrameSlots(getContext(), getWidth() > 0 ? getWidth() : Ui.screenW,
+                    viewport > 0 ? viewport : Ui.u(580));
         }
 
         /** The place a frame of the list stands in: its own, or the one it has while one is carried. */
@@ -511,109 +503,34 @@ public final class FramesPage extends FrameLayout {
             }
         }
 
-        private int rows() {
-            return Prefs.frameRows(getContext());
-        }
-
-        private int gap() {
-            return Ui.u(cols() == 3 ? 12 : 18);
-        }
-
-        private int side() {
-            if (cols() == 3) return Ui.u(Ui.widthUnits() < 620 ? 12 : 18);
-            return Ui.widthUnits() < 620 ? Ui.u(18) : Ui.u(41);
-        }
-
-        private int top() {
-            return Ui.u(10);
-        }
-
         void put(View v) {
             addViewInLayout(v, -1, new LayoutParams(1, 1), true);
         }
 
-        private int tileW(int w) {
-            int n = cols();
-            return (w - 2 * side() - (n - 1) * gap()) / n;
-        }
-
-        private int tileH() {
-            int page = viewport > 0 ? viewport : Ui.u(580);
-            if (cols() == 2 && Prefs.frameFull(getContext())) {
-                int wide = tileW(getWidthOrScreen());
-                int two = (page - 2 * top() - gap()) / 2;
-                int full = Math.max(wide, Math.min(two, Math.round(wide * UPRIGHT)));
-                // On a page lower than one of them (a phone on its side) it is as high as the page.
-                return Math.min(full, Math.max(Ui.u(120), page - 2 * top()));
-            }
-            // Two rows fill the page, or three when chosen. With two in a row the tiles stay close
-            // to the shape of the square device's; with three they are upright, as on the wide one.
-            int r = rows();
-            int h = Math.max(Ui.u(r == 3 ? 96 : 120), (page - 2 * top() - (r - 1) * gap()) / r);
-            int max = Math.round(tileW(getWidthOrScreen()) * (cols() == 3 ? 1.35f : 0.83f));
-            return Math.min(h, max);
-        }
-
-        private int getWidthOrScreen() {
-            return getWidth() > 0 ? getWidth() : Ui.screenW;
-        }
-
-        /** Where frame {@code index} of {@code count} stands. */
         void slot(int index, int count, Rect out) {
-            int n = cols();
-            int w = getWidthOrScreen();
-            int tw = tileW(w);
-            int th = tileH();
-            int place = index;
-            int half = 0;
-            if (n == 3) {
-                int places = n * rows();
-                // So many of the last places hold two frames, one above the other.
-                int split = Math.max(0, Math.min(count, places * 2) - places);
-                int whole = places - split;
-                if (index >= whole + split) {
-                    place = index - split;
-                    half = 2;
-                } else if (index >= whole) {
-                    half = 1;
-                }
-                place = Math.min(place, places - 1);
-            }
-            int col = place % n;
-            int row = place / n;
-            int left = side() + col * (tw + gap());
-            int top = top() + row * (th + gap());
-            if (half == 0) {
-                out.set(left, top, left + tw, top + th);
-            } else {
-                int hh = (th - gap()) / 2;
-                if (half == 1) out.set(left, top, left + tw, top + hh);
-                else out.set(left, top + th - hh, left + tw, top + th);
-            }
+            slots().slot(index, count, out);
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int w = MeasureSpec.getSize(widthMeasureSpec);
-            int n = cols();
             int count = getChildCount();
-            int rows = n == 3 ? Math.min(rows(), (count + n - 1) / n) : (count + 1) / 2;
-            int th = tileH();
+            FrameSlots slots = slots();
             Rect rc = new Rect();
             for (int i = 0; i < count; i++) {
-                slot(placeOf(i), count, rc);
+                slots.slot(placeOf(i), count, rc);
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
             }
-            setMeasuredDimension(w, rows == 0 ? 0 : 2 * top() + rows * th + (rows - 1) * gap());
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), slots.height(count));
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             Rect rc = new Rect();
             int count = getChildCount();
+            FrameSlots slots = slots();
             for (int i = 0; i < count; i++) {
-                slot(placeOf(i), count, rc);
+                slots.slot(placeOf(i), count, rc);
                 View v = getChildAt(i);
                 v.measure(MeasureSpec.makeMeasureSpec(rc.width(), MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(rc.height(), MeasureSpec.EXACTLY));
@@ -652,10 +569,11 @@ public final class FramesPage extends FrameLayout {
             int i = indexOfChild(focused);
             int n = getChildCount();
             if (i < 0) return super.focusSearch(focused, direction);
-            if (cols() == 3) {
+            FrameSlots slots = slots();
+            if (slots.cols == 3) {
                 View next = nearest(focused, direction);
                 if (next != null) return next;
-                int col = Math.max(0, Math.min(2, focused.getLeft() / Math.max(1, tileW(getWidthOrScreen()) + gap())));
+                int col = Math.max(0, Math.min(2, focused.getLeft() / Math.max(1, slots.tileW() + slots.gap())));
                 switch (direction) {
                     case FOCUS_LEFT:
                         home.openHub(true);

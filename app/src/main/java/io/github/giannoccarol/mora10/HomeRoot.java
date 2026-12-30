@@ -60,7 +60,8 @@ public final class HomeRoot extends FrameLayout {
     /** How far from the left edge a finger may come down to draw the Hub in from any page. */
     private static final int EDGE = 30;
     /** Width of the strip of the peek. */
-    private final float peekWidth = Ui.uf(92);
+    private final float peekWidth = Ui.uf(PeekStrip.WIDTH);
+    private final PeekStrip marks = new PeekStrip();
     /** How much of the strip a drag of the Hub has brought in, in pixels, and how much it may. */
     private float strip;
     private float room;
@@ -921,11 +922,6 @@ public final class HomeRoot extends FrameLayout {
         return Math.max(strip, peekWidth * shown);
     }
 
-    /** How many marks the strip has room for. */
-    private int marks() {
-        return Math.min(peek.size(), Math.max(1, (int) (getHeight() / Ui.uf(104))));
-    }
-
     private void drawPeek(Canvas c) {
         float lead = lead();
         if (lead <= 0f || peekLook == null) return;
@@ -933,37 +929,7 @@ public final class HomeRoot extends FrameLayout {
         float right = Motion.px(home.hubProgress() * getWidth() + lead);
         c.save();
         c.clipRect(edge, 0, right, getHeight());
-        paint.setStyle(Paint.Style.FILL);
-        // On the wallpaper, as the page marks and the names of the icons: white, with a shadow.
-        final int dark = 0xB0000000;
-        float step = Ui.uf(104);
-        int n = marks();
-        float top = (getHeight() - n * step) / 2f;
-        float s = Ui.uf(46);
-        for (int i = 0; i < n; i++) {
-            Accounts.Account a = peek.get(i);
-            float cx = right - peekWidth / 2f;
-            float cy = top + i * step + step / 2f;
-            if (a.icon != null) {
-                rect.set(cx - s / 2, cy - s / 2 - Ui.uf(10), cx + s / 2, cy + s / 2 - Ui.uf(10));
-                Shade.picture(c, a.icon, rect.left, rect.top + Ui.uf(1), s, Ui.uf(4), dark);
-                paint.setColor(0xFFFFFFFF);
-                c.drawBitmap(a.icon, null, rect, paint);
-            } else if (a.glyph != null) {
-                Shade.glyph(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(9), s, 1.8f, Ui.uf(4), dark);
-                paint.setColor(0xFFFFFFFF);
-                Glyph.draw(c, a.glyph, cx - s / 2, cy - s / 2 - Ui.uf(10), s, paint, 1.8f, scratch);
-            }
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFFFFFFF);
-            paint.setTypeface(Ui.semibold);
-            paint.setTextSize(Ui.uf(23));
-            paint.setTextAlign(Paint.Align.CENTER);
-            String count = String.valueOf(a.unread);
-            Shade.word(c, count, cx, cy + s / 2 + Ui.uf(17), paint, Ui.uf(4), dark);
-            c.drawText(count, cx, cy + s / 2 + Ui.uf(16), paint);
-            paint.setTextAlign(Paint.Align.LEFT);
-        }
+        marks.draw(c, peek, right - peekWidth / 2f, getHeight(), 0xFFFFFFFF, true);
         c.restore();
     }
 }

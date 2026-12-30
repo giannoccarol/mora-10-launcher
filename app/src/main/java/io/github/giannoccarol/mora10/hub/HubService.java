@@ -12,6 +12,7 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.EdgePeek;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -84,6 +85,8 @@ public final class HubService extends NotificationListenerService {
     public void onListenerConnected() {
         instance = this;
         sync();
+        // The launcher may have been started for this alone, with an app in front.
+        EdgePeek.follow();
     }
 
     @Override

@@ -49,6 +49,8 @@ public final class Look {
     /** The accent as a fill and the ink on it: the same in every theme, and on the home. */
     private static volatile int fill = Accent.BLUE;
     private static volatile int ink = 0xFFFFFFFF;
+    /** 0 while the counts have no colour of their own. */
+    private static volatile int count;
 
     /** The accent as a fill, for what is drawn on the home and has no look of its own. */
     public static int fill() {
@@ -65,8 +67,29 @@ public final class Look {
         return Accent.lost(fill, Ui.BG) ? Accent.words(fill, true, Ui.BG) : fill;
     }
 
+    /** The counts of what is new on the home: in the accent, or in a colour chosen for them alone. */
+    public static int count() {
+        return count == 0 ? fill : count;
+    }
+
+    /** What is written on {@link #count()}. */
+    public static int countInk() {
+        return Accent.ink(count());
+    }
+
+    /** The same for a dot, which has nothing written on it. */
+    static int countDot() {
+        return count == 0 ? dot() : count;
+    }
+
+    /** The thin line of {@link #rimOnHome}, round a count. */
+    public static void rimOnCount(Canvas c, float x, float y, float radius, Paint p, float amount) {
+        if (Accent.lost(count(), Ui.BG)) rim(c, x - radius, y - radius, x + radius, y + radius, radius, p, 0x80FFFFFF, amount);
+    }
+
     /** Takes the accent from the settings: at the start, and each time a look is made. */
-    static void readAccent(Context c) {
+    public static void readAccent(Context c) {
+        count = Prefs.get(c).getInt(Prefs.COUNT_COLOUR, 0);
         int chosen = Prefs.accent(c);
         if (chosen == fill) return;
         ink = Accent.ink(chosen);

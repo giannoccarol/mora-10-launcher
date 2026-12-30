@@ -13,6 +13,7 @@ import android.text.TextUtils;
 import android.widget.EditText;
 
 import io.github.giannoccarol.mora10.App;
+import io.github.giannoccarol.mora10.EdgePeek;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Prefs;
 import io.github.giannoccarol.mora10.R;
@@ -21,6 +22,7 @@ import io.github.giannoccarol.mora10.hub.AccountRules;
 import io.github.giannoccarol.mora10.hub.Agenda;
 import io.github.giannoccarol.mora10.hub.Accounts;
 import io.github.giannoccarol.mora10.hub.Diag;
+import io.github.giannoccarol.mora10.hub.HubApps;
 import io.github.giannoccarol.mora10.hub.HubItem;
 import io.github.giannoccarol.mora10.hub.HubStore;
 import io.github.giannoccarol.mora10.hub.People;
@@ -44,6 +46,10 @@ final class HubSettings {
         a.accentRow();
 
         a.header(R.string.set_grp_hub_accounts);
+        int off = store.hiddenPackages().size();
+        a.row(a.getString(R.string.hub_apps), a.getString(R.string.set_hub_apps_sum), off == 0
+                ? a.getString(R.string.set_hub_apps_all) : a.getString(R.string.set_hub_apps_off, off),
+                () -> HubApps.show(a, store, a::build));
         int accounts = Accounts.build(a, store, true).size() - 1;
         a.row(a.getString(R.string.hub_accounts), a.getString(R.string.set_hub_accounts_sum), String.valueOf(accounts),
                 () -> showAccounts(a));
@@ -52,12 +58,14 @@ final class HubSettings {
         int senders = store.senderRules().size();
         a.row(a.getString(R.string.set_hub_senders), a.getString(R.string.set_hub_senders_sum), String.valueOf(senders),
                 () -> showSenders(a));
-        a.row(a.getString(R.string.set_hub_hidden), a.getString(R.string.set_hub_hidden_sum),
-                String.valueOf(store.hiddenPackages().size()), () -> chooseHidden(a));
 
         a.header(R.string.set_grp_hub_list);
         a.pickOne(R.string.set_hub_start, Prefs.HUB_START, Glyph.LIST,
                 new int[] {R.string.set_hub_start_all, R.string.hub_priority});
+        a.pickOne(R.string.set_hub_rows, Prefs.HUB_ROWS, Glyph.LIST,
+                new int[] {R.string.set_auto_short, R.string.set_hub_rows_1, R.string.set_hub_rows_2, R.string.set_hub_rows_3},
+                new int[] {R.string.set_hub_rows_0_sum, R.string.set_hub_rows_1_sum, R.string.set_hub_rows_2_sum,
+                        R.string.set_hub_rows_3_sum});
         a.toggle(R.string.set_hub_silent, R.string.set_hub_silent_sum, Prefs.HUB_SILENT, false);
         a.toggle(R.string.set_hub_mark, R.string.set_hub_mark_sum, Prefs.HUB_MARK_READ, true);
         a.toggle(R.string.set_hub_stacks, R.string.set_hub_stacks_sum, Prefs.HUB_STACKS, true);
@@ -71,6 +79,21 @@ final class HubSettings {
         a.header(R.string.set_grp_hub_gestures);
         a.toggle(R.string.set_hub_row_swipe, R.string.set_hub_row_swipe_sum, Prefs.HUB_ROW_SWIPE,
                 Prefs.HUB_ROW_SWIPE_DEFAULT);
+        final boolean edge = EdgePeek.on(a);
+        a.row(a.getString(R.string.set_edge_peek), a.getString(R.string.set_edge_peek_sum), a.yesNo(edge), () -> {
+            if (edge || EdgePeek.allowed(a)) {
+                Prefs.put(a, Prefs.EDGE_PEEK, !edge);
+                EdgePeek.follow();
+                a.build();
+                return;
+            }
+            Sheet.confirm(a, a.getString(R.string.set_edge_peek), a.getString(R.string.set_edge_peek_text),
+                    a.getString(R.string.lock_explain_open), false, () -> {
+                        Prefs.put(a, Prefs.EDGE_PEEK, true);
+                        a.open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.fromParts("package", a.getPackageName(), null)));
+                    });
+        });
         a.pickOne(R.string.set_hub_full_swipe, Prefs.HUB_SWIPE_ACTION, Glyph.FORWARD,
                 new int[] {R.string.set_hub_full_delete, R.string.set_hub_full_later, R.string.set_hub_full_flag,
                         R.string.set_hub_full_none});
@@ -190,23 +213,6 @@ final class HubSettings {
             said.add(Accounts.label(a, r.pkg));
             s.choice(null, Accounts.icon(a, r.pkg), r.name, TextUtils.join(" · ", said), false, () -> {
                 store.clearSenderRule(r.key);
-                a.build();
-            });
-        }
-        s.show();
-    }
-
-    private static void chooseHidden(final SettingsActivity a) {
-        final HubStore store = App.get().hub();
-        final ArrayList<String> pkgs = new ArrayList<>(store.hiddenPackages());
-        if (pkgs.isEmpty()) {
-            Sheet.tell(a, a.getString(R.string.set_hub_hidden), a.getString(R.string.set_hub_hidden_none));
-            return;
-        }
-        Sheet s = new Sheet(a, a.getString(R.string.set_hub_hidden_show));
-        for (final String pkg : pkgs) {
-            s.choice(null, Accounts.icon(a, pkg), Accounts.label(a, pkg), null, false, () -> {
-                store.setHidden(pkg, false);
                 a.build();
             });
         }

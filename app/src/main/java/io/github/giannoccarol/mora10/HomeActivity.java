@@ -177,6 +177,11 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private int hubSpent;
     private final Runnable onHubChanged = this::onHubChanged;
 
+    /** In the intent that brings the home up with the Hub open. */
+    static final String HUB = "hub";
+    /** When that last happened. */
+    private long pulledAt = -10000;
+
     // ---- life cycle ----------------------------------------------------------------------
 
     @Override
@@ -185,7 +190,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         Ui.init(this);
         madeWith = Ui.regular;
         madeWithoutStatus = Bars.hidesStatus(this);
-        madeIn = Prefs.accent(this);
+        madeIn = Prefs.colours(this);
         apps = App.get().apps();
         tasks = App.get().tasks();
         hubStore = App.get().hub();
@@ -252,6 +257,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
 
         if (Priv.canRemoteAnimate(this)) remoteHome = RemoteAnim.registerHome(this, this);
+        if (savedInstanceState == null && getIntent().getBooleanExtra(HUB, false)) root.post(this::hubAtOnce);
     }
 
     private int dimColor() {
@@ -297,15 +303,16 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onStart() {
         super.onStart();
         started = true;
+        EdgePeek.home(this, true);
         // Another font was chosen in the settings: every text on the home is made again with it.
         Ui.fonts(this);
         // The same when the status bar was turned off or on: the window is laid out another way.
         // And when the accent is another, or an arrangement was brought back from a file.
         if (madeWith != Ui.regular || madeWithoutStatus != Bars.hidesStatus(this)
-                || madeIn != Prefs.accent(this) || outdated()) {
+                || madeIn != Prefs.colours(this) || outdated()) {
             madeWith = Ui.regular;
             madeWithoutStatus = Bars.hidesStatus(this);
-            madeIn = Prefs.accent(this);
+            madeIn = Prefs.colours(this);
             recreate();
         }
         // Icons in another style, or in other colours: they are drawn again.
@@ -401,6 +408,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     protected void onStop() {
         started = false;
+        EdgePeek.home(this, false);
         widgetsPage.setShown(false);
         widgetHost.stop();
         backdrop.drop();
@@ -452,6 +460,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!Intent.ACTION_MAIN.equals(intent.getAction())) return;
+        if (intent.getBooleanExtra(HUB, false)) {
+            hubAtOnce();
+            return;
+        }
         // A Home press reaches an activity that is already in front right after pausing it. One
         // that was behind another app was stopped, or (under a see-through window) paused long ago.
         // A gesture that swipes an app away brings the launcher in front before the intent comes:
@@ -491,8 +503,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         backdrop.clear();
     }
 
-    /** Closes whatever is temporarily on top of the home: search, folder, menu, edit mode. */
+    /** Closes whatever is temporarily on top of the home: a panel, search, folder, menu, edit mode. */
     private void closeTransient() {
+        Sheet.leave(this);
         if (SideMenu.current() != null) SideMenu.current().dismiss();
         if (search != null) closeSearch();
         if (folder != null) closeFolder();
@@ -1975,10 +1988,12 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public Rect prepareHome(int taskId) {
         closeTransient();
-        hubSlide.stop();
-        setHubProgress(0f);
-        root.hubRests();
-        setHubOpen(false);
+        if (SystemClock.uptimeMillis() - pulledAt > 1000) {
+            hubSlide.stop();
+            setHubProgress(0f);
+            root.hubRests();
+            setHubOpen(false);
+        }
         showFramesNow();
         // The app that is being left becomes the first frame after the pinned ones, or goes back
         // to its own place if it is pinned; make room for it straight away.
@@ -2013,6 +2028,48 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     // ---- hub -----------------------------------------------------------------------------
+
+    /**
+     * Pulled in from the edge of another app ({@link EdgePeek}): the Hub is simply there, under the
+     * ground that came in with the finger. The app that is left behind has its frame.
+     */
+    private void hubAtOnce() {
+        cameBackAt = 0;
+        pulledAt = SystemClock.uptimeMillis();
+        closeTransient();
+        startOnFrames = true;
+        showFramesNow();
+        hub();
+        hubSlide.stop();
+        root.hubRests();
+        setHubProgress(1f);
+        finishHub(true, false);
+        // Not before Android has finished sending the app away under it.
+        root.postDelayed(EdgePeek::arrived, 350);
+    }
+
+    /**
+     * The Hub as it is now, drawn while the home is out of sight.
+     *
+     * @param width of the screen: a home that was laid out for another has no picture to give
+     * @param at is given where on the screen it belongs
+     */
+    android.graphics.Picture pictureOfHub(int width, int[] at) {
+        int w = root.getWidth();
+        int h = root.getHeight();
+        if (hub == null || isDestroyed() || w != width || h == 0) return null;
+        hub.refresh();
+        // Out of sight nothing is laid out by itself.
+        hub.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        hub.layout(0, 0, w, h);
+        root.getLocationInWindow(at);
+        android.graphics.Picture p = new android.graphics.Picture();
+        hub.draw(p.beginRecording(w, h));
+        p.endRecording();
+        return p;
+    }
+
 
     public void setHubProgress(float p) {
         hubProgress = p;

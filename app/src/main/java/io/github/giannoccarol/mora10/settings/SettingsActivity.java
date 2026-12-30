@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -36,6 +37,7 @@ import io.github.giannoccarol.mora10.Berry;
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
 import io.github.giannoccarol.mora10.Dock;
+import io.github.giannoccarol.mora10.EdgePeek;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.KeyButton;
@@ -169,6 +171,8 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Back from Android's settings, where it may just have been allowed.
+        EdgePeek.follow();
         build();
     }
 
@@ -804,6 +808,7 @@ public final class SettingsActivity extends Activity {
                 picked == 0 ? null : String.valueOf(picked), () -> IconPicks.choose(c, all, this::build));
         toggle(R.string.set_icon_labels, R.string.set_icon_labels_sum, Prefs.ICON_LABELS, true);
         toggle(R.string.set_badges, R.string.set_badges_sum, Prefs.SHOW_BADGES, true);
+        row(getString(R.string.set_count_colour), getString(R.string.set_count_colour_sum), countName(), this::chooseCounts);
 
         header(R.string.set_grp_frequent);
         toggle(R.string.set_frequent, R.string.set_frequent_sum, Prefs.FREQUENT_PAGE, true);
@@ -1028,21 +1033,7 @@ public final class SettingsActivity extends Activity {
         final Runnable show = () -> preview.set(Prefs.cols(c), Prefs.rows(c), Prefs.iconPercent(c),
                 Prefs.bool(c, Prefs.ICON_LABELS, true));
         show.run();
-        if (s.wide()) {
-            // Beside each other where the screen is no taller than wide.
-            LinearLayout both = new LinearLayout(c);
-            both.setOrientation(LinearLayout.HORIZONTAL);
-            both.setGravity(Gravity.CENTER_VERTICAL);
-            both.addView(preview, new LinearLayout.LayoutParams(Ui.u(200), Ui.u(214)));
-            LinearLayout col = new LinearLayout(c);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(Ui.u(14), 0, 0, 0);
-            both.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            s.view(both, ViewGroup.LayoutParams.WRAP_CONTENT);
-            s.into(col);
-        } else {
-            s.view(preview, Ui.u(250));
-        }
+        beside(s, preview);
 
         final String[] cols = {"3", "4", "5", "6", "7"};
         s.keys(getString(R.string.set_grid_cols), cols, Prefs.cols(c) - 3, i -> {
@@ -1165,45 +1156,10 @@ public final class SettingsActivity extends Activity {
         header(0);
         toggle(R.string.set_launch_frames, R.string.set_launch_frames_sum, Prefs.LAUNCH_VIA_FRAMES, true);
         toggle(R.string.set_home_frames, R.string.set_home_frames_sum, Prefs.HOME_TO_FRAMES, false);
-        final int chosen = Prefs.get(c).getInt(Prefs.FRAME_COLS, 0);
-        // What two or three in a row give depends on the rows on a screen.
-        final boolean threeRows = Prefs.frameRows(c) == 3;
-        final int twoSum = threeRows ? R.string.set_frames_cols_2_rows3_sum : R.string.set_frames_cols_2_sum;
-        final int threeSum = threeRows ? R.string.set_frames_cols_3_rows3_sum : R.string.set_frames_cols_3_sum;
-        row(getString(R.string.set_frames_cols), getString(Prefs.frameCols(c) == 3 ? threeSum : twoSum),
-                chosen == 2 || chosen == 3 ? String.valueOf(chosen) : getString(R.string.set_auto, Prefs.frameCols(c)),
-                () -> {
-                    Sheet s = new Sheet(c, getString(R.string.set_frames_cols));
-                    final int[] values = {0, 2, 3};
-                    final String[] names = {getString(R.string.set_auto_short), "2", "3"};
-                    final int[] sums = {R.string.set_frames_cols_auto_sum, twoSum, threeSum};
-                    for (int i = 0; i < values.length; i++) {
-                        final int v = values[i];
-                        s.choice(Glyph.FRAMES, null, names[i], getString(sums[i]), v == (chosen == 2 || chosen == 3
-                                ? chosen : 0), () -> {
-                                    Prefs.put(c, Prefs.FRAME_COLS, v);
-                                    build();
-                                });
-                    }
-                    s.show();
-                });
         final int rows = Prefs.frameFull(c) ? 0 : Prefs.frameRows(c);
-        final int[] values = {0, 2, 3};
-        final String[] names = {getString(R.string.set_frames_rows_bb10), "2", "3"};
-        final int[] sums = {R.string.set_frames_rows_bb10_sum, R.string.set_frames_rows_2_sum,
-                R.string.set_frames_rows_3_sum};
-        final int now = rows == 0 ? 0 : rows - 1;
-        row(getString(R.string.set_frames_rows), getString(sums[now]), names[now], () -> {
-                    Sheet s = new Sheet(c, getString(R.string.set_frames_rows));
-                    for (int i = 0; i < values.length; i++) {
-                        final int v = values[i];
-                        s.choice(Glyph.FRAMES, null, names[i], getString(sums[i]), v == rows, () -> {
-                            Prefs.put(c, Prefs.FRAME_ROWS, v);
-                            build();
-                        });
-                    }
-                    s.show();
-                });
+        row(getString(R.string.set_frames_look), getString(R.string.set_frames_look_sum),
+                rows == 0 ? getString(R.string.set_frames_rows_bb10) : Prefs.frameCols(c) + " × " + rows,
+                this::chooseFrames);
         boolean privileged = Priv.canListTasks(c);
         boolean usage = Priv.usageAccess(c);
         header(R.string.set_grp_frames_show);
@@ -1219,6 +1175,111 @@ public final class SettingsActivity extends Activity {
             toggle(R.string.set_frames_limit, R.string.set_frames_limit_sum, Prefs.FRAME_LIMIT_CLOSE, true);
             row(getString(R.string.set_priv_details), privDetails(), null, null);
         }
+    }
+
+    /**
+     * How many frames there are in a row and on a screen, their icon and their ground, in one panel
+     * with a small phone that shows them as they are being chosen. Every key takes effect at once.
+     */
+    private void chooseFrames() {
+        final Context c = this;
+        final Sheet s = new Sheet(c, getString(R.string.set_frames_look));
+        final FramesPreview preview = new FramesPreview(c);
+        preview.update();
+        beside(s, preview);
+
+        final int[] cols = {0, 2, 3};
+        s.keys(getString(R.string.set_frames_cols), new String[] {getString(R.string.set_auto_short), "2", "3"},
+                place(cols, Prefs.get(c).getInt(Prefs.FRAME_COLS, 0)), i -> {
+                    Prefs.put(c, Prefs.FRAME_COLS, cols[i]);
+                    preview.update();
+                });
+        final int[] rows = {0, 2, 3};
+        s.keys(getString(R.string.set_frames_rows), new String[] {getString(R.string.set_frames_rows_bb10), "2", "3"},
+                Prefs.frameFull(c) ? 0 : place(rows, Prefs.frameRows(c)), i -> {
+                    Prefs.put(c, Prefs.FRAME_ROWS, rows[i]);
+                    preview.update();
+                });
+        s.keys(getString(R.string.set_frames_icon), new String[] {getString(R.string.set_frames_icon_0),
+                getString(R.string.set_frames_icon_1), getString(R.string.set_frames_icon_2)},
+                Math.max(0, Math.min(2, Prefs.get(c).getInt(Prefs.FRAME_ICON, 0))), i -> {
+                    Prefs.put(c, Prefs.FRAME_ICON, i);
+                    preview.update();
+                });
+        final int[] clear = {0, 25, 50, 75};
+        s.keys(getString(R.string.set_frames_clear), new String[] {"0", "25", "50", "75"},
+                place(clear, Prefs.get(c).getInt(Prefs.FRAME_CLEAR, 0)), i -> {
+                    Prefs.put(c, Prefs.FRAME_CLEAR, clear[i]);
+                    preview.update();
+                });
+        s.into(null);
+        s.key(getString(R.string.done), true, false, null);
+        s.onClosed(this::build);
+        s.show();
+    }
+
+    private static int place(int[] values, int value) {
+        for (int i = 0; i < values.length; i++) if (values[i] == value) return i;
+        return 0;
+    }
+
+    /** Puts the small phone in a panel, and what comes next under it, or beside it where the screen is no taller than wide. */
+    private static void beside(Sheet s, View preview) {
+        if (!s.wide()) {
+            s.view(preview, Ui.u(250));
+            return;
+        }
+        Context c = preview.getContext();
+        LinearLayout both = new LinearLayout(c);
+        both.setOrientation(LinearLayout.HORIZONTAL);
+        both.setGravity(Gravity.CENTER_VERTICAL);
+        both.addView(preview, new LinearLayout.LayoutParams(Ui.u(200), Ui.u(214)));
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.u(14), 0, 0, 0);
+        both.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        s.view(both, ViewGroup.LayoutParams.WRAP_CONTENT);
+        s.into(col);
+    }
+
+    /** The colour of the counts: the accent, as long as none is chosen for them. */
+    private void chooseCounts() {
+        final Context c = this;
+        final int[] colours = Berry.counts();
+        final String[] names = new String[colours.length + 1];
+        names[0] = getString(R.string.set_count_colour_same);
+        for (int i = 0; i < colours.length; i++) names[i + 1] = Berry.countName(c, i);
+        final int now = Prefs.get(c).getInt(Prefs.COUNT_COLOUR, 0);
+        Sheet s = new Sheet(c, getString(R.string.set_count_colour));
+        s.choice(null, disc(Look.fill()), names[0], null, now == 0, () -> count(0));
+        for (int i = 0; i < colours.length; i++) {
+            final int colour = colours[i];
+            s.choice(null, disc(colour), names[i + 1], null, now == colour, () -> count(colour));
+        }
+        s.show();
+    }
+
+    private String countName() {
+        int now = Prefs.get(this).getInt(Prefs.COUNT_COLOUR, 0);
+        int[] colours = Berry.counts();
+        for (int i = 0; i < colours.length; i++) if (colours[i] == now) return Berry.countName(this, i);
+        return getString(R.string.set_count_colour_same);
+    }
+
+    private void count(int colour) {
+        if (colour == 0) Prefs.get(this).edit().remove(Prefs.COUNT_COLOUR).apply();
+        else Prefs.put(this, Prefs.COUNT_COLOUR, colour);
+        Look.readAccent(this);
+        build();
+    }
+
+    private static Bitmap disc(int colour) {
+        int s = Ui.u(48);
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(colour);
+        new Canvas(b).drawCircle(s / 2f, s / 2f, s * 0.4f, p);
+        return b;
     }
 
     private String privDetails() {
@@ -1254,13 +1315,18 @@ public final class SettingsActivity extends Activity {
     }
 
     /** A row for a setting that is one of a few: it shows the present one and asks in a sheet. */
-    void pickOne(final int title, final String key, final String glyph, final int[] names) {
+    void pickOne(int title, String key, String glyph, int[] names) {
+        pickOne(title, key, glyph, names, null);
+    }
+
+    /** @param sums a few words on each of them, or null */
+    void pickOne(final int title, final String key, final String glyph, final int[] names, final int[] sums) {
         final int now = Math.max(0, Math.min(names.length - 1, Prefs.get(this).getInt(key, 0)));
-        row(getString(title), null, getString(names[now]), () -> {
+        row(getString(title), sums == null ? null : getString(sums[now]), getString(names[now]), () -> {
             Sheet s = new Sheet(this, getString(title));
             for (int i = 0; i < names.length; i++) {
                 final int value = i;
-                s.choice(glyph, null, getString(names[i]), null, i == now, () -> {
+                s.choice(glyph, null, getString(names[i]), sums == null ? null : getString(sums[i]), i == now, () -> {
                     Prefs.put(this, key, value);
                     build();
                 });

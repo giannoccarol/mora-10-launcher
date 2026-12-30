@@ -97,6 +97,8 @@ final class HubList extends ListView {
     private static final int ROW_H = 104;
     /** With room for it (a tall screen), a row shows two lines of what was said. */
     private static final int ROW_H2 = 134;
+    /** As high as BB10's: the lines are the same, closer to the edges and to each other. */
+    private static final int ROW_H0 = 88;
     private static final int DAY_H = 58;
     /** A row's key while tidying up. */
     private static final int TIDY_W = 72;
@@ -156,7 +158,9 @@ final class HubList extends ListView {
     private boolean tidy;
     private int[] tidyKeys = {};
     private boolean picking;
+    /** The rows are the large ones, with two lines of what was said; or the small ones. */
     private boolean twoLines;
+    private boolean small;
     private float lastTouchX = -1;
     private float lastTouchY = -1;
 
@@ -265,11 +269,18 @@ final class HubList extends ListView {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        boolean roomy = h / Math.max(0.01f, Ui.scale) >= 780;
-        if (roomy != twoLines) {
-            twoLines = roomy;
-            post(adapter::notifyDataSetChanged);
-        }
+        if (h != oldh && sizeRows()) post(adapter::notifyDataSetChanged);
+    }
+
+    /** The height of the rows: the user's choice, or what the list has room for. True when it is another. */
+    private boolean sizeRows() {
+        int chosen = Prefs.get(getContext()).getInt(Prefs.HUB_ROWS, 0);
+        boolean two = chosen == 1 || (chosen == 0 && getHeight() / Math.max(0.01f, Ui.scale) >= 780);
+        boolean low = chosen == 3;
+        if (two == twoLines && low == small) return false;
+        twoLines = two;
+        small = low;
+        return true;
     }
 
     // ---- what is shown -------------------------------------------------------------------
@@ -328,6 +339,8 @@ final class HubList extends ListView {
      */
     void show(List<HubItem> items, boolean otherList, HashMap<HubItem, String> lines) {
         found = lines == null ? new HashMap<>() : lines;
+        // Chosen anew in the settings meanwhile. Before the list is laid out there is no height to go by.
+        if (getHeight() > 0) sizeRows();
         closeOpen(false);
         shown.clear();
         shown.addAll(items);
@@ -839,7 +852,7 @@ final class HubList extends ListView {
         }
 
         private int rowH() {
-            return Ui.u(twoLines ? ROW_H2 : ROW_H);
+            return Ui.u(twoLines ? ROW_H2 : small ? ROW_H0 : ROW_H);
         }
 
         /**
@@ -1273,48 +1286,52 @@ final class HubList extends ListView {
             }
 
             float right = tidy ? drawTidy(c, r, h) : r - Ui.uf(22);
+            // In a small row the line with the name, and the one under it, stand this much higher.
+            float up = small ? Ui.uf(8) : 0f;
+            float up2 = small ? Ui.uf(11) : 0f;
 
             float left = ax + disc + Ui.uf(18);
             tp.setTextSize(Ui.uf(20));
             tp.setTypeface(unread ? Ui.semibold : Ui.regular);
             tp.setColor(unread ? look.accent : look.textFaint);
             float tw = tp.measureText(when);
-            c.drawText(when, right - tw, Ui.uf(43), tp);
+            c.drawText(when, right - tw, Ui.uf(43) - up, tp);
 
             // Small marks before the time: flagged, a priority sender, muted, a picture.
             float mark = right - tw - Ui.uf(10);
             float ms = Ui.uf(19);
             if (entry.pile == null) {
-                if (item.flagged) mark = drawMark(c, Glyph.FLAG_SOLID, look.accent, mark, ms);
-                if (starred) mark = drawMark(c, Glyph.STAR_SOLID, look.textDim, mark, ms);
-                if (muted) mark = drawMark(c, Glyph.MUTE, look.textFaint, mark, ms);
-                if (item.pic != null) mark = drawMark(c, Glyph.IMAGE, look.textFaint, mark, ms);
+                float my = Ui.uf(27) - up;
+                if (item.flagged) mark = drawMark(c, Glyph.FLAG_SOLID, look.accent, mark, my, ms);
+                if (starred) mark = drawMark(c, Glyph.STAR_SOLID, look.textDim, mark, my, ms);
+                if (muted) mark = drawMark(c, Glyph.MUTE, look.textFaint, mark, my, ms);
+                if (item.pic != null) mark = drawMark(c, Glyph.IMAGE, look.textFaint, mark, my, ms);
             }
 
             tp.setTextSize(Ui.uf(28));
             tp.setTypeface(unread ? Ui.semibold : Ui.regular);
             tp.setColor(look.text);
             c.drawText(TextUtils.ellipsize(name, tp, mark - Ui.uf(6) - left, TextUtils.TruncateAt.END).toString(),
-                    left, Ui.uf(46), tp);
+                    left, Ui.uf(46) - up, tp);
 
             float bodyLeft = left;
             float bodyRight = right;
             if (unread) {
                 paint.setColor(look.accent);
-                c.drawCircle(left + Ui.uf(6), Ui.uf(71), Ui.uf(6), paint);
+                c.drawCircle(left + Ui.uf(6), Ui.uf(71) - up2, Ui.uf(6), paint);
                 bodyLeft += Ui.uf(22);
             } else if (draft) {
                 tp.setTextSize(Ui.uf(24));
                 tp.setTypeface(Ui.semibold);
                 tp.setColor(look.accent);
                 String label = getContext().getString(R.string.hub_draft);
-                c.drawText(label, left, Ui.uf(79), tp);
+                c.drawText(label, left, Ui.uf(79) - up2, tp);
                 bodyLeft += tp.measureText(label) + Ui.uf(10);
             } else if (entry.pile == null && item.lastOut) {
                 // The last word was the user's own.
                 paint.setColor(look.textFaint);
                 float g = Ui.uf(20);
-                Glyph.draw(c, Glyph.REPLY, left, Ui.uf(61), g, paint, 2f, scratch);
+                Glyph.draw(c, Glyph.REPLY, left, Ui.uf(61) - up2, g, paint, 2f, scratch);
                 paint.setStyle(Paint.Style.FILL);
                 bodyLeft += Ui.uf(28);
             }
@@ -1324,11 +1341,11 @@ final class HubList extends ListView {
                 tp.setTypeface(Ui.semibold);
                 tp.setTextSize(Ui.uf(20));
                 float cw = tp.measureText(count) + Ui.uf(22);
-                rect.set(right - cw, Ui.uf(58), right, Ui.uf(90));
+                rect.set(right - cw, Ui.uf(58) - up2, right, Ui.uf(90) - up2);
                 paint.setColor(look.tonal);
                 c.drawRoundRect(rect, Ui.uf(Look.R_SMALL), Ui.uf(Look.R_SMALL), paint);
                 tp.setColor(look.tonalText);
-                c.drawText(count, right - cw + Ui.uf(11), Ui.uf(81), tp);
+                c.drawText(count, right - cw + Ui.uf(11), Ui.uf(81) - up2, tp);
                 bodyRight = right - cw - Ui.uf(12);
             }
             tp.setTextSize(Ui.uf(24));
@@ -1337,7 +1354,7 @@ final class HubList extends ListView {
             float room = Math.max(1f, bodyRight - bodyLeft);
             if (!twoLines) {
                 c.drawText(TextUtils.ellipsize(body, tp, room, TextUtils.TruncateAt.END).toString(), bodyLeft,
-                        Ui.uf(79), tp);
+                        Ui.uf(79) - up2, tp);
             } else {
                 // Two lines: the first breaks at a word, the second runs out in an ellipsis.
                 int n = tp.breakText(body, true, room, null);
@@ -1354,9 +1371,9 @@ final class HubList extends ListView {
             }
         }
 
-        private float drawMark(Canvas c, String glyph, int ink, float right, float size) {
+        private float drawMark(Canvas c, String glyph, int ink, float right, float top, float size) {
             paint.setColor(ink);
-            Glyph.draw(c, glyph, right - size, Ui.uf(27), size, paint, 1.9f, scratch);
+            Glyph.draw(c, glyph, right - size, top, size, paint, 1.9f, scratch);
             paint.setStyle(Paint.Style.FILL);
             return right - size - Ui.uf(8);
         }

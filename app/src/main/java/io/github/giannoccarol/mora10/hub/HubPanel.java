@@ -1096,8 +1096,10 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         a.add(new SideMenu.Action(Glyph.solid(Glyph.CHECK), c.getString(R.string.hub_mark_all_read),
                 () -> store.markAllRead(list.items())));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.BELL), c.getString(R.string.hub_access), this::openAccessSettings));
+        a.add(new SideMenu.Action(Glyph.solid(Glyph.EYE_OFF), c.getString(R.string.hub_apps),
+                () -> HubApps.show(c, store, null)));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.GEAR), c.getString(R.string.hub_settings),
-                () -> c.startActivity(new Intent(c, SettingsActivity.class))));
+                () -> c.startActivity(new Intent(c, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "hub"))));
         a.add(new SideMenu.Action(Glyph.solid(Glyph.TRASH), c.getString(R.string.hub_delete_all),
                 () -> store.deleteAll(list.items())).danger());
         SideMenu.show(home.root(), account.label, a);
@@ -1618,14 +1620,6 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     /** Unread counts for the strip shown while the Hub is being peeked at. */
     public List<Accounts.Account> peekAccounts() {
-        ArrayList<Accounts.Account> out = new ArrayList<>();
-        for (Accounts.Account a : Accounts.build(getContext(), store)) {
-            if (a.type == Accounts.ALL || a.type == Accounts.UNREAD || a.type == Accounts.PRIORITY
-                    || a.type == Accounts.FLAGGED || a.type == Accounts.LATER) {
-                continue;
-            }
-            if (a.unread > 0) out.add(a);
-        }
-        return out;
+        return Accounts.fresh(getContext(), store);
     }
 }

@@ -142,7 +142,12 @@ public final class Ui {
     public static String fit(String text, android.text.TextPaint paint, float room, float least) {
         float wide = paint.measureText(text);
         if (wide <= room || room <= 0f) return text;
-        paint.setTextSize(paint.getTextSize() * Math.max(least, 0.99f * room / wide));
+        float full = paint.getTextSize();
+        // Letters are rounded to whole pixels: what should fit may still be a pixel or two too wide.
+        for (float part = 0.99f * room / wide; ; part -= 0.02f) {
+            paint.setTextSize(full * Math.max(least, part));
+            if (part <= least || paint.measureText(text) <= room) break;
+        }
         return android.text.TextUtils.ellipsize(text, paint, room, android.text.TextUtils.TruncateAt.END).toString();
     }
 

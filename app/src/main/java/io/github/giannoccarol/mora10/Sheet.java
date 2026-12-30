@@ -34,6 +34,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -78,9 +81,19 @@ public final class Sheet extends Dialog {
     private Runnable onClosed;
     private boolean closing;
     private final boolean wide;
+    /** What it was opened from. */
+    private final Context from;
+    /** The panels in sight. Held weakly: an activity that goes away takes its own with it. */
+    private static final Set<Sheet> OPEN = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Sends away the panels opened from here: for the Home key, which nothing on the home outlasts. */
+    static void leave(Context c) {
+        for (Sheet s : new ArrayList<>(OPEN)) if (s.from == c) s.dismiss();
+    }
 
     public Sheet(Context c, CharSequence title) {
         super(c, R.style.Sheet);
+        from = c;
         Ui.init(c);
         look = Look.get(c);
         wide = Ui.screenW >= Ui.screenH * 0.9f;
@@ -539,6 +552,7 @@ public final class Sheet extends Dialog {
     @Override
     public void show() {
         super.show();
+        OPEN.add(this);
         scrim.setAlpha(0);
         panel.setAlpha(0f);
         panel.post(() -> {
@@ -566,6 +580,7 @@ public final class Sheet extends Dialog {
     private void dismiss(float speed) {
         if (closing) return;
         closing = true;
+        OPEN.remove(this);
         slide.letGo(false, speed, travel(), () -> {
             try {
                 Sheet.super.dismiss();

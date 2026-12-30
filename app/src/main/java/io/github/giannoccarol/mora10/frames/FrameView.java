@@ -20,10 +20,13 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
+import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Prefs;
+import io.github.giannoccarol.mora10.Shade;
 import io.github.giannoccarol.mora10.Stray;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -50,6 +53,7 @@ public final class FrameView extends View {
     /** The picture part and the strip, each with its own two round corners. */
     private final Path above = new Path();
     private final Path below = new Path();
+    private final Path whole = new Path();
     private final Path corner = new Path();
     private final Matrix fit = new Matrix();
     private final RectF from = new RectF();
@@ -101,13 +105,28 @@ public final class FrameView extends View {
     }
 
     /** A frame this short (one of the half frames of a full page) has no room for words. */
-    private static boolean roomForText(int body) {
+    public static boolean roomForText(int body) {
         return body >= Ui.u(150);
     }
 
+    /** What is left of the icon's full size, for each choice of Prefs.FRAME_ICON. */
+    private static final float[] ART = {1f, 0.74f, 0.5f};
+
     /** Side of the app's icon in the picture part of a frame of that height. */
-    private static int artSize(int body, boolean withText) {
-        return Math.max(Ui.u(28), Math.min(Ui.u(withText ? 72 : 100), Math.round(body * 0.72f)));
+    public static int artSize(int body, boolean withText) {
+        int chosen = Prefs.get(App.get()).getInt(Prefs.FRAME_ICON, 0);
+        float full = Math.min(Ui.uf(withText ? 72 : 100), body * 0.72f);
+        return Math.max(Ui.u(28), Math.round(full * ART[Math.max(0, Math.min(ART.length - 1, chosen))]));
+    }
+
+    /** How much of a frame's ground is there, 0 to 1: the settings can have the wallpaper come through it. */
+    public static float solid(Context c) {
+        return 1f - Math.max(0, Math.min(75, Prefs.get(c).getInt(Prefs.FRAME_CLEAR, 0))) / 100f;
+    }
+
+    /** The strip under the picture lets less through than the rest: a name is written on it. */
+    public static float solidStrip(float solid) {
+        return 1f - (1f - solid) * 0.5f;
     }
 
     /** How many lines the words from the Hub make under the icon: none, one, or who and what. */
@@ -118,7 +137,7 @@ public final class FrameView extends View {
     }
 
     /** Where the icon begins, so that it and the words under it stand in the middle together. */
-    private static float artTop(int body, int s, int lines) {
+    public static float artTop(int body, int s, int lines) {
         if (lines == 0) return (body - s) / 2f;
         float words = Ui.uf(WORDS_GAP + WHO_H + (lines == 2 ? WHAT_H : 0));
         return Math.max(Ui.uf(8), (body - s - words) / 2f);
@@ -200,6 +219,8 @@ public final class FrameView extends View {
         shapedW = w;
         shapedH = h;
         float r = Ui.uf(Look.R_KEY);
+        whole.rewind();
+        whole.addRoundRect(new RectF(0, 0, w, h), r, r, Path.Direction.CW);
         above.rewind();
         above.addRoundRect(new RectF(0, 0, w, body), new float[] {r, r, r, r, 0, 0, 0, 0}, Path.Direction.CW);
         below.rewind();
@@ -224,13 +245,21 @@ public final class FrameView extends View {
         c.save();
         c.scale(sink, sink, w / 2f, h / 2f);
 
-        // A soft shadow lifts the tile off the wallpaper.
+        // A soft shadow lifts the tile off the wallpaper. Behind a ground that lets the wallpaper
+        // through it would darken it: there it is only round the tile.
+        final float solid = solid(getContext());
+        final boolean clear = solid < 1f;
+        if (clear) {
+            c.save();
+            c.clipOutPath(whole);
+        }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFF000000);
         paint.setShadowLayer(Ui.uf(9), 0, Ui.uf(3), 0x70000000);
         dst.set(0, 0, w, h);
         c.drawRoundRect(dst, round, round, paint);
         paint.clearShadowLayer();
+        if (clear) c.restore();
         if (info.thumb != null) {
             Bitmap b = info.thumb;
             // Fill the tile's width and keep the top of the app, as a minimised window would.
@@ -244,12 +273,12 @@ public final class FrameView extends View {
             dst.set(0, 0, w, body);
             fit.setRectToRect(from, dst, Matrix.ScaleToFit.FILL);
             shade.setLocalMatrix(fit);
-            paint.setColor(0xFFFFFFFF);
+            paint.setColor(Ui.withAlpha(0xFFFFFFFF, solid));
             paint.setShader(shade);
             c.drawPath(above, paint);
             paint.setShader(null);
         } else {
-            paint.setColor(info.app != null ? info.app.tint : 0xFF202020);
+            paint.setColor(Ui.withAlpha(info.app != null ? info.app.tint : 0xFF202020, solid));
             c.drawPath(above, paint);
             int n = roomForText(body) ? lines(snippet) : 0;
             int s = artSize(body, n > 0);
@@ -275,20 +304,18 @@ public final class FrameView extends View {
                     small.setTypeface(Ui.semibold);
                     small.setTextSize(Ui.uf(22));
                     small.setColor(0xFFFFFFFF);
-                    c.drawText(TextUtils.ellipsize(who, small, room, TextUtils.TruncateAt.END).toString(), w / 2f,
-                            y + Ui.uf(21), small);
+                    words(c, who, room, w / 2f, y + Ui.uf(21), clear);
                     y += Ui.uf(WHO_H);
                 }
                 small.setTypeface(Ui.regular);
                 small.setTextSize(Ui.uf(n == 2 ? 21 : 22));
                 small.setColor(0xE6FFFFFF);
-                c.drawText(TextUtils.ellipsize(what, small, room, TextUtils.TruncateAt.END).toString(), w / 2f,
-                        y + Ui.uf(20), small);
+                words(c, what, room, w / 2f, y + Ui.uf(20), clear);
             }
         }
 
         // The strip, in the colours of a panel: icon and name on the left, close on the right.
-        paint.setColor(look.surface);
+        paint.setColor(Ui.withAlpha(look.surface, solidStrip(solid)));
         c.drawPath(below, paint);
         paint.setColor(look.line);
         c.drawRect(0, body, w, body + Math.max(1, Ui.u(1)), paint);
@@ -329,15 +356,15 @@ public final class FrameView extends View {
         }
 
         if (badge > 0) {
-            // The count of what is new, in the accent as on the icons.
+            // The count of what is new, in the colour it has on the icons.
             float r = Ui.uf(18);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Look.fill());
+            paint.setColor(Look.count());
             c.drawCircle(w - r - Ui.uf(8), r + Ui.uf(8), r, paint);
-            Look.rimOnHome(c, w - r - Ui.uf(8), r + Ui.uf(8), r, paint, 1f);
+            Look.rimOnCount(c, w - r - Ui.uf(8), r + Ui.uf(8), r, paint, 1f);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTypeface(Ui.semibold);
-            text.setColor(Look.ink());
+            text.setColor(Look.countInk());
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(21));
             c.drawText(badge > 99 ? "99+" : String.valueOf(badge), w - r - Ui.uf(8), r + Ui.uf(15), text);
@@ -355,6 +382,13 @@ public final class FrameView extends View {
         c.drawRoundRect(dst, round - in, round - in, paint);
         paint.setStyle(Paint.Style.FILL);
         c.restore();
+    }
+
+    /** A line under the icon. On a ground that lets the wallpaper through it has a shadow, as the names of the icons. */
+    private void words(Canvas c, String line, float room, float x, float y, boolean clear) {
+        String cut = TextUtils.ellipsize(line, small, room, TextUtils.TruncateAt.END).toString();
+        if (clear) Shade.word(c, cut, x, y + Ui.uf(1), small, Ui.uf(4), 0xB0000000);
+        c.drawText(cut, x, y, small);
     }
 
     private boolean onClose(float x, float y) {

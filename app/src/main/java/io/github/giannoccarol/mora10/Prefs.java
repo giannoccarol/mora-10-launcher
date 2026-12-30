@@ -38,6 +38,13 @@ public final class Prefs {
         return v != 2 && v != 3;
     }
 
+    /** The app's icon in a frame that has no picture of the app: 0 (default) large, 1 medium, 2 small. */
+    public static final String FRAME_ICON = "frame_icon";
+    /** How much of the wallpaper comes through the frames, in percent: 0 (default), 25, 50 or 75. */
+    public static final String FRAME_CLEAR = "frame_clear";
+    /** The colour of the counts on the icons and the frames; 0 (default) for the accent. */
+    public static final String COUNT_COLOUR = "count_colour";
+
     /** Frames in a row, as chosen or as the screen allows. */
     public static int frameCols(Context c) {
         int chosen = get(c).getInt(FRAME_COLS, 0);
@@ -54,6 +61,8 @@ public final class Prefs {
      * or while tidying. With both on the same gesture a full list left no clear place to leave by.
      */
     public static final String HUB_ROW_SWIPE = "hub_row_swipe";
+    /** The peek from the edge of the screen inside other apps ({@link EdgePeek}); off by default. */
+    public static final String EDGE_PEEK = "edge_peek";
     public static final boolean HUB_ROW_SWIPE_DEFAULT = false;
     /** What a row dragged all the way does: 0 (default) delete, 1 later, 2 flag, 3 nothing. */
     public static final String HUB_SWIPE_ACTION = "hub_swipe_action";
@@ -64,6 +73,11 @@ public final class Prefs {
     public static final String HUB_TIDY_2 = "hub_tidy_2";
     /** The list the Hub opens on: 0 (default) everything, 1 priority. */
     public static final String HUB_START = "hub_start";
+    /**
+     * How high the Hub's rows are, and so how many of them a screen shows: 0 (default) large on a
+     * tall screen and medium on a square one, 1 large, 2 medium, 3 small.
+     */
+    public static final String HUB_ROWS = "hub_rows";
     /** true (default): an app's plain notifications of one day are gathered in one row. */
     public static final String HUB_STACKS = "hub_stacks";
     /** true (default): the pictures that messages and notifications carry are kept with them. */
@@ -158,6 +172,11 @@ public final class Prefs {
 
     /** The colour of what is new, lit or primary, as a fill ({@link Accent}); absent for the launcher's own blue. */
     public static final String ACCENT = "accent";
+
+    /** Changes when a colour does that the home was made in. */
+    static int colours(Context c) {
+        return accent(c) * 31 + get(c).getInt(COUNT_COLOUR, 0);
+    }
 
     public static int accent(Context c) {
         // Whatever a file brought back says, it is a whole colour.

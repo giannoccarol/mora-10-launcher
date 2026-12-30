@@ -104,7 +104,8 @@ all the apps and, when it is turned on and holds something, the page of widgets.
   follow a pack. The home, the folders, the Hub, the search and Active Frames show the same one.
 - **Your colour** (Settings, Hub, Colour): a berry whose drupelets are eighteen colours, picked by
   running a finger over them. It ripens along a strip, from white through the full colour to black,
-  and can be made of the colours of your wallpaper. The launcher's own wallpaper follows.
+  and can be made of the colours of your wallpaper. The launcher's own wallpaper follows. The unread
+  counts have that colour too, or one of their own (Settings, Home, Colour of the counts).
 - **Save and restore** (Settings, Home): the pages, the folders, the pinned apps, the widgets, the
   accounts of the Hub and the settings go into a file kept where you choose, and come back from
   it on this phone or on another. An app that is not there yet goes to its place, in its folder,
@@ -156,7 +157,10 @@ the eighth by halving the last places: eight frames are four whole ones and four
 BB10's wide square phone. On a tall screen the tiles are as large as BB10 made them, a little
 higher than they are wide; on a square one they are lower, so that two whole rows fit. A setting
 chooses BB10's size on a square screen too, where the second row then goes on below the edge, two
-whole rows anywhere, or three rows of smaller frames, six on a screen with two in a row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
+whole rows anywhere, or three rows of smaller frames, six on a screen with two in a row. "Size and
+look" (Settings, Active Frames) has all of this in one panel, with the size of the icon in the frame
+and how much of the wallpaper is seen through it, beside a small phone that shows each choice as it
+is made. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
 fill the screen (a setting turns this off). Home pressed on Active Frames goes to the apps, and
 from there back; a setting makes it go to Active Frames every time.
@@ -190,6 +194,11 @@ closes them, and closing one only empties its frame, which is still there to ope
   entries show, muted, priority, a colour drawn beside its entries, and where it is seen (in the
   Hub, by itself, or both). An account held in the panel shows its rules; held and dragged, it
   takes another place.
+- **Only the apps you want.** "Apps in the Hub", among its settings and in its own menu, lists every
+  app with a switch: what is turned off is kept out of the Hub, and is back with its messages when it
+  is turned on again.
+- **As many rows as you like.** The rows are as high as the screen suggests, or lower, down to those
+  of BB10, so that more of them fit (Settings, Hub, Height of the rows).
 - **Priority by words.** A rule with words, with names, or with both, for one app or for all: a
   message that has them goes under Priority as it arrives.
 - **Sorting through it.** Hold a row for its menu (Flag, Later, Delete, and the app's own first
@@ -244,6 +253,11 @@ closes them, and closing one only empties its frame, which is still there to ope
   back to the left it goes away again. Let go with it more than a sixth of the way in and it
   opens, before that everything goes back where it was. A swipe up that is let go while the
   finger still moves stays the swipe of the settings.
+- **Peek from other apps** (Settings, Hub, Gestures; off at first). A short line stays at the left edge
+  of the screen while an app is in front. Pulled in, it brings the same strip and the Hub behind it over
+  the app; let go early and they are gone, further in and the Hub is open. Android asks to let the
+  launcher display over other apps, which is what draws the line. It is not there while an app has the
+  whole screen, such as a film.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
   quickly; it is off the rest of the time.
 - **Nothing gets stuck.** The account list, an open conversation, the agenda and the side menus
@@ -592,6 +606,10 @@ search, the two keys at the bottom that fly into their Active Frame, and two who
 a square screen: [0.8.4](docs/release/release-0.8.4.md). Checked on the emulators, not on a phone;
 sent for review to the closed test on Google Play on 30 December 2026.
 
+Version 0.8.5 is what the testers asked for: the peek from inside any app, the size of the icon and the
+transparency of Active Frames with a preview, which apps show in the Hub and how high its rows are, and
+a colour for the counts: [0.8.5](docs/release/release-0.8.5.md). Checked on the emulators, not on a phone.
+
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
 empty pages have a picture, and everything moves and answers the hand by the same rules (see
@@ -658,9 +676,10 @@ Not done or not verified yet:
 - **Frames show screenshots, not live covers.** BB10 apps drew their own frame content; Android
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
-  The peek is a gesture of the home's own pages: over another app a launcher gets no touches,
-  short of drawing over the other apps or of an accessibility service that watches the screen,
-  and the launcher asks for neither.
+  A swipe up over another app is that app's: the launcher does not get it, short of an
+  accessibility service that watches the screen, which it does not ask for. The peek from other apps
+  therefore starts at its line at the left edge, and the app stays where it is under it. Android
+  shows no such line over its own settings and permission screens.
 - **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its
   own, so on another phone they have to be added again. The launcher's own widgets do.
 - **Where the Home gesture lands depends on what the phone tells.** Android does not say whether
@@ -771,6 +790,7 @@ access from the first boot.
 app/src/main/java/io/github/giannoccarol/mora10/
   HomeActivity, HomeRoot, Pager, Dock, PageIndicator, SideMenu   the home screen and its gestures
   PageScroll                                                     what scrolls on a page of the home
+  EdgePeek, PeekStrip                                            the peek inside other apps, and its marks
   Look, KeyButton, Glyph, Sheet, Picture, EmptyState             what everything is drawn with
   Motion, Haptics                                                how it moves and what the hand feels
   Shade                                                          soft shadows, blurred once and kept
@@ -780,7 +800,7 @@ app/src/main/java/io/github/giannoccarol/mora10/
               conversation, replies, people, agenda, the call log and text messages (Sources)
   search/     search screen, the sources it asks, sums, measures and dates
   widgets/    the page of widgets, other apps' widgets, the launcher's own
-  settings/   launcher settings (index and pages), grid preview, key shortcuts and their keyboard
+  settings/   launcher settings (index and pages), previews, key shortcuts and their keyboard
   setup/      the first-launch guide
   priv/       everything that needs system rights (Priv, RemoteAnim)
 hiddenapi/    compile-only declarations of the non-SDK classes used by priv/

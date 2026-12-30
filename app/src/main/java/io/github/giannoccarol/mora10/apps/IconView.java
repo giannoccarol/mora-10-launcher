@@ -499,16 +499,16 @@ public final class IconView extends View {
             float r = Ui.uf(17) * pop;
             float cx = left + s - Ui.uf(6);
             float cy = top + Ui.uf(8);
-            // In the accent, as every count is: the home has no red of its own.
-            paint.setColor(Look.fill());
+            // In the accent, unless the counts were given a colour of their own.
+            paint.setColor(Look.count());
             c.drawCircle(cx, cy, r, paint);
-            Look.rimOnHome(c, cx, cy, r, paint, pop);
+            Look.rimOnCount(c, cx, cy, r, paint, pop);
             Paint.Align old = text.getTextAlign();
             float size = text.getTextSize();
             text.setTextSize(Ui.uf(20) * pop);
             text.setTypeface(Ui.semibold);
             int ink = text.getColor();
-            text.setColor(Look.ink());
+            text.setColor(Look.countInk());
             c.drawText(badgeShown > 99 ? "99+" : String.valueOf(badgeShown), cx, cy + Ui.uf(7) * pop, text);
             text.setColor(ink);
             text.setTextSize(size);

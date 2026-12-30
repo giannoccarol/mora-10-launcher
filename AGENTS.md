@@ -117,7 +117,9 @@ margins) is worked out from the size of the view, never from a device name.
   other things (panels, groups, cards). Beside them only the circle and, for the search bar and
   switches, the pill. The guide's cards and the pictures keep their own.
 - One accent, `look.accentFill` with `look.onAccent` on it (`Look.fill()` and `Look.ink()` on the
-  home), also for the counts on the home's icons and frames; red is `look.danger`, for what deletes.
+  home); red is `look.danger`, for what deletes. The counts on the home's icons and frames and the dot
+  of the Hub have it too unless the user gave them a colour of their own: ask `Look.count()`,
+  `Look.countInk()` and `Look.countDot()` for those.
   The user chooses it (`Prefs.ACCENT`, the blue `Accent.BLUE` out of the box), so no colour made
   from it is written as a number: `Accent` works out every shade. The blue's own shades must not
   move.
@@ -274,6 +276,15 @@ margins) is worked out from the size of the view, never from a device name.
   wallpaper, white with a shadow (`drawPeek`). That only reads because nothing of the home is
   ever under it, so the home's left edge is always at `lead`, in the drag from the edge as in the
   peek, and the system bars' strips end at the Hub's edge (`tintStatusBar`), not at the strip's.
+- The peek over other apps (`EdgePeek`) is two windows of `TYPE_APPLICATION_OVERLAY`: the line, and what
+  is pulled in, a picture of the home's own Hub (`HomeActivity.pictureOfHub`) with the marks of
+  `PeekStrip` before it. The home comes up under that picture with `HomeActivity.HUB` in its intent,
+  when it has arrived, and the picture fades after Android's own transition is over, so nothing is
+  seen to change. The window that is pulled in must not be `FLAG_NOT_TOUCHABLE`: Android 12 and later
+  draw such an overlay at 80 %. The line is not over the home, nor over an app without a status bar.
+  To try it: `appops set <package> SYSTEM_ALERT_WINDOW allow`, over the clock and not over Android's
+  settings, which hide every overlay; also turned, with the launcher killed behind the app, and with
+  the permission taken back. `am crash` makes Android forget which app is the home.
 - How far a gesture has to go is BB10's: a sixth of the way for a page (`Pager.TURN_AT`) and for
   the Hub, counted from where the finger came down; a quick one goes by its direction, and a slow
   one that is on its way back turns nothing. Every speed is asked of a `FingerSpeed`, never of a
@@ -297,6 +308,9 @@ margins) is worked out from the size of the view, never from a device name.
   only watches, like `watchTaps`, and `Pager.Listener.onPageKept` tells of a page let go too soon;
   what comes off calls `Hints.right`. To see them again: remove `gesture_hint_shown_0` to `_2` from
   the preferences.
+- Where a frame goes and how large it is comes from `FrameSlots`, for the page and for the preview in the
+  settings, and `FrameView` tells the preview how large the icon is: a new measure goes there, or the
+  small phone (`PhonePreview`, with `GridPreview` and `FramesPreview`) shows something else than the home.
 - Frames are put in order by hand in `FramesPage` ("arranging"): while one is held, `order` says
   which place each frame has and the list of children stays as it is; `TaskSource.arrange` keeps
   the order, and `FrameOrder` (plain Java) brings it together with the one the system gives. A
@@ -380,7 +394,8 @@ margins) is worked out from the size of the view, never from a device name.
   (`HomeActivity.setHubOpen`), and the focus that comes into the Hub goes to its list
   (`HubPanel.onRequestFocusInDescendants`). To see where the focus is on an emulator:
   `dumpsys activity top`, the view whose second group of flags has an `F`.
-- A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`.
+- A question for the user is a `Sheet` (a panel of the launcher's own), never an `AlertDialog`. One
+  opened on the home closes with Home (`Sheet.leave`), and what it changed is applied then.
 - A keyboard whose keys feel the finger (the Unihertz Titan phones) does not click through
   accessibility, as 0.7.10 assumed: what the finger does on it reaches the window in front as
   motions of a touchpad that is not the screen (`SOURCE_TOUCHPAD`, through

@@ -87,6 +87,21 @@ public final class Berry {
         return ripe > SHADE ? c.getString(R.string.colour_darker, name) : name;
     }
 
+    /** The drupelets the counts of the home can be coloured as: eight that are told apart at that size. */
+    private static final int[] COUNTS = {1, 2, 3, 9, 16, 15, 10, 0};
+
+    /** The colours to choose from for the counts. */
+    public static int[] counts() {
+        int[] out = new int[COUNTS.length];
+        for (int i = 0; i < out.length; i++) out[i] = COLOURS[COUNTS[i]];
+        return out;
+    }
+
+    /** What the colour of that place in {@link #counts} is called. */
+    public static String countName(Context c, int i) {
+        return c.getString(NAMES[COUNTS[i]]);
+    }
+
     // ---- the wallpaper's colours ---------------------------------------------------------------
 
     /** The colours Android tells of the wallpaper, three at most; empty when it tells none. */

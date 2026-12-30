@@ -290,4 +290,14 @@ public final class Accounts {
                 return Glyph.solid(Glyph.BELL);
         }
     }
+
+    /** The accounts that have something new, for the peek. */
+    public static List<Account> fresh(Context c, HubStore store) {
+        ArrayList<Account> out = new ArrayList<>();
+        for (Account a : build(c, store)) {
+            if (a.type == ALL || a.type == UNREAD || a.type == PRIORITY || a.type == FLAGGED || a.type == LATER) continue;
+            if (a.unread > 0) out.add(a);
+        }
+        return out;
+    }
 }

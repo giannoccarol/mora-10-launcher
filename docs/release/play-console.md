@@ -20,7 +20,7 @@ Contact: lorenzo.giannoccaro998@gmail.com.
 
 ## Permissions in the release build
 
-Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.1, the build that was uploaded):
+Checked with `aapt2 dump permissions` on 30 December 2026 (version 0.8.5, the build that was uploaded):
 
 | Permission | Why | Play declaration |
 |---|---|---|
@@ -34,6 +34,7 @@ Checked with `aapt2 dump permissions` on 19 December 2026 (version 0.7.1, the bu
 | `READ_CALENDAR` (runtime) | The agenda pulled down in the Hub; asked there, the first time | none |
 | `CALL_PHONE` (runtime) | "Call directly", off unless the user turns it on | none |
 | `PACKAGE_USAGE_STATS` (special access) | Optional: apps opened elsewhere in Active Frames | none |
+| `SYSTEM_ALERT_WINDOW` (special access, from 0.8.5) | Optional, off at first: "Peek from other apps", a line at the edge of the screen that brings in the unread counts and the Hub | none |
 | Notification listener (special access) | The Hub | none |
 | Accessibility service (`LockService`, from 0.7.9) | Only "Lock the screen": it performs the lock-screen action when the user's gesture, key or corner asks. No event types, no window content | **Accessibility declaration**, see below |
 

@@ -64,9 +64,10 @@ final class CommandSource extends Source {
                         + " widget widgets page pagina");
         page(c, out, q, own + " · " + c.getString(R.string.set_sec_keyboard), "keyboard",
                 "keyboard tastiera shortcuts scorciatoie keys tasti typing");
-        page(c, out, q, own + " · " + c.getString(R.string.frames_title), "frames", "active frames riquadri row limit close chiudi home swipe gesto");
+        page(c, out, q, own + " · " + c.getString(R.string.frames_title), "frames", "active frames riquadri row limit close chiudi home swipe gesto icon icona size dimensione");
         page(c, out, q, own + " · " + c.getString(R.string.hub_title), "hub",
-                "hub accounts account quick replies risposte rapide gestures gesti agenda diagnostics diagnostica muted silenziati");
+                "hub accounts account quick replies risposte rapide gestures gesti agenda diagnostics diagnostica muted silenziati"
+                        + " apps app hidden nascoste notifications notifiche rows righe size dimensione");
         page(c, out, q, own + " · " + c.getString(R.string.set_sec_permissions), "access",
                 "permissions permessi access accesso notification notifiche contacts contatti calendar calendario usage");
     }

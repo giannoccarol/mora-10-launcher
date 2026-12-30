@@ -184,7 +184,7 @@ public final class PageIndicator extends View {
             float s = (Ui.uf(24) + Ui.uf(8) * on) * swell + Ui.uf(20) * lens;
             mark(c, Glyph.MAIL_SOLID, cx, cy, s, fade);
             if (unread > 0) {
-                paint.setColor(Ui.withAlpha(Look.dot(), fade));
+                paint.setColor(Ui.withAlpha(Look.countDot(), fade));
                 c.drawCircle(cx + s / 2, cy - s / 2 + Ui.uf(3), Ui.uf(6) * (1f + 0.5f * lens), paint);
             }
         } else if (slot == 1) {

@@ -52,7 +52,7 @@ public final class Backup {
     }
 
     private static final String[] SWITCHES = {Prefs.TYPE_TO_SEARCH, Prefs.FRAME_LIMIT_CLOSE, Prefs.HUB_SILENT,
-            Prefs.HUB_MARK_READ, Prefs.HUB_ROW_SWIPE, Prefs.HUB_STACKS, Prefs.HUB_PICTURES, Prefs.HUB_CALLS,
+            Prefs.HUB_MARK_READ, Prefs.HUB_ROW_SWIPE, Prefs.EDGE_PEEK, Prefs.HUB_STACKS, Prefs.HUB_PICTURES, Prefs.HUB_CALLS,
             Prefs.HUB_SMS, Prefs.SHOW_BADGES, Prefs.WIDGETS_PAGE, Prefs.FREQUENT_PAGE, Prefs.WALL_DIM,
             Prefs.HIDE_STATUS_BAR, Prefs.HINTS, Prefs.SWIPE_DOWN_PANEL, Prefs.LAUNCH_VIA_FRAMES,
             Prefs.HOME_TO_FRAMES, Prefs.OWN_FONT, Prefs.ICON_LABELS, Prefs.SEARCH_HIDDEN, Prefs.SEARCH_HISTORY, Prefs.SEARCH_SHORTCUTS,
@@ -72,6 +72,10 @@ public final class Backup {
         NUMBERS.put(Prefs.ICON_SIZE, new int[] {60, 160});
         NUMBERS.put(Prefs.FRAME_COLS, new int[] {0, 3});
         NUMBERS.put(Prefs.FRAME_ROWS, new int[] {0, 3});
+        NUMBERS.put(Prefs.FRAME_ICON, new int[] {0, 2});
+        NUMBERS.put(Prefs.FRAME_CLEAR, new int[] {0, 75});
+        NUMBERS.put(Prefs.COUNT_COLOUR, new int[] {Integer.MIN_VALUE, 0});
+        NUMBERS.put(Prefs.HUB_ROWS, new int[] {0, 3});
         NUMBERS.put(Prefs.HUB_SWIPE_ACTION, new int[] {0, 3});
         NUMBERS.put(Prefs.HUB_PINCH, new int[] {0, 2});
         NUMBERS.put(Prefs.HUB_TIDY_1, new int[] {0, 5});

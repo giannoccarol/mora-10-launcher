@@ -501,6 +501,16 @@
     <string name="setup_hub_private">Ze blijven op deze telefoon: de launcher kan internet niet gebruiken</string>
     <string name="setup_hub_action">Toegang tot meldingen toestaan</string>
     <string name="setup_hub_done">De Hub is klaar</string>
+    <string name="setup_peek_title">De Hub vanuit elke app</string>
+    <string name="setup_peek_text">Een korte lijn blijft aan de linkerrand terwijl je andere apps gebruikt. Trek eraan voor ongelezen, verder voor de Hub. Duw hem terug en je bent weer in je app.</string>
+    <string name="setup_peek_short">Een lijn aan de linkerrand, in elke app: trek eraan voor ongelezen en de Hub.</string>
+    <string name="setup_peek_list">Kies in de lijst van Android Mora 10 Launcher en sta het toe</string>
+    <string name="setup_peek_private">Hij kan niet zien wat je apps tonen</string>
+    <string name="setup_peek_action">Lijn aanzetten</string>
+    <string name="setup_peek_on">De lijn staat aan</string>
+    <string name="setup_peek_here">Trek aan de lijn</string>
+    <string name="setup_peek_back">Duw hem nu terug</string>
+    <string name="setup_peek_done">Terug in je app</string>
     <string name="setup_more_title">Iets extra\'s</string>
     <string name="setup_more_text">Beide zijn optioneel, en je kunt ze later wijzigen in de instellingen van de launcher.</string>
     <string name="setup_more_short">Beide zijn optioneel.</string>

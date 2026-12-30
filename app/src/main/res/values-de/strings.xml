@@ -501,6 +501,16 @@
     <string name="setup_hub_private">Sie bleiben auf diesem Telefon: Der Launcher kann das Internet nicht nutzen</string>
     <string name="setup_hub_action">Zugriff auf Benachrichtigungen erlauben</string>
     <string name="setup_hub_done">Der Hub ist bereit</string>
+    <string name="setup_peek_title">Der Hub aus jeder App</string>
+    <string name="setup_peek_text">Eine kurze Linie bleibt am linken Rand, während du andere Apps benutzt. Zieh sie herein für die ungelesenen, weiter für den Hub. Schieb ihn zurück, und du bist wieder in deiner App.</string>
+    <string name="setup_peek_short">Eine Linie am linken Rand, in jeder App: hereinziehen für die ungelesenen und den Hub.</string>
+    <string name="setup_peek_list">Wähle in der Liste von Android Mora 10 Launcher und erlaube es</string>
+    <string name="setup_peek_private">Er kann nicht sehen, was deine Apps zeigen</string>
+    <string name="setup_peek_action">Linie einschalten</string>
+    <string name="setup_peek_on">Die Linie ist an</string>
+    <string name="setup_peek_here">Zieh die Linie herein</string>
+    <string name="setup_peek_back">Jetzt zurückschieben</string>
+    <string name="setup_peek_done">Wieder in deiner App</string>
     <string name="setup_more_title">Noch etwas mehr</string>
     <string name="setup_more_text">Beides ist freiwillig, und du kannst es später in den Launcher-Einstellungen ändern.</string>
     <string name="setup_more_short">Beides ist freiwillig.</string>

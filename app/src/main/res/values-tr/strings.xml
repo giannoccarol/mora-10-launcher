@@ -500,6 +500,16 @@
     <string name="setup_hub_private">Bu telefonda kalırlar: başlatıcı interneti kullanamaz</string>
     <string name="setup_hub_action">Bildirim erişimine izin ver</string>
     <string name="setup_hub_done">Hub hazır</string>
+    <string name="setup_peek_title">Her uygulamadan Hub</string>
+    <string name="setup_peek_text">Diğer uygulamaları kullanırken sol kenarda kısa bir çizgi durur. Okunmamışlar için çek, Hub için daha da çek. Geri it, yine uygulamandasın.</string>
+    <string name="setup_peek_short">Her uygulamada sol kenarda bir çizgi: okunmamışlar ve Hub için çek.</string>
+    <string name="setup_peek_list">Android\'in listesinde Mora 10 Launcher\'ı seç ve izin ver</string>
+    <string name="setup_peek_private">Uygulamalarının ne gösterdiğini göremez</string>
+    <string name="setup_peek_action">Çizgiyi aç</string>
+    <string name="setup_peek_on">Çizgi açık</string>
+    <string name="setup_peek_here">Çizgiyi çek</string>
+    <string name="setup_peek_back">Şimdi geri it</string>
+    <string name="setup_peek_done">Yine uygulamandasın</string>
     <string name="setup_more_title">Biraz daha</string>
     <string name="setup_more_text">İkisi de isteğe bağlı, daha sonra başlatıcı ayarlarından değiştirebilirsin.</string>
     <string name="setup_more_short">İkisi de isteğe bağlı.</string>

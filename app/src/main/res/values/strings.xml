@@ -508,6 +508,16 @@
     <string name="setup_hub_private">They stay on this phone: the launcher cannot use the internet</string>
     <string name="setup_hub_action">Allow notification access</string>
     <string name="setup_hub_done">The Hub is ready</string>
+    <string name="setup_peek_title">The Hub from any app</string>
+    <string name="setup_peek_text">A short line stays at the left edge while you use other apps. Pull it in for the unread counts, further for the Hub. Push it back and you are in your app again.</string>
+    <string name="setup_peek_short">A line at the left edge, in every app: pull it in for the unread counts and the Hub.</string>
+    <string name="setup_peek_list">In Android\'s list, choose Mora 10 Launcher and allow it</string>
+    <string name="setup_peek_private">It cannot see what your apps show</string>
+    <string name="setup_peek_action">Turn on the line</string>
+    <string name="setup_peek_on">The line is on</string>
+    <string name="setup_peek_here">Pull the line in</string>
+    <string name="setup_peek_back">Now push it back</string>
+    <string name="setup_peek_done">Back in your app</string>
     <string name="setup_more_title">A little extra</string>
     <string name="setup_more_text">Both are optional, and you can change them later in the launcher\'s settings.</string>
     <string name="setup_more_short">Both are optional.</string>

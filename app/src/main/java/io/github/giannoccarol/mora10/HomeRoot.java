@@ -461,7 +461,7 @@ public final class HomeRoot extends MenuRoot {
      * @param v the speed of the finger to the right, in pixels a second
      * @param reach how far in it is, of the whole way
      */
-    static boolean opens(float v, boolean wasOpen, float reach, float way, int slop) {
+    public static boolean opens(float v, boolean wasOpen, float reach, float way, int slop) {
         if (Math.abs(v) > Ui.u(FAST)) return v > 0;
         // On its way back as it left, the finger has thought better of it.
         if (Math.abs(v) > Ui.u(SLOW) && v > 0 == wasOpen) return wasOpen;

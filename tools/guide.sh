@@ -13,8 +13,9 @@
 #
 # <step> is the step's number in setup/SetupActivity (0 is the welcome). "nokeys", the default,
 # shows the guide as on a phone without a keyboard, which the emulator never is by itself; "auto"
-# leaves that to the system. The guide is not exported, so adb has to be root: the AOSP system
-# images allow that, the Google ones do not. MORA_WAIT is how long to wait for the step (4 s).
+# leaves that to the system. The guide is opened through its icon (.Start), the only way in that
+# adb has without being root; "lang" does need root, which the AOSP system images allow and the
+# Google ones do not. MORA_WAIT is how long to wait for the step (4 s).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,10 +30,8 @@ open_step() {
     auto) ;;
     *) echo "nokeys, keys or auto" >&2; exit 1 ;;
   esac
-  emu adb root >/dev/null 2>&1 || true
-  emu adb wait-for-device
   emu adb shell am force-stop "$PKG"
-  emu adb shell am start -n "$PKG/.setup.SetupActivity" --ei step "$step" "${extra[@]}" >/dev/null
+  emu adb shell am start -n "$PKG/.Start" --ei step "$step" "${extra[@]}" >/dev/null
   sleep "${MORA_WAIT:-4}"
 }
 
@@ -62,7 +61,8 @@ print((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)')"
   lang)
     emu adb root >/dev/null 2>&1 || true
     emu adb wait-for-device
-    emu adb shell "setprop persist.sys.locale $2; settings put system system_locales $2; stop; start"
+    # A setting is written a moment after it is given, and the one kept from before would win.
+    emu adb shell "setprop persist.sys.locale $2; settings put system system_locales $2; sleep 3; stop; start"
     sleep 20
     until [ "$(emu adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 3; done
     sleep 10

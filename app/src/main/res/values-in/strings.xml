@@ -500,6 +500,16 @@
     <string name="setup_hub_private">Semuanya tetap di ponsel ini: launcher tidak dapat memakai internet</string>
     <string name="setup_hub_action">Izinkan akses notifikasi</string>
     <string name="setup_hub_done">Hub sudah siap</string>
+    <string name="setup_peek_title">Hub dari aplikasi mana pun</string>
+    <string name="setup_peek_text">Garis pendek tetap ada di tepi kiri saat Anda memakai aplikasi lain. Tarik untuk melihat yang belum dibaca, lebih jauh untuk Hub. Dorong kembali dan Anda berada di aplikasi tadi.</string>
+    <string name="setup_peek_short">Garis di tepi kiri, di semua aplikasi: tarik untuk yang belum dibaca dan Hub.</string>
+    <string name="setup_peek_list">Di daftar Android, pilih Mora 10 Launcher lalu izinkan</string>
+    <string name="setup_peek_private">Launcher tidak bisa melihat isi aplikasi Anda</string>
+    <string name="setup_peek_action">Aktifkan garis</string>
+    <string name="setup_peek_on">Garis sudah aktif</string>
+    <string name="setup_peek_here">Tarik garisnya</string>
+    <string name="setup_peek_back">Sekarang dorong kembali</string>
+    <string name="setup_peek_done">Kembali di aplikasi Anda</string>
     <string name="setup_more_title">Sedikit tambahan</string>
     <string name="setup_more_text">Keduanya opsional, dan bisa Anda ubah nanti di setelan launcher.</string>
     <string name="setup_more_short">Keduanya opsional.</string>

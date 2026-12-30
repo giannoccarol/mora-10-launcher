@@ -4,22 +4,17 @@
  */
 package io.github.giannoccarol.mora10.setup;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
-import android.view.Gravity;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.MotionEvent;
-import android.view.ViewGroup;
-import android.view.animation.LinearInterpolator;
-import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Motion;
 import io.github.giannoccarol.mora10.PageIndicator;
-import io.github.giannoccarol.mora10.Picture;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Ui;
 
@@ -35,13 +30,10 @@ import java.util.Calendar;
  * moment and goes back, to be tried again. {@link #WIDGETS}: the last page is the page of
  * widgets, with its own mark, and the small home starts on it.
  */
-final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
+final class HomeDemo extends SmallScreen implements PageIndicator.Listener {
     static final int SEARCH = 0;
     static final int WIDGETS = 1;
 
-    private static final int INK = Picture.INK;
-    private static final int PAPER = 0xFFFFF8EA;
-    private static final int SCREEN = 0xFF4F5BD5;
     /** The icons of the small home, in the colours of the guide's pictures. */
     private static final int[] TILES = {0xFFFFD23F, 0xFFFF6FA5, 0xFF4FD1A1, 0xFF19B8F0, 0xFFFF8A3D, PAPER,
             0xFFBFEAFF, 0xFFFF4D6D, 0xFF9B8CFF, 0xFFFFD23F, 0xFF4FD1A1, 0xFFFF6FA5};
@@ -50,14 +42,10 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     /** How long the search field stays before it goes back to being the marks. */
     private static final long SHOWN_MS = 2400;
 
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
-    private final RectF screen = new RectF();
+    private final TextPaint hint = new TextPaint();
     private final RectF box = new RectF();
     private final RectF arc = new RectF();
     private final PageIndicator indicator;
-    private final TextView caption;
-    private final ValueAnimator pulse = ValueAnimator.ofFloat(0f, 1f);
     private final Runnable close;
     /** The search bar of the small home, on its way up from under its edge. */
     private final Motion.Slide bar = new Motion.Slide(in -> invalidate());
@@ -65,18 +53,13 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     /** The pages of the small home on their way. */
     private final Motion.Slide turn = new Motion.Slide(this::placePage);
     private float page;
-    private int minHeight;
     /** A finger is on the marks. */
     private boolean touching;
-    /** What the step shows has been done once: nothing points at the marks any more. */
-    private boolean tried;
 
     HomeDemo(Context c, int mode) {
         super(c);
         this.mode = mode;
         page = mode == WIDGETS ? PAGES - 1 : 1;
-        setWillNotDraw(false);
-        setClipChildren(false);
         indicator = new PageIndicator(c);
         indicator.setPages(PAGES);
         indicator.setWidgets(mode == WIDGETS);
@@ -84,35 +67,16 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         indicator.setUnread(1);
         indicator.setListener(this);
         addView(indicator);
-        caption = Ui.line(c, 22, 0xFFFFFFFF, Ui.semibold);
-        caption.setGravity(Gravity.CENTER);
         caption.setText(mode == WIDGETS ? R.string.setup_widgets_here : R.string.setup_search_here);
         addView(caption);
         close = () -> {
             indicator.endSearch();
             bar.close(null);
         };
-        pulse.setDuration(1700);
-        pulse.setRepeatCount(ValueAnimator.INFINITE);
-        pulse.setInterpolator(new LinearInterpolator());
-        pulse.addUpdateListener(a -> invalidate());
-    }
-
-    /** As tall as it is given, and at least this much where its page has to scroll. */
-    HomeDemo minHeight(float units) {
-        minHeight = Ui.u(units);
-        return this;
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (!tried && Motion.on()) pulse.start();
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        pulse.cancel();
         turn.stop();
         bar.stop();
         removeCallbacks(close);
@@ -135,8 +99,7 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     @Override
     public void onIndicatorHold() {
         if (mode == SEARCH) {
-            tried = true;
-            pulse.cancel();
+            done();
             caption.setText(R.string.setup_search_done);
         }
         caption.animate().alpha(1f).setDuration(Motion.TOUCH).start();
@@ -151,8 +114,7 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         to = Math.max(0, Math.min(PAGES - 1, to));
         if (mode == WIDGETS && !tried) {
             // The pages have been turned: the marks have been understood.
-            tried = true;
-            pulse.cancel();
+            done();
         }
         float speed = turn.speed();
         turn.hold(page);
@@ -193,25 +155,9 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int w = getDefaultSize(0, widthSpec);
-        int h = minHeight > 0 ? resolveSize(minHeight, heightSpec) : getDefaultSize(0, heightSpec);
-        setMeasuredDimension(w, h);
-        place(w, h);
+        super.onMeasure(widthSpec, heightSpec);
         indicator.measure(MeasureSpec.makeMeasureSpec(Math.max(0, Math.round(screen.width()) - Ui.u(20)),
                 MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Ui.u(96), MeasureSpec.EXACTLY));
-        caption.measure(MeasureSpec.makeMeasureSpec(Math.max(0, Math.round(screen.width()) - Ui.u(28)),
-                MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-    }
-
-    /** The small screen: in the middle of the room there is, and never larger than a phone held far away. */
-    private void place(int w, int h) {
-        float pad = Ui.uf(8);
-        float shadow = Ui.uf(7);
-        float sw = Math.max(0f, Math.min(w - 2 * pad - shadow, Ui.uf(540)));
-        float sh = Math.max(0f, Math.min(h - 2 * pad - shadow, Ui.uf(640)));
-        float left = (w - sw - shadow) / 2f;
-        float top = (h - sh - shadow) / 2f;
-        screen.set(left, top, left + sw, top + sh);
     }
 
     @Override
@@ -221,11 +167,7 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         int il = Math.round(screen.centerX() - iw / 2f);
         int ib = Math.round(screen.bottom - Ui.uf(8));
         indicator.layout(il, ib - ih, il + iw, ib);
-        int cw = caption.getMeasuredWidth();
-        int ch = caption.getMeasuredHeight();
-        int cl = Math.round(screen.centerX() - cw / 2f);
-        int cb = ib - ih + Ui.u(6);
-        caption.layout(cl, cb - ch, cl + cw, cb);
+        layoutCaption(ib - ih + Ui.u(6));
     }
 
     // ---- the small home ------------------------------------------------------------------
@@ -233,14 +175,7 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
     @Override
     protected void onDraw(Canvas c) {
         if (screen.width() <= 0 || screen.height() <= 0) return;
-        float r = Ui.uf(34);
-        // A hard shadow, a flat colour and one thick outline, as in tools/setup_art.py.
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(INK);
-        c.drawRoundRect(screen.left + Ui.uf(6), screen.top + Ui.uf(7), screen.right + Ui.uf(6),
-                screen.bottom + Ui.uf(7), r, r, paint);
-        paint.setColor(SCREEN);
-        c.drawRoundRect(screen, r, r, paint);
+        ground(c, HOME);
         // What is above the words: the pages, side by side, moving as the real ones do.
         float top = screen.top + Ui.uf(24);
         float room = caption.getTop() - Ui.uf(12) - top;
@@ -261,10 +196,7 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
             c.restore();
         }
         if (!tried && !touching) drawRings(c);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.uf(4));
-        paint.setColor(INK);
-        c.drawRoundRect(screen, r, r, paint);
+        outline(c);
     }
 
     // Over the marks, which are a view of their own: the search bar, up from under the edge.
@@ -286,19 +218,13 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         paint.setTypeface(Ui.regular);
         paint.setTextSize(Ui.uf(26));
         paint.setTextAlign(Paint.Align.LEFT);
-        c.drawText(getContext().getString(R.string.search_hint), x + s + Ui.uf(14), b - tall / 2f + Ui.uf(9), paint);
+        float from = x + s + Ui.uf(14);
+        hint.setTextSize(paint.getTextSize());
+        hint.setTypeface(paint.getTypeface());
+        CharSequence words = TextUtils.ellipsize(getContext().getString(R.string.search_hint), hint,
+                Math.max(0f, screen.right - gap - Ui.uf(22) - from), TextUtils.TruncateAt.END);
+        c.drawText(words, 0, words.length(), from, b - tall / 2f + Ui.uf(9), paint);
         c.restore();
-    }
-
-    /** A flat shape with its outline, in the given part of its ink. */
-    private void card(Canvas c, float l, float t, float r, float b, float corner, int color, float ink) {
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.withAlpha(color, ink));
-        c.drawRoundRect(l, t, r, b, corner, corner, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.uf(3));
-        paint.setColor(Ui.withAlpha(INK, ink));
-        c.drawRoundRect(l, t, r, b, corner, corner, paint);
     }
 
     /** A page of apps: as many rows of icons as fit in {@link #box}. */
@@ -439,16 +365,6 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
         }
     }
 
-    /** Two lines of writing between two edges, each a part of the room there is, the second one fainter. */
-    private void twoLines(Canvas c, float from, float to, float cy, float line, float first, float second, float ink) {
-        if (to - from < line * 2f) return;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.withAlpha(INK, ink));
-        c.drawRoundRect(from, cy - line * 1.6f, from + (to - from) * first, cy - line * 0.6f, line / 2f, line / 2f, paint);
-        paint.setColor(Ui.withAlpha(INK, 0.5f * ink));
-        c.drawRoundRect(from, cy + line * 0.6f, from + (to - from) * second, cy + line * 1.6f, line / 2f, line / 2f, paint);
-    }
-
     /**
      * Rings that spread from the marks until the step has been tried once: where the finger goes.
      * For the search they are around the whole row; for the widgets, around the last mark.
@@ -465,17 +381,9 @@ final class HomeDemo extends ViewGroup implements PageIndicator.Listener {
             from = Ui.uf(20);
             reach = Ui.uf(34);
         }
-        float t = pulse.isRunning() ? pulse.getAnimatedFraction() : 0.35f;
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.uf(3));
-        int rings = pulse.isRunning() ? 2 : 1;
         c.save();
         c.clipRect(screen);
-        for (int i = 0; i < rings; i++) {
-            float at = (t + i * 0.5f) % 1f;
-            paint.setColor(Ui.withAlpha(0xFFFFFFFF, 0.6f * (1f - at)));
-            c.drawCircle(cx, cy, from + reach * at, paint);
-        }
+        rings(c, cx, cy, from, reach, 0xFFFFFFFF);
         c.restore();
     }
 }

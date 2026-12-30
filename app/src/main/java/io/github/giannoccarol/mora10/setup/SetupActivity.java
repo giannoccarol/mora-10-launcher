@@ -32,6 +32,7 @@ import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Bars;
+import io.github.giannoccarol.mora10.EdgePeek;
 import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.KeyButton;
@@ -49,6 +50,7 @@ import io.github.giannoccarol.mora10.settings.SettingsActivity;
 
 /**
  * The first-launch guide: welcome, the launcher as home app, notification access for the Hub, the
+ * peek from other apps (with a small screen to try it on, and left out without that access), the
  * optional accesses, how the search opens on a phone without a keyboard (with the real page marks
  * to try it on), the page of widgets (left out while that page is off by default), and a last
  * page with how to get around. Each step is a coloured card with
@@ -71,11 +73,12 @@ public final class SetupActivity extends Activity {
     private static final int WELCOME = 0;
     private static final int HOME = 1;
     private static final int HUB = 2;
-    private static final int MORE = 3;
-    private static final int SEARCH = 4;
-    private static final int WIDGETS = 5;
-    private static final int FINISH = 6;
-    private static final int STEPS = 7;
+    private static final int PEEK = 3;
+    private static final int MORE = 4;
+    private static final int SEARCH = 5;
+    private static final int WIDGETS = 6;
+    private static final int FINISH = 7;
+    private static final int STEPS = 8;
     private static final int REQ_HOME = 1;
     private static final int REQ_CONTACTS = 2;
     /** Shown from the home at most once per process, so pressing Home in the middle does not bring it back. */
@@ -183,9 +186,18 @@ public final class SetupActivity extends Activity {
     protected void onResume() {
         super.onResume();
         sAwaitingHome = false;
-        if (chrome == null) return;
+        if (chrome != null) backFromSystem();
+    }
+
+    /** Whatever a step sent the user to is over: show what came of it, and go on if it was granted. */
+    private void backFromSystem() {
         int back = waitingFor;
         waitingFor = -1;
+        if (back == PEEK) {
+            // Come back without the permission, it is not left on for the day when that is given.
+            if (!EdgePeek.allowed(this)) Prefs.put(this, Prefs.EDGE_PEEK, false);
+            EdgePeek.follow();
+        }
         if (back == step && stepDone(step)) {
             // Back from the system with the access granted: say so, then on to the next step.
             Haptics.done(chrome);
@@ -245,6 +257,8 @@ public final class SetupActivity extends Activity {
                 return isDefaultHome(this);
             case HUB:
                 return hubGranted(this);
+            case PEEK:
+                return EdgePeek.on(this);
             default:
                 return false;
         }
@@ -253,6 +267,8 @@ public final class SetupActivity extends Activity {
     /** Steps that have nothing to ask on this phone are left out. */
     private boolean skipped(int s) {
         if (s == HUB) return !hasHub(this);
+        // Without the Hub there is nothing to pull in.
+        if (s == PEEK) return !hubGranted(this);
         if (s == MORE) return !usageWanted() && SearchEngine.contactsAllowed(this);
         // With a keyboard a search starts by typing: there is nothing to show.
         if (s == SEARCH) return hasKeys();
@@ -283,11 +299,11 @@ public final class SetupActivity extends Activity {
     private static final int INK = Picture.INK;
     private static final int PAPER = 0xFFFFFFFF;
     /** One colour for each step's card, the same as in tools/setup_art.py. */
-    private static final int[] CARD = {0xFFA9D4FF, 0xFFFFD95A, 0xFFF79AC0, 0xFF8FE3C0, 0xFFFFB98A, 0xFFCDEB8B,
-            0xFFC9BBFF};
-    /** The steps about the search and the widgets have no picture: they show a small home (HomeDemo). */
-    private static final int[][] ART = {Picture.WELCOME, Picture.HOME, Picture.HUB, Picture.MORE, null, null,
-            Picture.DONE};
+    private static final int[] CARD = {0xFFA9D4FF, 0xFFFFD95A, 0xFFF79AC0, 0xFFB3C1FF, 0xFF8FE3C0, 0xFFFFB98A,
+            0xFFCDEB8B, 0xFFC9BBFF};
+    /** The steps with something to try have no picture: they show a small screen (PeekDemo, HomeDemo). */
+    private static final int[][] ART = {Picture.WELCOME, Picture.HOME, Picture.HUB, null, Picture.MORE, null,
+            null, Picture.DONE};
 
     /**
      * The parts that stay while the steps change: "Back" and "Skip" at the top, the coloured card
@@ -339,7 +355,7 @@ public final class SetupActivity extends Activity {
         step = s;
         backKey.setVisibility(step > WELCOME && step < FINISH ? View.VISIBLE : View.INVISIBLE);
         skipKey.setVisibility(step < FINISH ? View.VISIBLE : View.INVISIBLE);
-        skipKey.setText(step == HOME || step == HUB ? R.string.setup_later : R.string.setup_skip);
+        skipKey.setText(step == HOME || step == HUB || step == PEEK ? R.string.setup_later : R.string.setup_skip);
         bottomKey();
 
         View next = pageFor(step);
@@ -387,6 +403,15 @@ public final class SetupActivity extends Activity {
                     action = this::askForHub;
                 }
                 break;
+            case PEEK:
+                if (stepDone(PEEK)) {
+                    key = new KeyButton(this, look, Glyph.FORWARD).label(getString(R.string.setup_next));
+                    action = () -> go(step + 1);
+                } else {
+                    key = new KeyButton(this, look, Glyph.HUB).label(getString(R.string.setup_peek_action));
+                    action = this::askForPeek;
+                }
+                break;
             case FINISH:
                 key = new KeyButton(this, look, Glyph.HOME).label(getString(R.string.setup_go_home));
                 action = () -> finishGuide(true);
@@ -430,7 +455,8 @@ public final class SetupActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         boolean done = stepDone(s);
-        View hero = ART[s] == null
+        View hero = s == PEEK ? new PeekDemo(this).minHeight(wide ? 0 : 270)
+                : ART[s] == null
                 ? new HomeDemo(this, s == WIDGETS ? HomeDemo.WIDGETS : HomeDemo.SEARCH).minHeight(wide ? 0 : 270)
                 : new Picture(this, ART[s]).stamp(done).minHeight(s == MORE ? 150 : 170);
         if (wide) {
@@ -477,6 +503,14 @@ public final class SetupActivity extends Activity {
                 text(col, R.string.setup_hub_text);
                 if (done) chip(col, R.string.setup_hub_done);
                 else bullets(col, new String[] {Glyph.LOCK}, new int[] {R.string.setup_hub_private});
+                break;
+            case PEEK:
+                title(col, R.string.setup_peek_title);
+                text(col, wide ? R.string.setup_peek_short : R.string.setup_peek_text);
+                if (done) chip(col, R.string.setup_peek_on);
+                else if (EdgePeek.allowed(this)) bullets(col, new String[] {Glyph.LOCK}, new int[] {R.string.setup_peek_private});
+                else bullets(col, new String[] {Glyph.LIST, Glyph.LOCK},
+                        new int[] {R.string.setup_peek_list, R.string.setup_peek_private});
                 break;
             case MORE:
                 title(col, R.string.setup_more_title);
@@ -653,6 +687,17 @@ public final class SetupActivity extends Activity {
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
                         new ComponentName(this, HubService.class).flattenToString());
         if (!open(detail)) open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+    }
+
+    private void askForPeek() {
+        Prefs.put(this, Prefs.EDGE_PEEK, true);
+        waitingFor = PEEK;
+        if (EdgePeek.allowed(this)) {
+            // Nothing to ask.
+            backFromSystem();
+            return;
+        }
+        open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", getPackageName(), null)));
     }
 
     private void askForUsage() {

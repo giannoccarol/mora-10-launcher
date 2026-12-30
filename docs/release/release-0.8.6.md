@@ -4,8 +4,8 @@ Version code 80600, version name 0.8.6.
 
 ## Status
 
-Built on 30 December 2026 and on GitHub. **Sent for review to the closed test on Google Play at 14:33 the same
-day** (it takes the place of 80400). The bundle is that of commit 3679fec. The only message of the Console was the
+Built on 30 December 2026 and on GitHub. **Available to the testers of the closed test on Google Play since 14:55
+the same day**, sent for review at 14:33 (it takes the place of 80400). The bundle is that of commit 3679fec. The only message of the Console was the
 usual one about the missing deobfuscation file. **Checked on emulators only, not on a phone.** Not in the ROM for
 the Classic. On Google Play it is the first with what [0.8.5](release-0.8.5.md) made, so its notes there tell both.
 

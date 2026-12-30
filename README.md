@@ -613,8 +613,11 @@ a colour for the counts: [0.8.5](docs/release/release-0.8.5.md). Checked on the 
 tried on a phone. It was not sent to Google Play: 0.8.6 has all of it.
 
 Version 0.8.6 brings you back to the app you were in when the Hub that the peek opened over it is
-closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on a phone; sent for review to
-the closed test on Google Play on 30 December 2026.
+closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on a phone; available to the
+testers of the closed test on Google Play since 30 December 2026.
+
+Version 0.8.7 puts the peek from other apps in the first-launch guide, with a small screen to try it on and
+a key that turns it on: [0.8.7](docs/release/release-0.8.7.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -752,9 +755,12 @@ step at a time, and every step can be skipped:
 2. it asks for notification access, for the Hub. With an APK installed from a file, Android 13
    and later first want "restricted settings" allowed (App info → ⋮ → Allow restricted settings);
    an install from Google Play does not need that;
-3. optional: usage access, so Active Frames also show apps opened from elsewhere, and contacts,
+3. optional: the peek from other apps. A small screen on that page has the line to try it on, and
+   its key opens Android's list of the apps that may display over others. Skipped, the peek stays
+   off; without notification access the page is left out;
+4. optional: usage access, so Active Frames also show apps opened from elsewhere, and contacts,
    for the search;
-4. on a phone without a keyboard, it shows how the search opens: a finger held on the page marks
+5. on a phone without a keyboard, it shows how the search opens: a finger held on the page marks
    at the bottom of the home. The marks on that page are the real ones, to try it on.
 
 The guide can be seen again from Launcher settings → About → "First steps", and everything it

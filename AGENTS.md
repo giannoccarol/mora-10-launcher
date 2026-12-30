@@ -169,9 +169,11 @@ margins) is worked out from the size of the view, never from a device name.
   changes. A new screen is looked at in both: the phone's font is the wider of the two.
 - The first-launch guide (`setup/SetupActivity`) is a row of steps, each a coloured card with a
   picture, a title, a few lines and one key. A step that this phone has nothing to say about is
-  left out by `skipped()`: the search step where there is a keyboard, the widgets step while
-  `Prefs.WIDGETS_PAGE_DEFAULT` is false. A step that shows the home itself uses `HomeDemo`, a
-  small home with the real page indicator, instead of a picture. The emulators always report a
+  left out by `skipped()`: the step about the peek without notification access, the search step
+  where there is a keyboard, the widgets step while `Prefs.WIDGETS_PAGE_DEFAULT` is false. A step
+  with something to try shows a small screen (`SmallScreen`) instead of a picture: `HomeDemo` is a
+  small home with the real page indicator, `PeekDemo` an app with the peek's line at its edge. The
+  emulators always report a
   keyboard: `tools/guide.sh shot <step> <file.png>` opens the guide at one step as a phone
   without one and saves the screen, also for a step that is left out; `tools/guide.sh next`
   presses the key under the card, `tools/guide.sh lang it-IT` changes the system's language.

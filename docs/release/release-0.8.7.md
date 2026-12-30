@@ -4,8 +4,10 @@ Version code 80700, version name 0.8.7.
 
 ## Status
 
-Built on 30 December 2026 and on GitHub. **Checked on emulators only, not on a phone.** Not in the ROM for the
-Classic.
+Built on 30 December 2026 and on GitHub. **Sent for review to the closed test on Google Play at 15:05 the same
+day** (it takes the place of 80600). The bundle is that of commit 713c045. The only message of the Console was the
+usual one about the missing deobfuscation file. **Checked on emulators only, not on a phone.** Not in the ROM for
+the Classic.
 
 ## What changed from 0.8.6
 

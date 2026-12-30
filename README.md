@@ -617,7 +617,8 @@ closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on
 testers of the closed test on Google Play since 30 December 2026.
 
 Version 0.8.7 puts the peek from other apps in the first-launch guide, with a small screen to try it on and
-a key that turns it on: [0.8.7](docs/release/release-0.8.7.md). Checked on the emulators, not on a phone.
+a key that turns it on: [0.8.7](docs/release/release-0.8.7.md). Checked on the emulators, not on a phone;
+sent for review to the closed test on Google Play on 30 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

@@ -613,7 +613,8 @@ a colour for the counts: [0.8.5](docs/release/release-0.8.5.md). Checked on the 
 tried on a phone. It was not sent to Google Play: 0.8.6 has all of it.
 
 Version 0.8.6 brings you back to the app you were in when the Hub that the peek opened over it is
-closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on a phone.
+closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on a phone; sent for review to
+the closed test on Google Play on 30 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -682,7 +683,8 @@ Not done or not verified yet:
   apps cannot.
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
   A swipe up over another app is that app's: the launcher does not get it, short of an
-  accessibility service that watches the screen, which it does not ask for. The peek from other apps
+  accessibility service that watches the screen or of the rights of Android's debugging shell,
+  and it asks for neither. The peek from other apps
   therefore starts at its line at the left edge, and the app stays where it is under the Hub. Android
   shows no such line over its own settings and permission screens.
 - **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its

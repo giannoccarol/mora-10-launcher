@@ -7,10 +7,12 @@ package io.github.giannoccarol.mora10;
 import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.util.SparseArray;
 
 import java.lang.ref.WeakReference;
@@ -32,6 +34,11 @@ public final class Shade {
     /** A disc, for {@link #glyph}: the square it is given is the one around it. */
     public static final String DISC = "F:O 12 12 12";
 
+    /** How wide the shadow of an {@link #edge} is, in units. */
+    static final int EDGE = 22;
+    private static LinearGradient cast;
+    private static final Paint CAST = new Paint();
+
     /** Shadows of glyphs are kept for sizes this many pixels apart, and scaled in between. */
     private static final int STEP = 2;
 
@@ -48,6 +55,16 @@ public final class Shade {
     private static final Path SCRATCH = new Path();
 
     private Shade() {
+    }
+
+    /** What is slid over an app from the left casts this on it, from its right edge at x. */
+    static void edge(Canvas c, float x, float height) {
+        if (cast == null) cast = new LinearGradient(0, 0, Ui.uf(EDGE), 0, 0x59000000, 0, Shader.TileMode.CLAMP);
+        CAST.setShader(cast);
+        c.save();
+        c.translate(x, 0);
+        c.drawRect(0, 0, Ui.uf(EDGE), height, CAST);
+        c.restore();
     }
 
     /** How far a shadow of this blur reaches around what casts it, in whole pixels. */

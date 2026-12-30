@@ -278,13 +278,20 @@ margins) is worked out from the size of the view, never from a device name.
   peek, and the system bars' strips end at the Hub's edge (`tintStatusBar`), not at the strip's.
 - The peek over other apps (`EdgePeek`) is two windows of `TYPE_APPLICATION_OVERLAY`: the line, and what
   is pulled in, a picture of the home's own Hub (`HomeActivity.pictureOfHub`) with the marks of
-  `PeekStrip` before it. The home comes up under that picture with `HomeActivity.HUB` in its intent,
-  when it has arrived, and the picture fades after Android's own transition is over, so nothing is
-  seen to change. The window that is pulled in must not be `FLAG_NOT_TOUCHABLE`: Android 12 and later
+  `PeekStrip` before it. `HubActivity` comes up under that picture when it has arrived, and the picture
+  fades once the page has been drawn, so nothing is seen to change. The window that is pulled in must not be `FLAG_NOT_TOUCHABLE`: Android 12 and later
   draw such an overlay at 80 %. The line is not over the home, nor over an app without a status bar.
   To try it: `appops set <package> SYSTEM_ALERT_WINDOW allow`, over the clock and not over Android's
   settings, which hide every overlay; also turned, with the launcher killed behind the app, and with
   the permission taken back. `am crash` makes Android forget which app is the home.
+- The Hub over an app is `HubActivity`, a see-through page in a task of its own (`taskAffinity=":hub"`), and
+  not the home: Android 11 and 16 draw the home below every app, whatever its theme says, so the app could
+  not be seen while the Hub leaves. What the Hub needs of the page it is on is in `HubHost`, which the home is too:
+  code of `hub/` never names `HomeActivity`. `Bars.over` paints the strips of the system's bars up to the Hub's
+  edge, and the shadow on the app. The page ends when it is left for anything that was not opened from it;
+  what was opened from it comes back to it with Back. A shortcut on a held letter is the home's, which comes up for
+  it (`HomeActivity.run`). To try after touching it: the drag to the left stopped half way, Back, Home with a
+  menu open, a chat opened and left, a draft, the screen turned and switched off, the launcher killed.
 - How far a gesture has to go is BB10's: a sixth of the way for a page (`Pager.TURN_AT`) and for
   the Hub, counted from where the finger came down; a quick one goes by its direction, and a slow
   one that is on its way back turns nothing. Every speed is asked of a `FingerSpeed`, never of a
@@ -296,7 +303,7 @@ margins) is worked out from the size of the view, never from a device name.
 - The rows of a side menu and of the search are lit by one drop, in `DropList`, which has all the
   touches of its rows: a row (`DropList.Row`) draws itself at rest in `onDraw` and what it says in
   the light in `drawLit`, and lights nothing by itself. A row that is bound to something else has to
-  say so (`changed`), or a finger that came down on one thing would take another. `HomeRoot.menuCame`
+  say so (`changed`), or a finger that came down on one thing would take another. `MenuRoot.menuCame`
   hands a side menu the finger that is still down from holding the home; an icon keeps its own,
   which carries it. To see it: the home's menu by a held finger that then slides, an icon's menu on
   the square screen down to Uninstall (it scrolls at its ends, and the drop turns red), a search

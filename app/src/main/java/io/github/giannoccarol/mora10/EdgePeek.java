@@ -6,16 +6,13 @@ package io.github.giannoccarol.mora10;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Picture;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.Shader;
 import android.hardware.display.DisplayManager;
 import android.provider.Settings;
 import android.view.Display;
@@ -36,7 +33,8 @@ import java.util.List;
 /**
  * The peek from inside any app. A short line at the left edge of the screen is pulled in: the
  * strip of unread counts comes first and the Hub behind it, as on the home, and letting go sends
- * them back or opens the Hub. The app underneath stays where it is: it is not the launcher's to move.
+ * them back or opens the Hub over the app ({@link HubActivity}). The app underneath stays where it is:
+ * it is not the launcher's to move, and it is what the user comes back to.
  *
  * <p>Off until the user turns it on, and then only with Android's "display over other apps", which
  * the user gives. There are two windows: the line, which is all that takes touches away from the
@@ -53,10 +51,11 @@ public final class EdgePeek {
     /** As on the home ({@link HomeRoot}): how far in opens the Hub, and the speed that decides alone. */
     private static final float OPEN_AT = Pager.TURN_AT;
     private static final float FAST = 500f;
-    /** The home has this long to come up under the picture of the Hub before that leaves anyway. */
+    /** The Hub has this long to come up under the picture of the Hub before that leaves anyway. */
     private static final int WAIT_MS = 2000;
 
     private static boolean homeInFront;
+    private static boolean hubInFront;
     /** The home as it was last seen: the Hub to pull in is its. */
     private static WeakReference<HomeActivity> home;
     private static EdgePeek shown;
@@ -72,7 +71,7 @@ public final class EdgePeek {
 
     /** Puts the line there or takes it away, as the settings say now. Main thread. */
     public static void follow() {
-        boolean wanted = !homeInFront && on(App.get());
+        boolean wanted = !homeInFront && !hubInFront && on(App.get());
         if (wanted && shown == null) {
             EdgePeek p = new EdgePeek(App.get());
             if (p.show()) shown = p;
@@ -89,7 +88,13 @@ public final class EdgePeek {
         follow();
     }
 
-    /** The home has been on the screen with the Hub open for a while: what was pulled in over the app is not needed any more. */
+    /** Nor over the Hub that it has opened. */
+    static void hub(boolean inFront) {
+        hubInFront = inFront;
+        follow();
+    }
+
+    /** The Hub has been on the screen for a while: what was pulled in over the app is not needed any more. */
     static void arrived() {
         if (shown != null) shown.uncover();
     }
@@ -194,13 +199,10 @@ public final class EdgePeek {
             return;
         }
         opening = true;
-        // The home comes up when this has arrived: starting it takes the time of a few frames.
+        // The Hub itself comes up when this has arrived: starting it takes the time of a few frames.
         slide.to(way(), Motion.OPEN, speed, () -> {
-            Context c = App.get();
             try {
-                c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                        .setClass(c, HomeActivity.class).putExtra(HomeActivity.HUB, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+                HubActivity.open(App.get());
                 App.MAIN.postDelayed(late, WAIT_MS);
             } catch (RuntimeException e) {
                 opening = false;
@@ -358,7 +360,7 @@ public final class EdgePeek {
 
     /**
      * The Hub and its strip, side by side as on the home, moved in as one piece. The Hub is a
-     * picture of the home's own, so that nothing changes when the home itself is under it.
+     * picture of the home's own, so that nothing changes when the Hub itself is under it.
      */
     private final class Pulled extends ViewGroup {
         private final View piece;
@@ -378,7 +380,7 @@ public final class EdgePeek {
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            piece.layout(0, 0, wide + Ui.u(PeekStrip.WIDTH) + Ui.u(Piece.SHADE), b - t);
+            piece.layout(0, 0, wide + Ui.u(PeekStrip.WIDTH) + Ui.u(Shade.EDGE), b - t);
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -394,7 +396,6 @@ public final class EdgePeek {
     }
 
     private static final class Piece extends View {
-        static final int SHADE = 22;
         private final Look look = Look.get(App.get());
         private final List<Accounts.Account> peek = Accounts.fresh(App.get(), App.get().hub());
         private final int wide;
@@ -421,9 +422,7 @@ public final class EdgePeek {
                 c.drawPicture(hub);
                 c.restore();
             }
-            paint.setShader(new LinearGradient(right, 0, right + Ui.uf(SHADE), 0, 0x59000000, 0, Shader.TileMode.CLAMP));
-            c.drawRect(right, 0, right + Ui.uf(SHADE), getHeight(), paint);
-            paint.setShader(null);
+            Shade.edge(c, right, getHeight());
             float cx = right - w / 2f;
             if (!peek.isEmpty()) {
                 new PeekStrip().draw(c, peek, cx, getHeight(), look.text, false);

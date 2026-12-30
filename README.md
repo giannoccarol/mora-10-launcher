@@ -255,7 +255,8 @@ closes them, and closing one only empties its frame, which is still there to ope
   finger still moves stays the swipe of the settings.
 - **Peek from other apps** (Settings, Hub, Gestures; off at first). A short line stays at the left edge
   of the screen while an app is in front. Pulled in, it brings the same strip and the Hub behind it over
-  the app; let go early and they are gone, further in and the Hub is open. Android asks to let the
+  the app; let go early and they are gone, further in and the Hub is open. The app stays under it: drag
+  the Hub off to the left, or press Back, and you are where you were. Android asks to let the
   launcher display over other apps, which is what draws the line. It is not there while an app has the
   whole screen, such as a film.
 - **Tidy up.** The key at the top right puts a remove mark on every row, for clearing the list
@@ -604,11 +605,15 @@ testers of the closed test on Google Play since 30 December 2026.
 Version 0.8.4 has a drop of colour that runs under the finger along the menus and the results of the
 search, the two keys at the bottom that fly into their Active Frame, and two whole rows of frames on
 a square screen: [0.8.4](docs/release/release-0.8.4.md). Checked on the emulators, not on a phone;
-sent for review to the closed test on Google Play on 30 December 2026.
+available to the testers of the closed test on Google Play since 30 December 2026.
 
 Version 0.8.5 is what the testers asked for: the peek from inside any app, the size of the icon and the
 transparency of Active Frames with a preview, which apps show in the Hub and how high its rows are, and
-a colour for the counts: [0.8.5](docs/release/release-0.8.5.md). Checked on the emulators, not on a phone.
+a colour for the counts: [0.8.5](docs/release/release-0.8.5.md). Checked on the emulators; the peek also
+tried on a phone. It was not sent to Google Play: 0.8.6 has all of it.
+
+Version 0.8.6 brings you back to the app you were in when the Hub that the peek opened over it is
+closed: [0.8.6](docs/release/release-0.8.6.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -678,7 +683,7 @@ Not done or not verified yet:
 - **No bezel gesture.** "Minimise" is the Home key (the Classic ROM maps the end-call key to it).
   A swipe up over another app is that app's: the launcher does not get it, short of an
   accessibility service that watches the screen, which it does not ask for. The peek from other apps
-  therefore starts at its line at the left edge, and the app stays where it is under it. Android
+  therefore starts at its line at the left edge, and the app stays where it is under the Hub. Android
   shows no such line over its own settings and permission screens.
 - **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its
   own, so on another phone they have to be added again. The launcher's own widgets do.
@@ -790,6 +795,8 @@ access from the first boot.
 app/src/main/java/io/github/giannoccarol/mora10/
   HomeActivity, HomeRoot, Pager, Dock, PageIndicator, SideMenu   the home screen and its gestures
   PageScroll                                                     what scrolls on a page of the home
+  HubActivity                                                    the Hub over another app
+  HubHost, MenuRoot, HubKeys                                     what the home and that page have in common
   EdgePeek, PeekStrip                                            the peek inside other apps, and its marks
   Look, KeyButton, Glyph, Sheet, Picture, EmptyState             what everything is drawn with
   Motion, Haptics                                                how it moves and what the hand feels

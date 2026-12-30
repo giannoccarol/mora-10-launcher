@@ -17,6 +17,13 @@
         <item name="android:windowNoTitle">true</item>
     </style>
 
+    <!-- The Hub over another app: as the home, with the app behind it and not the wallpaper. -->
+    <style name="Over" parent="Home">
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <!-- The first-launch guide: the window starts in the colour the guide is drawn on. -->
     <color name="setup_base">#F1F3F7</color>
     <style name="Setup" parent="@android:style/Theme.Material.Light.NoActionBar">

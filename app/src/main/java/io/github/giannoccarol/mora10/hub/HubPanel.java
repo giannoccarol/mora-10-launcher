@@ -31,7 +31,7 @@ import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Haptics;
 import io.github.giannoccarol.mora10.EmptyState;
 import io.github.giannoccarol.mora10.Glyph;
-import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.HubHost;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
@@ -63,7 +63,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
     /** How far the list is pulled down, in units, before letting go leaves the agenda open. */
     private static final int AGENDA_LATCH = 84;
 
-    private final HomeActivity home;
+    private final HubHost home;
     private final HubStore store;
     private final Look look;
     private final TextView title;
@@ -126,7 +126,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     public HubPanel(Context c) {
         super(c);
-        home = (HomeActivity) c;
+        home = (HubHost) c;
         store = App.get().hub();
         look = Look.get(c);
         account = startAccount();
@@ -333,7 +333,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
         agenda = new AgendaView(home, look, new AgendaView.Host() {
             @Override
             public void askCalendar() {
-                home.requestPermissions(new String[] {android.Manifest.permission.READ_CALENDAR}, HomeActivity.REQ_CALENDAR);
+                home.requestPermissions(new String[] {android.Manifest.permission.READ_CALENDAR}, HubHost.REQ_CALENDAR);
             }
 
             @Override
@@ -1079,7 +1079,7 @@ public final class HubPanel extends FrameLayout implements ConversationView.Host
 
     @Override
     public void askToSend() {
-        home.requestPermissions(new String[] {android.Manifest.permission.SEND_SMS}, HomeActivity.REQ_SMS);
+        home.requestPermissions(new String[] {android.Manifest.permission.SEND_SMS}, HubHost.REQ_SMS);
     }
 
     @Override

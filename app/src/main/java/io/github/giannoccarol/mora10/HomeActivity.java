@@ -4,7 +4,6 @@
  */
 package io.github.giannoccarol.mora10;
 
-import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
@@ -27,7 +26,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -73,12 +71,8 @@ import java.util.Set;
  * The home screen. From left to right: the Hub, the Active Frames, then the pages of apps; a dock
  * with phone, search and camera stays at the bottom.
  */
-public final class HomeActivity extends Activity implements AppModel.Listener, TaskSource.Listener,
+public final class HomeActivity extends HubHost implements AppModel.Listener, TaskSource.Listener,
         Pager.Listener, Dock.Listener, PageIndicator.Listener, RemoteAnim.HomeTarget {
-    public static final int REQ_CONTACTS = 1;
-    public static final int REQ_CALENDAR = 2;
-    public static final int REQ_SMS = 5;
-
     private HomeRoot root;
     private LinearLayout content;
     private Pager pager;
@@ -171,16 +165,24 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private boolean animateReturn;
     private int armedKey;
     private char armedChar;
-    /** In the Hub: the letter pressed last, which waits to know whether it is held. */
-    private KeyEvent hubLetter;
-    /** The letter whose shortcut has run while it was held: the rest of its press says nothing. */
-    private int hubSpent;
+    private final HubKeys hubKeys = new HubKeys(this, action -> Shortcuts.run(this, action));
     private final Runnable onHubChanged = this::onHubChanged;
 
-    /** In the intent that brings the home up with the Hub open. */
-    static final String HUB = "hub";
-    /** When that last happened. */
-    private long pulledAt = -10000;
+    /** The shortcut that the home was brought up for. */
+    private static String asked;
+
+    /** Brings the home up and runs a shortcut there ({@link Shortcuts}). */
+    static void run(Context c, String action) {
+        asked = action;
+        c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .setClass(c, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void runAsked() {
+        String action = asked;
+        asked = null;
+        if (action != null) root.post(() -> Shortcuts.run(this, action));
+    }
 
     // ---- life cycle ----------------------------------------------------------------------
 
@@ -257,7 +259,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
 
         if (Priv.canRemoteAnimate(this)) remoteHome = RemoteAnim.registerHome(this, this);
-        if (savedInstanceState == null && getIntent().getBooleanExtra(HUB, false)) root.post(this::hubAtOnce);
+        runAsked();
     }
 
     private int dimColor() {
@@ -460,10 +462,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!Intent.ACTION_MAIN.equals(intent.getAction())) return;
-        if (intent.getBooleanExtra(HUB, false)) {
-            hubAtOnce();
-            return;
-        }
+        runAsked();
         // A Home press reaches an activity that is already in front right after pausing it. One
         // that was behind another app was stopped, or (under a see-through window) paused long ago.
         // A gesture that swipes an app away brings the launcher in front before the intent comes:
@@ -533,6 +532,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) HubActivity.leave();
         if (hasFocus && remoteHome && root.getRootWindowInsets() != null) {
             RemoteAnim.setTopInset(root.getRootWindowInsets().getStableInsetTop());
         }
@@ -549,6 +549,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     // ---- accessors used by the views -----------------------------------------------------
 
+    @Override
     public HomeRoot root() {
         return root;
     }
@@ -1756,15 +1757,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         }
     }
 
-    /**
-     * @param owner the app's package in its profile ({@link AppInfo#owner}); the package alone
-     *     for an app of the user's own profile
-     */
+    @Override
     public void noteExternalLaunch(String owner) {
         lastLaunched = owner;
-        tasks.noteLaunch(owner);
-        AppInfo a = apps.forOwner(owner);
-        if (a != null) Frequent.used(this, a.key);
+        super.noteExternalLaunch(owner);
     }
 
     /**
@@ -1775,33 +1771,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         lastLaunched = app.owner;
         tasks.noteLaunch(app.owner);
         Frequent.used(this, app.key);
-    }
-
-    /** The same for something opened from the Hub, which knows the profile by its serial number. */
-    public void noteExternalLaunch(String pkg, long serial) {
-        noteExternalLaunch(apps.ownerOf(pkg, serial));
-    }
-
-    public boolean startSafely(Intent intent, View source) {
-        try {
-            if (intent.getComponent() == null || !getPackageName().equals(intent.getComponent().getPackageName())) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            }
-            startActivity(intent, launchOptions(source));
-            // A screen of the launcher itself rises over the home, which stays where it is.
-            if (intent.getComponent() != null && getPackageName().equals(intent.getComponent().getPackageName())) {
-                overridePendingTransition(R.anim.rise_enter, R.anim.stay);
-            }
-            return true;
-        } catch (ActivityNotFoundException | SecurityException e) {
-            Haptics.refuse(root);
-            toast(R.string.app_not_found);
-            return false;
-        }
-    }
-
-    private void toast(int res) {
-        Toast.makeText(this, res, Toast.LENGTH_SHORT).show();
     }
 
     /** Where on screen a launch should appear to grow from. */
@@ -1823,7 +1792,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return r;
     }
 
-    private Bundle launchOptions(View source) {
+    @Override
+    Bundle launchOptions(View source) {
         if (source == null || !source.isAttachedToWindow()) return null;
         Rect r = sourceRect(source);
         if (Priv.canRemoteAnimate(this)) {
@@ -1988,12 +1958,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     @Override
     public Rect prepareHome(int taskId) {
         closeTransient();
-        if (SystemClock.uptimeMillis() - pulledAt > 1000) {
-            hubSlide.stop();
-            setHubProgress(0f);
-            root.hubRests();
-            setHubOpen(false);
-        }
+        hubSlide.stop();
+        setHubProgress(0f);
+        root.hubRests();
+        setHubOpen(false);
         showFramesNow();
         // The app that is being left becomes the first frame after the pinned ones, or goes back
         // to its own place if it is pinned; make room for it straight away.
@@ -2028,25 +1996,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     // ---- hub -----------------------------------------------------------------------------
-
-    /**
-     * Pulled in from the edge of another app ({@link EdgePeek}): the Hub is simply there, under the
-     * ground that came in with the finger. The app that is left behind has its frame.
-     */
-    private void hubAtOnce() {
-        cameBackAt = 0;
-        pulledAt = SystemClock.uptimeMillis();
-        closeTransient();
-        startOnFrames = true;
-        showFramesNow();
-        hub();
-        hubSlide.stop();
-        root.hubRests();
-        setHubProgress(1f);
-        finishHub(true, false);
-        // Not before Android has finished sending the app away under it.
-        root.postDelayed(EdgePeek::arrived, 350);
-    }
 
     /**
      * The Hub as it is now, drawn while the home is out of sight.
@@ -2118,6 +2067,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         settleHub(true, fromKeys);
     }
 
+    @Override
     public void closeHub(boolean fromKeys) {
         settleHub(false, fromKeys);
     }
@@ -2144,7 +2094,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     /** The Hub covers the home while it is open: nothing of the home takes the focus from under it. */
     private void setHubOpen(boolean open) {
         hubOpen = open;
-        hubLetter = null;
+        hubKeys.forget();
         content.setDescendantFocusability(open ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
     }
 
@@ -2292,16 +2242,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
         content.setLayoutParams(lp);
         contentPinned = false;
-    }
-
-    public void showKeyboard(View v) {
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        v.post(() -> imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT));
-    }
-
-    public void hideKeyboard(View v) {
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
     }
 
     // ---- dock, indicator, pager ----------------------------------------------------------
@@ -2458,56 +2398,6 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     // ---- keys ----------------------------------------------------------------------------
 
-    private static boolean isTypingKey(KeyEvent e) {
-        if (e.isCtrlPressed() || e.isMetaPressed()) return false;
-        int code = e.getKeyCode();
-        if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_TAB
-                || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-            return false;
-        }
-        int ch = e.getUnicodeChar();
-        return ch > ' ' && (Character.isLetterOrDigit(ch) || ch == '+' || ch == '*' || ch == '#' || ch == '@');
-    }
-
-    /**
-     * A letter held in the Hub runs its shortcut, as on the home. The letter's own command there
-     * (N for the next entry) then waits for it to be let go; a letter without a shortcut does not
-     * wait.
-     *
-     * @return true when the key has been dealt with here
-     */
-    private boolean hubLetter(KeyEvent e) {
-        int code = e.getKeyCode();
-        KeyEvent waiting = hubLetter;
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-            hubSpent = 0;
-            hubLetter = null;
-            // Two letters typed one over the other: the first is let go by the second.
-            if (waiting != null) hub.onShortcut(waiting.getKeyCode(), waiting);
-            if (!hubOpen || !hub.takesLetters() || !isTypingKey(e) || e.isShiftPressed() || e.isAltPressed()
-                    || Shortcuts.forKey(this, (char) e.getUnicodeChar()) == null) {
-                return false;
-            }
-            hubLetter = new KeyEvent(e);
-            return true;
-        }
-        if (code == hubSpent) {
-            if (e.getAction() == KeyEvent.ACTION_UP) hubSpent = 0;
-            return true;
-        }
-        if (waiting == null || code != waiting.getKeyCode()) return false;
-        if (e.getAction() == KeyEvent.ACTION_UP) {
-            hubLetter = null;
-            if (!e.isCanceled()) hub.onShortcut(code, waiting);
-        } else if (e.isLongPress() || e.getEventTime() - e.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
-            hubLetter = null;
-            hubSpent = code;
-            Haptics.hold(hub);
-            Shortcuts.run(this, Shortcuts.forKey(this, (char) waiting.getUnicodeChar()));
-        }
-        return true;
-    }
-
     // What the finger does on a keyboard that feels it (a Titan's) ends here, since no view
     // reads it: it moves the focus as the trackpad does.
     @Override
@@ -2548,7 +2438,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             // Keys typed right after the first one arrive before the field is laid out, and the
             // view tree drops keys for views without bounds: hand those to the field directly.
             if (down && (!search.fieldFocused() || !search.field().isLaidOut())
-                    && (isTypingKey(e) || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_SPACE)) {
+                    && (HubKeys.types(e) || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_SPACE)) {
                 search.type(e);
                 return true;
             }
@@ -2573,14 +2463,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 if (!down) onBackPressed();
                 return true;
             }
-            if (hubLetter(e)) return true;
-            boolean arrow = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                    || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
-                    || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_TAB;
-            // Opened with a finger, the Hub has no focus yet: the first move of the trackpad gives it one.
-            if (down && arrow && hub.takeFocus()) return true;
-            if (down && hub.onShortcut(code, e)) return true;
-            return super.dispatchKeyEvent(e);
+            return hubKeys.take(e, hub) || super.dispatchKeyEvent(e);
         }
 
         if (down) {
@@ -2605,7 +2488,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
                 if (!root.isInTouchMode()) focusCurrentPage();
                 return true;
             }
-            if (isTypingKey(e) && e.getRepeatCount() == 0 && !editMode && !(focus instanceof EditText)) {
+            if (HubKeys.types(e) && e.getRepeatCount() == 0 && !editMode && !(focus instanceof EditText)) {
                 char ch = (char) e.getUnicodeChar();
                 if (!Prefs.bool(this, Prefs.TYPE_TO_SEARCH, true)) {
                     String action = Shortcuts.forKey(this, ch);

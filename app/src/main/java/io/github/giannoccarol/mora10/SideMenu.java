@@ -107,7 +107,7 @@ public final class SideMenu extends FrameLayout {
         root.addView(m, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         current = m;
         m.enter();
-        if (root instanceof HomeRoot) ((HomeRoot) root).menuCame(m);
+        if (root instanceof MenuRoot) ((MenuRoot) root).menuCame(m);
         return m;
     }
 
@@ -244,7 +244,7 @@ public final class SideMenu extends FrameLayout {
     private void place(float in) {
         panel.setTranslationX(Motion.px(travel * (1f - in)));
         scrim.setAlpha(Math.round(255 * in));
-        if (root instanceof HomeRoot && (current == this || current == null)) ((HomeRoot) root).stepAside(in);
+        if (root instanceof MenuRoot && (current == this || current == null)) ((MenuRoot) root).stepAside(in);
     }
 
     private void enter() {

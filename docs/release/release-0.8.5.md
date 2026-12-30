@@ -4,7 +4,9 @@ Version code 80500, version name 0.8.5.
 
 ## Status
 
-Built on 30 December 2026. **Checked on emulators only, not on a phone.** Not in the ROM for the Classic.
+Built on 30 December 2026 and on GitHub. **Not sent to Google Play**: [0.8.6](release-0.8.6.md), made the same
+day, has all of it and takes its place there. Checked on emulators; the peek also tried on a phone, where it
+works. Not in the ROM for the Classic.
 
 ## What changed from 0.8.4
 

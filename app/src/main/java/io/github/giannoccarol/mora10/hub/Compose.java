@@ -20,7 +20,7 @@ import android.widget.LinearLayout;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
-import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.HubHost;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.apps.AppInfo;
@@ -53,7 +53,7 @@ final class Compose {
         String app;
     }
 
-    static void show(final HomeActivity home, final Host host) {
+    static void show(final HubHost home, final Host host) {
         final Context c = home;
         final HubStore store = App.get().hub();
         final Sheet s = new Sheet(home, c.getString(R.string.hub_compose));
@@ -148,7 +148,7 @@ final class Compose {
                             s.choice(Glyph.PERSON, null, c.getString(R.string.hub_card_lookup),
                                     c.getString(R.string.hub_card_lookup_sum), false,
                                     () -> home.requestPermissions(new String[] {android.Manifest.permission.READ_CONTACTS},
-                                            HomeActivity.REQ_CONTACTS));
+                                            HubHost.REQ_CONTACTS));
                         } else if (column.getChildCount() == 0) {
                             s.note(c.getString(R.string.hub_compose_none));
                         }
@@ -208,7 +208,7 @@ final class Compose {
         return out;
     }
 
-    private static void startChat(HomeActivity home, ShortcutInfo info) {
+    private static void startChat(HubHost home, ShortcutInfo info) {
         try {
             LauncherApps la = (LauncherApps) home.getSystemService(Context.LAUNCHER_APPS_SERVICE);
             home.noteExternalLaunch(info.getPackage());

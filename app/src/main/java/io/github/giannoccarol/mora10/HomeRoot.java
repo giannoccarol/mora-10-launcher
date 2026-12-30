@@ -18,7 +18,6 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.widget.FrameLayout;
 
 import io.github.giannoccarol.mora10.hub.Accounts;
 
@@ -31,7 +30,7 @@ import java.util.List;
  * swipe up that is held to peek at those counts and bent to the right to draw the Hub in, the
  * swipe down for the system panel, and the icon being moved in edit mode.
  */
-public final class HomeRoot extends FrameLayout {
+public final class HomeRoot extends MenuRoot {
     private static final int NONE = 0;
     private static final int HUB = 1;
     private static final int CONSUMED = 2;
@@ -104,8 +103,6 @@ public final class HomeRoot extends FrameLayout {
     private float bendX;
     private float restX;
     private float restY;
-    private float aside;
-    private final Paint behind = new Paint();
     private int tint;
     private ValueAnimator arrive;
     private ValueAnimator back;
@@ -170,39 +167,9 @@ public final class HomeRoot extends FrameLayout {
         watchTaps(e);
         watchMisses(e);
         int action = e.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) guided = null;
-        // As the finger leaves nothing can come in under it any more.
-        touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
-        boolean taken = guide(e) || super.dispatchTouchEvent(e);
+        boolean taken = super.dispatchTouchEvent(e);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) home.awaitHub(false);
         return taken;
-    }
-
-    /** A finger is down. */
-    private boolean touching;
-    /** The menu that came in under it, which has the rest of its way. */
-    private SideMenu guided;
-    private boolean guideNew;
-
-    /** A menu has come in: if a finger is still down, from holding something, it goes on there. */
-    void menuCame(SideMenu menu) {
-        guided = touching ? menu : null;
-        guideNew = true;
-    }
-
-    private boolean guide(MotionEvent e) {
-        if (guided == null) return false;
-        if (guideNew) {
-            // What was held has done its part, and lets go.
-            MotionEvent over = MotionEvent.obtain(e);
-            over.setAction(MotionEvent.ACTION_CANCEL);
-            super.dispatchTouchEvent(over);
-            over.recycle();
-        }
-        guided.guide(e);
-        guideNew = false;
-        if (!touching) guided = null;
-        return true;
     }
 
     /** How long a swipe has to be for it to have been meant as one, when nothing took it. */
@@ -473,11 +440,7 @@ public final class HomeRoot extends FrameLayout {
                     boolean wasOpen = startReach > hubWay() / 2f;
                     boolean open;
                     if (action == MotionEvent.ACTION_CANCEL) open = wasOpen;
-                    else if (Math.abs(v) > Ui.u(FAST)) open = v > 0;
-                    // On its way back as it left, the finger has thought better of it.
-                    else if (Math.abs(v) > Ui.u(SLOW) && v > 0 == wasOpen) open = wasOpen;
-                    // The little the finger did before the Hub set off counts too.
-                    else open = hubReach() + (wasOpen ? -slop : slop) > hubWay() * (wasOpen ? 1f - OPEN_AT : OPEN_AT);
+                    else open = opens(v, wasOpen, hubReach(), hubWay(), slop);
                     home.settleHub(open, false, v);
                 } else if (mode == RISE) {
                     endRise(e, action == MotionEvent.ACTION_UP);
@@ -492,35 +455,30 @@ public final class HomeRoot extends FrameLayout {
         }
     }
 
+    /**
+     * Whether a Hub that the finger lets go opens or closes.
+     *
+     * @param v the speed of the finger to the right, in pixels a second
+     * @param reach how far in it is, of the whole way
+     */
+    static boolean opens(float v, boolean wasOpen, float reach, float way, int slop) {
+        if (Math.abs(v) > Ui.u(FAST)) return v > 0;
+        // On its way back as it left, the finger has thought better of it.
+        if (Math.abs(v) > Ui.u(SLOW) && v > 0 == wasOpen) return wasOpen;
+        // The little the finger did before the Hub set off counts too.
+        return reach + (wasOpen ? -slop : slop) > way * (wasOpen ? 1f - OPEN_AT : OPEN_AT);
+    }
+
     /** The Hub, its strip and the home are where the finger has them. */
     private void followHub(MotionEvent e) {
         placeHub(Math.max(0f, Math.min(hubWay(), startReach + e.getX() - downX)));
     }
 
-    /** The menu from the right is this far in, 0 to 1: what is behind it steps aside to the left. */
-    void stepAside(float in) {
-        if (in == aside) return;
-        aside = in;
-        home.holdPages();
-        invalidate();
-    }
-
     @Override
-    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        if (aside == 0f || child instanceof SideMenu) return super.drawChild(canvas, child, drawingTime);
-        // By whole pixels, as everything that slides here (Motion.px).
-        float x = Motion.px(aside * SideMenu.ASIDE * getWidth());
-        int saved = canvas.save();
-        canvas.translate(-x, 0f);
-        boolean more = super.drawChild(canvas, child, drawingTime);
-        // What covers the whole screen (the Hub, the veil of a folder) goes on under the menu.
-        android.graphics.drawable.Drawable ground = child.getBackground();
-        if (ground instanceof android.graphics.drawable.ColorDrawable && child.getTranslationX() == 0f) {
-            behind.setColor(((android.graphics.drawable.ColorDrawable) ground).getColor());
-            canvas.drawRect(getWidth(), 0f, getWidth() + x, getHeight(), behind);
-        }
-        canvas.restoreToCount(saved);
-        return more;
+    void stepAside(float in) {
+        boolean moved = in != aside;
+        super.stepAside(in);
+        if (moved) home.holdPages();
     }
 
     @Override

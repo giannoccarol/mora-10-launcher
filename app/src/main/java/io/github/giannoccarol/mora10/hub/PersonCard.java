@@ -15,7 +15,7 @@ import android.widget.FrameLayout;
 
 import io.github.giannoccarol.mora10.App;
 import io.github.giannoccarol.mora10.Glyph;
-import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.HubHost;
 import io.github.giannoccarol.mora10.R;
 import io.github.giannoccarol.mora10.Sheet;
 import io.github.giannoccarol.mora10.Ui;
@@ -40,7 +40,7 @@ final class PersonCard {
     }
 
     /** The card of who an entry is from. */
-    static void show(final HomeActivity home, final Host host, final HubItem it) {
+    static void show(final HubHost home, final Host host, final HubItem it) {
         final HubStore store = App.get().hub();
         final String name = TextUtils.isEmpty(it.title) ? Accounts.label(home, it.pkg) : it.title;
         store.findPerson(it, p -> show(home, host, name, p, it));
@@ -50,7 +50,7 @@ final class PersonCard {
      * @param p the contact, or null when the person is not among the contacts (or they may not be read)
      * @param from the entry the card was opened from, or null when it was opened from a contact
      */
-    static void show(final HomeActivity home, final Host host, final String name, final People.Person p,
+    static void show(final HubHost home, final Host host, final String name, final People.Person p,
             final HubItem from) {
         final Context c = home;
         final HubStore store = App.get().hub();
@@ -98,7 +98,7 @@ final class PersonCard {
         if (p == null && !People.allowed(c)) {
             s.choice(Glyph.PERSON, null, c.getString(R.string.hub_card_lookup), c.getString(R.string.hub_card_lookup_sum),
                     false, () -> home.requestPermissions(new String[] {Manifest.permission.READ_CONTACTS},
-                            HomeActivity.REQ_CONTACTS));
+                            HubHost.REQ_CONTACTS));
         }
 
         // Their conversations, whatever app they are in.

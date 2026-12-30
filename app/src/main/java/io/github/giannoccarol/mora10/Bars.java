@@ -44,7 +44,20 @@ public final class Bars {
     /** What to give to setContentView: the view itself, or the view inside a {@link Frame}. */
     public static View wrap(Activity a, View content) {
         boolean hide = hidesStatus(a);
-        if (!edgeToEdge(a) && !hide) return content;
+        return edgeToEdge(a) || hide ? framed(a, content, hide) : content;
+    }
+
+    /**
+     * The same for a page that something slides over another app in: it always paints its strips
+     * itself, and they end at the edge of what has slid in, with the shadow that this casts.
+     */
+    static View over(Activity a, View content) {
+        Frame f = framed(a, content, hidesStatus(a));
+        f.over();
+        return f;
+    }
+
+    private static Frame framed(Activity a, View content, boolean hide) {
         Window w = a.getWindow();
         w.setNavigationBarContrastEnforced(false);
         w.setStatusBarContrastEnforced(false);
@@ -146,9 +159,9 @@ public final class Bars {
         }
     }
 
-    /** True for the home screen, and for what it opens over itself, while its status bar is turned off. */
+    /** True for the home screen, the Hub over an app, and what they open over themselves, while its status bar is turned off. */
     public static boolean hidesStatus(Context c) {
-        return c instanceof HomeActivity && Prefs.bool(c, Prefs.HIDE_STATUS_BAR, false);
+        return c instanceof HubHost && Prefs.bool(c, Prefs.HIDE_STATUS_BAR, false);
     }
 
     /**
@@ -172,6 +185,7 @@ public final class Bars {
         private int mixed;
         private int over;
         private float edge;
+        private boolean ends;
 
         Frame(Context c, boolean underStatus) {
             super(c);
@@ -186,6 +200,16 @@ public final class Bars {
                 v.setPadding(edge.left, edge.top, edge.right, Math.max(edge.bottom, ime.bottom));
                 return WindowInsets.CONSUMED;
             });
+        }
+
+        void over() {
+            ends = true;
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            if (ends && edge < getWidth()) Shade.edge(c, edge, getHeight());
         }
 
         void setStrips(int mixed, int color, int over, float edge) {
@@ -206,7 +230,7 @@ public final class Bars {
             int r = getPaddingRight();
             int b = getPaddingBottom();
             int color = paint.getColor();
-            if (t > 0 && mixed != 0) {
+            if (t > 0 && mixed != 0 && !ends) {
                 paint.setColor(mixed);
                 c.drawRect(0, 0, w, t, paint);
             }
@@ -216,6 +240,8 @@ public final class Bars {
                 paint.setColor(over);
                 if (b > 0) c.drawRect(0, h - b, x, h, paint);
                 if (l > 0) c.drawRect(0, t, Math.min(l, x), h - b, paint);
+                if (ends && t > 0) c.drawRect(0, 0, x, t, paint);
+                if (ends && r > 0 && x > w - r) c.drawRect(w - r, t, x, h - b, paint);
             }
             paint.setColor(color);
             if (color == 0) return;

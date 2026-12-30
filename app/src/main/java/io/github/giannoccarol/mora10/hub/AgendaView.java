@@ -24,7 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.giannoccarol.mora10.Glyph;
-import io.github.giannoccarol.mora10.HomeActivity;
+import io.github.giannoccarol.mora10.HubHost;
 import io.github.giannoccarol.mora10.KeyButton;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
@@ -47,14 +47,14 @@ final class AgendaView extends LinearLayout {
         void closeAgenda();
     }
 
-    private final HomeActivity home;
+    private final HubHost home;
     private final Look look;
     private final Host host;
     private final TextView date;
     private final LinearLayout rows;
     private boolean loaded;
 
-    AgendaView(HomeActivity home, Look look, Host host) {
+    AgendaView(HubHost home, Look look, Host host) {
         super(home);
         this.home = home;
         this.look = look;

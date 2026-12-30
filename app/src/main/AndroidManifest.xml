@@ -114,6 +114,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The Hub over another app: a task of its own, that the app is seen through. -->
+        <activity
+            android:name=".HubActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|mcc|mnc"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/hub_title"
+            android:launchMode="singleTask"
+            android:taskAffinity=":hub"
+            android:theme="@style/Over"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+
         <activity
             android:name=".settings.SettingsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"

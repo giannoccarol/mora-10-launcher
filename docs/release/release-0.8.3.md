@@ -4,10 +4,11 @@ Version code 80300, version name 0.8.3.
 
 ## Status
 
-Built on 30 December 2026 and on GitHub. **Sent for review to the closed test on Google Play at 10:32
-the same day** (it takes the place of 80200). The bundle is that of commit 6d1bbd2. The only message
-of the Console was the usual one about the missing deobfuscation file. **Checked on emulators only,
-not on a phone.** Not in the ROM for the Classic, which has 0.8.0.
+Built on 30 December 2026 and on GitHub. Sent for review at 10:32 the same day and **available to the
+testers of the closed test on Google Play since then** (it takes the place of 80200). The bundle is
+that of commit 6d1bbd2. The only message of the Console was the usual one about the missing
+deobfuscation file. **Checked on emulators only, not on a phone.** Not in the ROM for the Classic,
+which has 0.8.0.
 
 ## What changed from 0.8.2
 

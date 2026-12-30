@@ -584,12 +584,13 @@ Version 0.8.3 lands on Active Frames after an app also when Android had closed t
 meantime, and has a setting for Home to go there every time. A swipe between pages no longer pulls
 the notifications down or opens an app, and on Android 16 and later the wallpaper no longer goes
 black as Home is pressed:
-[0.8.3](docs/release/release-0.8.3.md). Checked on the emulators, not on a phone; sent for review to
-the closed test on Google Play on 30 December 2026.
+[0.8.3](docs/release/release-0.8.3.md). Checked on the emulators, not on a phone; available to the
+testers of the closed test on Google Play since 30 December 2026.
 
 Version 0.8.4 has a drop of colour that runs under the finger along the menus and the results of the
 search, the two keys at the bottom that fly into their Active Frame, and two whole rows of frames on
-a square screen: [0.8.4](docs/release/release-0.8.4.md). Checked on the emulators, not on a phone.
+a square screen: [0.8.4](docs/release/release-0.8.4.md). Checked on the emulators, not on a phone;
+sent for review to the closed test on Google Play on 30 December 2026.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,

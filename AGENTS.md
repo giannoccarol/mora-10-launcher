@@ -243,8 +243,12 @@ margins) is worked out from the size of the view, never from a device name.
   `settings/Shortcuts` (`Prefs.gesture`, kept as `gesture_up`, `gesture_down`, `gesture_double`;
   "none" is kept as the word). `HomeRoot.detect` takes a swipe only when the page in front has
   nothing of its own to scroll that way and an action is set: from anywhere on a page (above the
-  dock), once the finger has gone twice the touch slop and 1.2 times further up or down than
-  sideways (the pager asks the same of a turn of the page, the other way round). A list that
+  dock), once the finger has gone 48 units and twice as far up or down as sideways (`sure`,
+  `STEEP`). A thumb that turns a page moves in an arc and often sets off more down than to the
+  side: judged after twice the touch slop, one such swipe in six pulled the notifications down.
+  What is less sure stays open for the pager, and is looked at again as the finger leaves
+  (`leaning`, 1.2 times further than sideways, as the pager asks the other way round), so a swipe
+  down at a slant still counts. Try both kinds after a change here. A list that
   scrolls (`PageScroll`) leaves a pull down alone while it stands at its top, or the list would
   take it after one touch slop and the home would never see it. When trying a swipe from the
   shell give it a duration (`input swipe x1 y1 x2 y2 900`): a quick one jumps past both
@@ -255,7 +259,7 @@ margins) is worked out from the size of the view, never from a device name.
   one shell on Android 16; on Android 11 `input` is too slow, so `monkey -f` with a script of two
   `Tap(x,y,40)` and a `UserWait(90)` between them.
 - The swipe up waits for the finger (`HomeRoot`, the part under "the swipe up that is held").
-  Once it has gone up by twice the touch slop the root takes the touch (`beginRise`), also from
+  Once it has surely gone up the root takes the touch (`beginRise`), also from
   over an icon, a frame or a widget, and the page gives under it (`lift`). Let go while it
   still moves, it is the swipe of the settings, whose action now runs as the finger leaves.
   Still for `REST_MS`, or turned to the right, it is the peek (`hold`): the strip of the edge
@@ -275,6 +279,9 @@ margins) is worked out from the size of the view, never from a device name.
   one that is on its way back turns nothing. Every speed is asked of a `FingerSpeed`, never of a
   `VelocityTracker`: Android's goes on giving the speed of the last move of a finger that has
   been lying still since.
+- What opens something under a finger passes its touches through a `Stray` (frames, the keys of the
+  dock), or drops the press after one touch slop by itself (`IconView`): Android takes any touch
+  that ends on the view for a press, and a short or slanted swipe opened the app it was made on.
 - `Hints` says a line after a gesture that failed twice within a few seconds. `HomeRoot.watchMisses`
   only watches, like `watchTaps`, and `Pager.Listener.onPageKept` tells of a page let go too soon;
   what comes off calls `Hints.right`. To see them again: remove `gesture_hint_shown_0` to `_2` from

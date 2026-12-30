@@ -12,6 +12,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -177,6 +178,13 @@ public final class Dock extends LinearLayout {
         public void setGlyph(String g) {
             glyph = g;
             invalidate();
+        }
+
+        private final Stray stray = new Stray(getContext());
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            return stray.gone(e, super::onTouchEvent) || super.onTouchEvent(e);
         }
 
         @Override

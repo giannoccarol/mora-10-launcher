@@ -65,6 +65,15 @@ public final class HomeRoot extends FrameLayout {
     private float strip;
     private float room;
     private int mode = NONE;
+    /** More than one finger has been down in this touch: it is no swipe. */
+    private boolean fingers;
+    /**
+     * How far a finger goes up or down, and how many times further than to the side, before that is
+     * surely what it does. The first two millimetres are not enough: that is where a thumb that
+     * turns a page sets off, and it leans anywhere.
+     */
+    private final float sure = Ui.uf(48);
+    private static final float STEEP = 2f;
     private float downX;
     private float downY;
     /** How far in the Hub and its strip were as the finger took hold of them, in pixels. */
@@ -266,6 +275,7 @@ public final class HomeRoot extends FrameLayout {
                 downX = e.getX();
                 downY = e.getY();
                 mode = NONE;
+                fingers = false;
                 startReach = hubReach();
                 finger.add(e);
                 // A touch while the Hub is half way takes hold of it.
@@ -281,7 +291,17 @@ public final class HomeRoot extends FrameLayout {
                 if (mode != NONE) return true;
                 return detect(e);
             }
-            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_UP: {
+                boolean late = mode == NONE && !fingers && leaning(e);
+                finger.clear();
+                mode = NONE;
+                // Taken from what lies under the finger, which must not press anything with it.
+                if (late) return true;
+                break;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN:
+                fingers = true;
+                break;
             case MotionEvent.ACTION_CANCEL:
                 finger.clear();
                 mode = NONE;
@@ -314,25 +334,21 @@ public final class HomeRoot extends FrameLayout {
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
                     }
-                    // Up or down, where the page has nothing of its own to scroll that way, from
-                    // anywhere on a page (not on the keys of the dock). A thumb seldom goes
-                    // straight: what leans as far to the side as the pager asks of a turn of the
-                    // page is the pager's, the rest is up or down. Down does at once what the
-                    // settings say. Up waits for the finger: let go, it is the swipe of the
-                    // settings; held, it is the peek.
-                    if (Math.abs(dy) > slop * 2f && Math.abs(dy) > Math.abs(dx) * 1.2f && !home.editMode()) {
-                        boolean up = dy < 0;
-                        if (downY < home.pagesBottom() && !home.currentPageCanScroll(up ? 1 : -1)) {
-                            if (up) {
-                                beginRise(e);
-                                return true;
-                            }
-                            if (home.hasGesture(Prefs.GESTURE_DOWN)) {
-                                mode = CONSUMED;
-                                Haptics.threshold(this, true);
-                                home.onGesture(Prefs.GESTURE_DOWN);
-                                return true;
-                            }
+                    // Up or down, once the finger has gone far enough and straight enough to be
+                    // sure of it: a thumb that turns a page moves in an arc, and may well set off
+                    // more down than to the side. Anything less sure is left open: the pager can
+                    // still take it, and what it has not taken is looked at again as the finger
+                    // leaves (leaning). Down does at once what the settings say. Up waits for the
+                    // finger: let go, it is the swipe of the settings; held, it is the peek.
+                    if (Math.abs(dy) > sure && Math.abs(dy) > Math.abs(dx) * STEEP && upDownIsOurs(dy < 0)) {
+                        if (dy < 0) {
+                            beginRise(e);
+                            return true;
+                        }
+                        if (home.hasGesture(Prefs.GESTURE_DOWN)) {
+                            mode = CONSUMED;
+                            swiped(Prefs.GESTURE_DOWN);
+                            return true;
                         }
                     }
                 } else if (horizontal && home.hubListShowing()) {
@@ -350,6 +366,38 @@ public final class HomeRoot extends FrameLayout {
             }
         }
         return false;
+    }
+
+    /**
+     * The page in front has nothing of its own to scroll that way, and the finger came down on it:
+     * anywhere on a page, not on the keys of the dock.
+     */
+    private boolean upDownIsOurs(boolean up) {
+        return !home.editMode() && downY < home.pagesBottom() && !home.currentPageCanScroll(up ? 1 : -1);
+    }
+
+    /** Felt as it is taken, and done. */
+    private void swiped(String gesture) {
+        Haptics.threshold(this, true);
+        home.onGesture(gesture);
+    }
+
+    /**
+     * The finger leaves, and nothing has taken what it did: a swipe up or down that leaned too far
+     * to be sure of on its way, or was too short, is taken now. What leans as far to the side as
+     * the pager asks of a turn of the page is none.
+     */
+    private boolean leaning(MotionEvent e) {
+        if (home.hubOpen() || home.overlayOpen() || !home.pager().settled()) return false;
+        float dx = e.getX() - downX;
+        float dy = e.getY() - downY;
+        if (Math.abs(dy) <= slop * 2f || Math.abs(dy) <= Math.abs(dx) * 1.2f || !upDownIsOurs(dy < 0)) return false;
+        // Up, a finger that took its time was on its way to the peek, not a swipe.
+        if (dy < 0 && e.getEventTime() - e.getDownTime() > ViewConfiguration.getLongPressTimeout()) return false;
+        String gesture = dy < 0 ? Prefs.GESTURE_UP : Prefs.GESTURE_DOWN;
+        if (!home.hasGesture(gesture)) return false;
+        swiped(gesture);
+        return true;
     }
 
     @Override
@@ -671,11 +719,7 @@ public final class HomeRoot extends FrameLayout {
         // Never rested, never bent, and still above where it set out: the swipe of the settings.
         boolean swipe = lifted && !holding && downY - e.getY() >= slop * 2f;
         letGo(Motion.CLOSE);
-        if (swipe && home.hasGesture(Prefs.GESTURE_UP)) {
-            // Felt as it is taken, like the swipe down.
-            Haptics.threshold(this, true);
-            home.onGesture(Prefs.GESTURE_UP);
-        }
+        if (swipe && home.hasGesture(Prefs.GESTURE_UP)) swiped(Prefs.GESTURE_UP);
     }
 
     /** Everything the held swipe moved goes back to its place, as one thing let go. */

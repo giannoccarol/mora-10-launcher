@@ -24,6 +24,7 @@ import io.github.giannoccarol.mora10.Glyph;
 import io.github.giannoccarol.mora10.HomeActivity;
 import io.github.giannoccarol.mora10.Look;
 import io.github.giannoccarol.mora10.Motion;
+import io.github.giannoccarol.mora10.Stray;
 import io.github.giannoccarol.mora10.Ui;
 
 /**
@@ -366,6 +367,7 @@ public final class FrameView extends View {
     private boolean held;
     private float touchX;
     private float touchY;
+    private final Stray stray = new Stray(getContext());
 
     /** The finger that lifted the frame carries it, and nothing of its touch presses anything. */
     private boolean carry(MotionEvent e) {
@@ -398,6 +400,13 @@ public final class FrameView extends View {
         if (held) return carry(e);
         int action = e.getActionMasked();
         touched = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        if (stray.gone(e, super::onTouchEvent)) {
+            // A swipe that began here: it opens nothing, and closes nothing.
+            touched = false;
+            closeArmed = false;
+            invalidate();
+            return true;
+        }
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 closeArmed = onClose(e.getX(), e.getY());

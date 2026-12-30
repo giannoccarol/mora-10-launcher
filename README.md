@@ -152,7 +152,8 @@ square screen, where the second row goes on below the edge, and a little higher 
 setting makes it two whole rows, or three rows of smaller frames, six on a screen with two in a
 row. A tap resumes the app, the cross closes it. Going home from an app lands on its frame, and opening one is the same journey
 backwards: the home moves to Active Frames, the app takes the first frame and grows out of it to
-fill the screen (a setting turns this off).
+fill the screen (a setting turns this off). Home pressed on Active Frames goes to the apps, and
+from there back; a setting makes it go to Active Frames every time.
 
 Hold a frame and move it to **put it in another place**: the others make room, and the order stays
 until an app is used again, which brings its frame to the front as always. With the trackpad it is
@@ -571,7 +572,13 @@ testers of the closed test on Google Play since 29 December 2026.
 Version 0.8.2 has four new widgets of the launcher's own (the day on a berry, music, energy, things
 to do), opens the list of widgets at once, and goes from a message held in the Hub to where its
 notification led: [0.8.2](docs/release/release-0.8.2.md). Checked on the emulators, not on a phone;
-sent for review to the closed test on Google Play on 29 December 2026.
+available to the testers of the closed test on Google Play since 29 December 2026.
+
+Version 0.8.3 lands on Active Frames after an app also when Android had closed the launcher in the
+meantime, and has a setting for Home to go there every time. A swipe between pages no longer pulls
+the notifications down or opens an app, and on Android 16 and later the wallpaper no longer goes
+black as Home is pressed:
+[0.8.3](docs/release/release-0.8.3.md). Checked on the emulators, not on a phone.
 
 Version 0.3.0 brings the rest of the launcher up to the first-launch guide: the settings are an
 index with a page for each part, what has to be chosen is asked in panels of the launcher's own,
@@ -644,12 +651,13 @@ Not done or not verified yet:
   and the launcher asks for neither.
 - **Widgets of other apps do not travel** in a saved arrangement: Android gives each phone its
   own, so on another phone they have to be added again. The launcher's own widgets do.
-- **The Home gesture on Android 17 is fixed on reasoning, not on a run.** On a phone with
-  Android 17 a swipe home from an app landed on the first page of apps instead of Active Frames:
-  the system had already brought the launcher in front when the Home intent arrived. That order
-  of events is handled now and was replayed on the Android 13 emulator, but the Android 17
-  emulator image does not run with the software renderer used here, so the phone itself is the
-  check that is missing.
+- **Where the Home gesture lands depends on what the phone tells.** Android does not say whether
+  Home was pressed in an app or on the launcher: it is worked out from the order of events, which
+  makers change. It is right on the emulators of Android 11, 16 and 17. On a phone where leaving
+  an app still lands on the apps, "Home always goes to Active Frames" settles it.
+- **Black for a moment on the way home, when Android had closed the launcher.** On Android 16 the
+  system puts the wallpaper away as its own animation ends; a launcher that is still starting then
+  has nothing to show for about a tenth of a second.
 - Built for Android 11 (API 30), the ROM's version; newer versions run it as an ordinary app.
   On Android 14 and later, closing a frame cannot stop another app's background processes any
   more: the frame is forgotten, the app keeps running.

@@ -54,8 +54,8 @@ public final class Backup {
     private static final String[] SWITCHES = {Prefs.TYPE_TO_SEARCH, Prefs.FRAME_LIMIT_CLOSE, Prefs.HUB_SILENT,
             Prefs.HUB_MARK_READ, Prefs.HUB_ROW_SWIPE, Prefs.HUB_STACKS, Prefs.HUB_PICTURES, Prefs.HUB_CALLS,
             Prefs.HUB_SMS, Prefs.SHOW_BADGES, Prefs.WIDGETS_PAGE, Prefs.FREQUENT_PAGE, Prefs.WALL_DIM,
-            Prefs.HIDE_STATUS_BAR, Prefs.HINTS, Prefs.SWIPE_DOWN_PANEL, Prefs.LAUNCH_VIA_FRAMES, Prefs.OWN_FONT,
-            Prefs.ICON_LABELS, Prefs.SEARCH_HIDDEN, Prefs.SEARCH_HISTORY, Prefs.SEARCH_SHORTCUTS,
+            Prefs.HIDE_STATUS_BAR, Prefs.HINTS, Prefs.SWIPE_DOWN_PANEL, Prefs.LAUNCH_VIA_FRAMES,
+            Prefs.HOME_TO_FRAMES, Prefs.OWN_FONT, Prefs.ICON_LABELS, Prefs.SEARCH_HIDDEN, Prefs.SEARCH_HISTORY, Prefs.SEARCH_SHORTCUTS,
             Prefs.SEARCH_EVENTS, Prefs.SEARCH_APPS_FIRST};
     private static final String[] WORDS = {Prefs.HUB_QUICK_REPLIES, Prefs.GESTURE_UP, Prefs.GESTURE_DOWN,
             Prefs.GESTURE_DOUBLE, Prefs.ICON_STYLE, Prefs.SEARCH_KEYWORDS, Prefs.SEARCH_APPS, Dock.PREF_LEFT,

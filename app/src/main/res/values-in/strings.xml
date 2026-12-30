@@ -603,6 +603,8 @@
     <string name="set_frames_rows_3_sum">Tiga: bingkai lebih kecil, lebih banyak tanpa menggulir</string>
     <string name="set_launch_frames">Buka aplikasi lewat Active Frames</string>
     <string name="set_launch_frames_sum">Aplikasi menempati bingkai, lalu membesar memenuhi layar</string>
+    <string name="set_home_frames">Beranda selalu membuka Active Frames</string>
+    <string name="set_home_frames_sum">Gestur atau tombol, dari halaman mana pun. Jika mati, dari Active Frames menuju aplikasi</string>
     <string name="set_frames_mode">Mode</string>
     <string name="set_frames_priv">Sistem</string>
     <string name="set_frames_usage">Akses penggunaan</string>

@@ -143,6 +143,13 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     private long cameBackAt;
     private boolean hiddenByApp;
     private boolean startOnApps = true;
+    /**
+     * The pages start on Active Frames and not on the apps: this home was made again while an app
+     * was in front (Android had closed the launcher to make room), or while the frames were.
+     */
+    private boolean startOnFrames;
+    private Backdrop backdrop;
+    private static final String ON_FRAMES = "on_frames";
     private boolean contentPinned;
     /** How long after the launcher reappears a Home intent still counts as leaving an app. */
     private static final long RETURN_WINDOW_MS = 4000;
@@ -213,6 +220,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         });
 
         setContentView(Bars.wrap(this, new Keyboard(this, root)));
+        backdrop = new Backdrop(this);
         // The Hub is out of sight at the start, and takes longer to make than all the rest of the
         // home: it is made once the home has been drawn and the phone has nothing else to do.
         // What Android needs to write a date is the slowest part of it, and can be got ready aside.
@@ -235,8 +243,9 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         onFramesChanged(tasks.frames());
         // Start on the apps, as a freshly booted BB10 does when nothing is open. On a cold start
         // the app list is still loading, so the page is chosen again once it has arrived.
+        startOnFrames = savedInstanceState != null && savedInstanceState.getBoolean(ON_FRAMES);
         if (!grids.isEmpty()) {
-            pager.setCurrent(HOME_PAGE, false);
+            pager.setCurrent(startOnFrames ? 0 : HOME_PAGE, false);
             startOnApps = false;
         }
 
@@ -392,6 +401,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         started = false;
         widgetsPage.setShown(false);
         widgetHost.stop();
+        backdrop.drop();
         wasStopped = true;
         // Stopped with the screen on means that an app covers the launcher; the screen going off
         // stops it too, and coming back from that is not a return from an app.
@@ -403,10 +413,29 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
     }
 
     @Override
-    public void onUserInteraction() {
-        super.onUserInteraction();
-        // The user is using the launcher: the next Home press is a press on the launcher.
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(ON_FRAMES, pager.current() == 0);
+    }
+
+    /**
+     * The user is using the launcher: the next Home press is a press on the launcher. Not in
+     * onUserInteraction, which Android also calls by itself each time the launcher gives way to
+     * something else: there a return from an app could be taken for a press on the launcher.
+     */
+    private void used() {
         cameBackAt = 0;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) used();
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** Whether Home goes to Active Frames wherever it is pressed. */
+    private boolean homeToFrames() {
+        return Prefs.bool(this, Prefs.HOME_TO_FRAMES, false);
     }
 
     @Override
@@ -436,16 +465,28 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             // With window animations the frame is prepared in prepareHome(); showing the page
             // here as well covers returns that the system does not animate through the launcher.
             animateReturn = !remoteHome && lastLaunched != null;
+            startOnFrames = true;
+            backdrop.comeBack(intent);
             showFramesNow();
             return;
         }
-        if (hubOpen || hubProgress > 0) {
+        if (homeToFrames() && framesPage.count() > 0) {
+            if (hubOpen || hubProgress > 0) settleHub(false, true);
+            pager.setCurrent(0, true);
+            framesPage.scrollToTop();
+        } else if (hubOpen || hubProgress > 0) {
             settleHub(false, true);
         } else if (pager.current() < HOME_PAGE || framesPage.count() == 0) {
             pager.setCurrent(HOME_PAGE, true);
         } else {
             pager.setCurrent(0, true);
         }
+    }
+
+    @Override
+    public void onEnterAnimationComplete() {
+        super.onEnterAnimationComplete();
+        backdrop.clear();
     }
 
     /** Closes whatever is temporarily on top of the home: search, folder, menu, edit mode. */
@@ -725,8 +766,22 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         return Prefs.get(this).getStringSet(Prefs.HIDDEN_APPS, new HashSet<>());
     }
 
+    /** A cold start: the pages were kept out of sight until there was something to show, and come forward now. */
+    private void comeForward() {
+        if (pager.getAlpha() >= 1f) return;
+        pager.setScaleX(0.95f);
+        pager.setScaleY(0.95f);
+        pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
+                .withEndAction(() -> {
+                    // It may have taken over from the search on its way out (dimPages).
+                    dimmed = search != null;
+                    holdPages();
+                }).start();
+    }
+
     @Override
     public void onAppsChanged() {
+        boolean coming = false;
         if (drag.active()) drag.cancel();
         // Not a rearrangement of the user's: saved as it is, with what it was before it was cut.
         boolean refitted = layout.fit(capacity(), cols);
@@ -736,19 +791,8 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
         syncPages(false);
         if (startOnApps && !grids.isEmpty()) {
             startOnApps = false;
-            pager.setCurrent(HOME_PAGE, false);
-            // A cold start: the pages were kept out of sight until there were apps to show, and
-            // come forward now.
-            if (pager.getAlpha() < 1f) {
-                pager.setScaleX(0.95f);
-                pager.setScaleY(0.95f);
-                pager.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.OPEN).setInterpolator(Motion.CURVE)
-                        .withEndAction(() -> {
-                            // It may have taken over from the search on its way out (dimPages).
-                            dimmed = search != null;
-                            holdPages();
-                        }).start();
-            }
+            pager.setCurrent(startOnFrames ? 0 : HOME_PAGE, false);
+            coming = true;
         }
         dock.refresh();
         if (folder != null) {
@@ -756,6 +800,10 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
             else folder.bind(folder.folder(), apps, editMode, false);
         }
         tasks.refresh();
+        // On Active Frames the frames are waited for as well: they are read after the apps, and the
+        // page would say for a moment that nothing is open.
+        if (coming && startOnFrames) App.IO.execute(() -> App.MAIN.post(this::comeForward));
+        else if (coming) comeForward();
         root.removeCallbacks(warmPages);
         root.postDelayed(warmPages, 600);
     }
@@ -2363,6 +2411,7 @@ public final class HomeActivity extends Activity implements AppModel.Listener, T
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        used();
         Touchpad.onKey(e);
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;

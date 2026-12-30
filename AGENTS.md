@@ -297,6 +297,19 @@ margins) is worked out from the size of the view, never from a device name.
   try the screen saver: `settings put secure screensaver_components
   io.github.giannoccarol.mora10/.night.BedsideDream`, then `am start -n
   com.android.systemui/.Somnambulator`.
+- Home pressed in an app lands on Active Frames, Home pressed on the launcher goes between them
+  and the apps, and Android does not say which of the two it was: `HomeActivity.onNewIntent` works
+  it out from what came before. `cameBackAt` is let go only by a real touch or key (`used()`):
+  `onUserInteraction` is also called by Android itself when the launcher gives way. A launcher
+  closed while an app was in front is made again with the Home intent before `onResume`, and
+  `startOnFrames` keeps the page until the apps are listed. To try it: open an app, `run-as
+  io.github.giannoccarol.mora10 sh -c 'kill -9 <pid>'`, then the home gesture.
+- From Android 16 the system keeps the wallpaper at alpha 0 until the animation of the Home key is
+  over (not with the home gesture, nor with Back). `Backdrop` lays something of the same colour
+  under the home for that time and takes it away at `onEnterAnimationComplete`. The colour is the
+  mean of the counts inside `WallpaperColors`, never the main colour: that one is picked for themes,
+  and over a black picture with blue lines it is the blue. To see it, record the screen
+  (`screenrecord`) over a light wallpaper and go through the frames: over a dark one it hides.
 - A page that scrolls holds a `PageScroll`, not a `ScrollView`: a ScrollView touched between its
   things takes every drag up or down after a few pixels, also with nothing to scroll, and the
   swipes of the home were never seen from an empty place of Active Frames or of the widgets.

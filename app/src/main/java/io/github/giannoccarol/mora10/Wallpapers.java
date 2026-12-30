@@ -25,7 +25,11 @@ public final class Wallpapers {
 
     public static Bitmap rings(int w, int h) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
+        drawRings(new Canvas(b), w, h);
+        return b;
+    }
+
+    static void drawRings(Canvas c, int w, int h) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setShader(new LinearGradient(0, 0, w * 0.4f, h, 0xFF07080B, 0xFF141A24, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
@@ -45,7 +49,6 @@ public final class Wallpapers {
             p.setColor(lit ? Ui.withAlpha(Look.dot(), 0.20f + 0.45f * fade) : Ui.withAlpha(0xFFFFFFFF, 0.03f + 0.11f * fade));
             c.drawCircle(cx, cy, r, p);
         }
-        return b;
     }
 
     /** The rings in the present accent, where they are the wallpaper: after another was chosen. */

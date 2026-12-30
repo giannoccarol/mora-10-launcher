@@ -604,6 +604,8 @@
     <string name="set_frames_rows_3_sum">Trzy: mniejsze ramki, więcej z nich bez przewijania</string>
     <string name="set_launch_frames">Otwieraj aplikacje przez Active Frames</string>
     <string name="set_launch_frames_sum">Aplikacja zajmuje ramkę, a potem rośnie na cały ekran</string>
+    <string name="set_home_frames">Ekran główny zawsze otwiera Active Frames</string>
+    <string name="set_home_frames_sum">Gest lub klawisz, z każdej strony. Gdy wyłączone, z Active Frames przechodzi do aplikacji</string>
     <string name="set_frames_mode">Tryb</string>
     <string name="set_frames_priv">System</string>
     <string name="set_frames_usage">Dostęp do danych o użyciu</string>

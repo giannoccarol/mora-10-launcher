@@ -148,6 +148,8 @@ public final class Prefs {
     public static final int SWIPE_SEARCH = 2;
     /** true (default): an app opens by taking a frame on Active Frames and growing out of it. */
     public static final String LAUNCH_VIA_FRAMES = "launch_via_frames";
+    /** true: Home goes to Active Frames wherever it is pressed; false (default): on Active Frames it goes to the apps. */
+    public static final String HOME_TO_FRAMES = "home_to_frames";
     /** 0 (default): the Hub follows the system's light or dark theme; 1: always light; 2: always dark. */
     public static final String HUB_THEME = "hub_theme";
 

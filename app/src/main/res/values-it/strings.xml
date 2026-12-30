@@ -611,6 +611,8 @@
     <string name="set_frames_rows_3_sum">Tre: riquadri più piccoli, di più senza scorrere</string>
     <string name="set_launch_frames">Apri le app passando dagli Active Frames</string>
     <string name="set_launch_frames_sum">L\'app prende un riquadro, poi si ingrandisce a tutto schermo</string>
+    <string name="set_home_frames">Home porta sempre agli Active Frames</string>
+    <string name="set_home_frames_sum">Il gesto o il tasto, da qualsiasi pagina. Se spento, dagli Active Frames porta alle app</string>
     <string name="set_frames_mode">Modalità</string>
     <string name="set_frames_priv">Sistema</string>
     <string name="set_frames_usage">Accesso all\'utilizzo</string>

@@ -604,6 +604,8 @@
     <string name="set_frames_rows_3_sum">Drei: kleinere Frames, dafür mehr ohne Scrollen</string>
     <string name="set_launch_frames">Apps über Active Frames öffnen</string>
     <string name="set_launch_frames_sum">Die App nimmt einen Frame ein und wächst dann auf den ganzen Bildschirm</string>
+    <string name="set_home_frames">Home führt immer zu Active Frames</string>
+    <string name="set_home_frames_sum">Geste oder Taste, von jeder Seite. Aus: Von Active Frames geht es zu den Apps</string>
     <string name="set_frames_mode">Modus</string>
     <string name="set_frames_priv">System</string>
     <string name="set_frames_usage">Zugriff auf Nutzungsdaten</string>

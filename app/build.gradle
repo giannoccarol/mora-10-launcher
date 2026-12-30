@@ -19,8 +19,8 @@ android {
         minSdk 30
         targetSdk 36
         // major * 1000000 + minor * 10000 + patch * 100
-        versionCode 80200
-        versionName "0.8.2"
+        versionCode 80300
+        versionName "0.8.3"
     }
 
     compileOptions {

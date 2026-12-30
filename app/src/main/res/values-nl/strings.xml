@@ -604,6 +604,8 @@
     <string name="set_frames_rows_3_sum">Drie: kleinere frames, meer zonder te scrollen</string>
     <string name="set_launch_frames">Apps openen via Active Frames</string>
     <string name="set_launch_frames_sum">De app neemt een frame in en groeit dan tot hij het scherm vult</string>
+    <string name="set_home_frames">Home gaat altijd naar Active Frames</string>
+    <string name="set_home_frames_sum">Het gebaar of de toets, vanaf elke pagina. Uit: vanaf Active Frames gaat het naar de apps</string>
     <string name="set_frames_mode">Modus</string>
     <string name="set_frames_priv">Systeem</string>
     <string name="set_frames_usage">Gebruikstoegang</string>

@@ -1164,6 +1164,7 @@ public final class SettingsActivity extends Activity {
         final Context c = this;
         header(0);
         toggle(R.string.set_launch_frames, R.string.set_launch_frames_sum, Prefs.LAUNCH_VIA_FRAMES, true);
+        toggle(R.string.set_home_frames, R.string.set_home_frames_sum, Prefs.HOME_TO_FRAMES, false);
         final int chosen = Prefs.get(c).getInt(Prefs.FRAME_COLS, 0);
         // What two or three in a row give depends on the rows on a screen.
         final boolean threeRows = Prefs.frameRows(c) == 3;

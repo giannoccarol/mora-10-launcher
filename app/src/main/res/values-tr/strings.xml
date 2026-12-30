@@ -603,6 +603,8 @@
     <string name="set_frames_rows_3_sum">Üç: daha küçük çerçeveler, kaydırmadan daha fazlası</string>
     <string name="set_launch_frames">Uygulamaları Active Frames üzerinden aç</string>
     <string name="set_launch_frames_sum">Uygulama bir çerçeveye yerleşir, sonra ekranı dolduracak kadar büyür</string>
+    <string name="set_home_frames">Ana ekran her zaman Active Frames\'e gider</string>
+    <string name="set_home_frames_sum">Hareket veya tuş, her sayfadan. Kapalıysa Active Frames\'ten uygulamalara gider</string>
     <string name="set_frames_mode">Mod</string>
     <string name="set_frames_priv">Sistem</string>
     <string name="set_frames_usage">Kullanım erişimi</string>

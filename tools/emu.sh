@@ -35,8 +35,11 @@ export ADB_USB=0 ADB_MDNS=0 ADB_MDNS_AUTO_CONNECT=0
 # and gestures are switched on, once it has booted, with
 #   tools/emu.sh adb shell cmd overlay enable-exclusive --category \
 #     com.android.internal.systemui.navbar.gestural
-# The Android 17 image (android-37.0) is of no use here: with the software renderer its screen
-# compositor aborts whenever pixels are read back, which screencap and the gesture bar both do.
+# The Android 17 image (android-37.0) needs a feature of the emulator that is off by default:
+# without it its screen compositor aborts whenever pixels are read back, which screencap and the
+# gesture bar both do. Create it like the one above (MORA_AVD=mora17, another MORA_PORT,
+# MORA_IMAGE="system-images;android-37.0;default;x86_64") and start it with
+#   MORA_EMU_ARGS="-feature HasSharedSlotsHostMemoryAllocator,GLDirectMem" tools/emu.sh start
 # A slow phone: the emulator runs in a systemd scope of its own, with two processors, and "slow"
 # caps the time that scope may have, drawing included (100 is one whole processor of this
 # computer). tools/perf.sh then says how smooth the launcher is.

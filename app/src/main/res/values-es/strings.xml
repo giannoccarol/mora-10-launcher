@@ -603,6 +603,8 @@
     <string name="set_frames_rows_3_sum">Tres: marcos más pequeños, y más de ellos sin desplazar</string>
     <string name="set_launch_frames">Abrir las apps a través de Active Frames</string>
     <string name="set_launch_frames_sum">La app ocupa un marco y luego crece hasta llenar la pantalla</string>
+    <string name="set_home_frames">Inicio lleva siempre a Active Frames</string>
+    <string name="set_home_frames_sum">El gesto o la tecla, desde cualquier página. Si está desactivado, desde Active Frames lleva a las apps</string>
     <string name="set_frames_mode">Modo</string>
     <string name="set_frames_priv">Sistema</string>
     <string name="set_frames_usage">Acceso a datos de uso</string>

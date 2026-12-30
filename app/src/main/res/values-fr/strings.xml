@@ -603,6 +603,8 @@
     <string name="set_frames_rows_3_sum">Trois : des cadres plus petits, davantage sans faire défiler</string>
     <string name="set_launch_frames">Ouvrir les applis en passant par Active Frames</string>
     <string name="set_launch_frames_sum">L\'appli prend un cadre, puis grandit jusqu\'à remplir l\'écran</string>
+    <string name="set_home_frames">Accueil mène toujours à Active Frames</string>
+    <string name="set_home_frames_sum">Le geste ou la touche, depuis toutes les pages. Désactivé : depuis Active Frames, il mène aux applis</string>
     <string name="set_frames_mode">Mode</string>
     <string name="set_frames_priv">Système</string>
     <string name="set_frames_usage">Accès aux données d\'utilisation</string>
